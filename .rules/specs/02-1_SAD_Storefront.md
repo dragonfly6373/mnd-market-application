@@ -95,6 +95,16 @@ Keys come from one factory per domain (`cluster`, `listing`, `stall`, `cart`, `o
 
 The slot picks only the heading and the default category chip. Listing requests send `at=HH:mm` in `Asia/Ho_Chi_Minh`, computed from the device clock converted to that zone.
 
+### 5.4 Using `@mnd-market/shared-logic` (E01-T04)
+
+- Call `await initSharedLogic({ storage })` once before rendering. `storage` is any `getItem`/`setItem`/`removeItem` backend (the Mini App passes its own); the default is the browser's `localStorage`. Persisted stores use `skipHydration`, so nothing is loaded before this call. Storage failures never throw; the app keeps working in memory.
+- Persisted keys: `mnd-market.cluster` and `mnd-market.cart`, version 1. Another version or malformed data is dropped, not migrated.
+- Wire the API client with `getApiKey: getSelectedApiKey`, `getAccessToken`, and `onUnauthorized: ({ accessToken }) => useSessionStore.getState().expireSession(accessToken)`.
+- `useCartStore`: `setCart(stallId, cartId)`, `startNewCart(stallId)` (the D6 "Start a new cart"), `forgetCart(stallId)`, `cartIdFor(stallId)`. Decide whether to show the D6 dialog with `needsStallSwitchConfirmation({ currentStallId, targetStallId, currentLineCount })`, using the line count from the backend cart.
+- `createQueryClient()` for the app's single query client; pass `{ queries: { retryDelay: 0 } }` only in tests. Mutations never retry, even if an override asks.
+- `createQueryKeys(domain)` per domain; export each domain's keys so other code can invalidate them.
+- `formatVnd(amount)` for every price (numbers, bigints, or whole-number strings). `getTimeSlot()` and `toMarketTime()` always use `Asia/Ho_Chi_Minh`.
+
 ## 6. Cart Rules (ADR-001 D6)
 
 1. A cart belongs to one stall (backend ADR-047 D8). The client keeps one cart ID per stall.

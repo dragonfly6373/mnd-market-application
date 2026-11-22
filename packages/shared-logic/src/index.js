@@ -1,0 +1,24 @@
+// Public API of @mnd-market/shared-logic. No DOM or platform SDK code lives here (Storefront SAD §2).
+import { useCartStore } from './stores/cart-store.js';
+import { useClusterStore } from './stores/cluster-store.js';
+import { setStorageBackend } from './storage.js';
+
+export { setStorageBackend } from './storage.js';
+export { useClusterStore, getSelectedApiKey, isValidCluster } from './stores/cluster-store.js';
+export { useCartStore, needsStallSwitchConfirmation } from './stores/cart-store.js';
+export { useSessionStore, SessionStatus, getAccessToken } from './stores/session-store.js';
+export { createQueryClient, shouldRetryQuery, MAX_QUERY_RETRIES } from './query/query-client.js';
+export { createQueryKeys } from './query/query-keys.js';
+export { formatVnd } from './utils/format.js';
+export { getTimeSlot, toMarketTime, TimeSlotCode, MARKET_TIME_ZONE } from './utils/time-slot.js';
+
+/**
+ * Call once at app start, before rendering. Sets the storage backend (default: the browser's
+ * localStorage) and loads the persisted cluster and cart pointers. Never rejects.
+ * @param {object} [options]
+ * @param {{getItem: Function, setItem: Function, removeItem: Function}} [options.storage]
+ */
+export async function initSharedLogic({ storage } = {}) {
+  setStorageBackend(storage ?? null);
+  await Promise.all([useClusterStore.persist.rehydrate(), useCartStore.persist.rehydrate()]);
+}

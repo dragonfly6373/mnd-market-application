@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { formatVnd } from './format.js';
+import { TimeSlotCode, getTimeSlot, toMarketTime } from './time-slot.js';
+
+const NBSP = ' ';
+
+describe('formatVnd', () => {
+  it.each([
+    [35000, `35.000${NBSP}₫`],
+    ['70000', `70.000${NBSP}₫`],
+    [' 1250000 ', `1.250.000${NBSP}₫`],
+    [0, `0${NBSP}₫`],
+    [12345678901234567890n, `12.345.678.901.234.567.890${NBSP}₫`],
+    ['12345678901234567890', `12.345.678.901.234.567.890${NBSP}₫`],
+  ])('%s → %s', (input, expected) => {
+    expect(formatVnd(input)).toBe(expected);
+  });
+
+  it('returns an empty string for a missing amount', () => {
+    expect(formatVnd(null)).toBe('');
+    expect(formatVnd(undefined)).toBe('');
+    expect(formatVnd('')).toBe('');
+  });
+
+  it.each([12.5, '12.5', 'abc', Number.NaN, Infinity, {}])('rejects %s', (input) => {
+    expect(() => formatVnd(input)).toThrow(TypeError);
+  });
+});
+
+// Market time is UTC+7 with no daylight saving, so a UTC instant pins the market clock exactly.
+const at = (hhmm) => new Date(`2026-11-23T${hhmm}:00+07:00`);
+
+describe('getTimeSlot', () => {
+  it.each([
+    ['04:59', TimeSlotCode.NIGHT],
+    ['05:00', TimeSlotCode.MORNING],
+    ['09:59', TimeSlotCode.MORNING],
+    ['10:00', TimeSlotCode.LUNCH],
+    ['13:59', TimeSlotCode.LUNCH],
+    ['14:00', TimeSlotCode.AFTERNOON_EVENING],
+    ['19:59', TimeSlotCode.AFTERNOON_EVENING],
+    ['20:00', TimeSlotCode.NIGHT],
+    ['23:59', TimeSlotCode.NIGHT],
+    ['00:00', TimeSlotCode.NIGHT],
+  ])('%s market time → %s', (hhmm, code) => {
+    expect(getTimeSlot(at(hhmm)).code).toBe(code);
+  });
+
+  it('returns a Vietnamese label and an MDI icon name', () => {
+    expect(getTimeSlot(at('07:30'))).toEqual({ code: 'MORNING', label: 'Bữa sáng và cà phê', icon: 'coffee-outline' });
+  });
+
+  it('uses market time whatever zone the instant is written in', () => {
+    // 23:30 UTC on 22 Nov is 06:30 on 23 Nov in Ho Chi Minh City.
+    expect(getTimeSlot(new Date('2026-11-22T23:30:00Z')).code).toBe(TimeSlotCode.MORNING);
+    // 08:00 in New York (UTC-5) is 20:00 in Ho Chi Minh City.
+    expect(getTimeSlot(new Date('2026-11-23T08:00:00-05:00')).code).toBe(TimeSlotCode.NIGHT);
+  });
+});
+
+describe('toMarketTime', () => {
+  it('formats HH:mm in market time with a 24-hour clock', () => {
+    expect(toMarketTime(at('05:07'))).toBe('05:07');
+    expect(toMarketTime(at('00:00'))).toBe('00:00');
+    expect(toMarketTime(new Date('2026-11-23T13:45:00Z'))).toBe('20:45');
+  });
+
+  it('throws for an invalid date', () => {
+    expect(() => toMarketTime(new Date('nope'))).toThrow(RangeError);
+  });
+});

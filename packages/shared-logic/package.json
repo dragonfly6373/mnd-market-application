@@ -1,0 +1,23 @@
+{
+  "name": "@mnd-market/shared-logic",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Client state, server-state setup, and business helpers shared by the buyer apps (ADR-001 D5, D11).",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "dependencies": {
+    "@mnd-market/api-client": "0.0.0",
+    "@tanstack/react-query": "5.107.1",
+    "zustand": "5.1.0"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "react": "18.3.1"
+  }
+}

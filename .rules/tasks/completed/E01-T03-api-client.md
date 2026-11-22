@@ -7,7 +7,7 @@
 - **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D4, D13; [SAD](../../specs/02-1_SAD_Storefront.md) §9, §10
 - **Backend Contracts:** none
 - **Prerequisites:** E01-T01
-- **Status:** ready for review
+- **Status:** approved (2026-11-23)
 
 ## Objective
 Create `packages/api-client`: a `createApiClient({ baseUrl, fetchImpl, getApiKey, getAccessToken, onUnauthorized })` with `get/post/put/patch/delete`; envelope unwrap of `{ data, meta, errors }` to `{ data, meta }`; one `ApiRequestError` with `kind` from the status (SAD §10), `errors`, and the request ID; `X-API-Key` and bearer injection; refusal to send anything that looks like a secret key; `AbortSignal` support; a mock switch that resolves `*.mock.js` adapters only when an explicit dev flag is set. No React imports. No endpoint functions yet.
@@ -46,3 +46,8 @@ Create `packages/api-client`: a `createApiClient({ baseUrl, fetchImpl, getApiKey
   - `X-API-Key` is allow-listed to `pk_` values, stricter than refusing `sk_` only.
   - The mock helper is named `mock-fetch.js`, so the `*.mock.js` pattern stays reserved for provisional feature adapters.
 - **Next:** local commit (with the E01-T01 closing doc changes), then user review.
+
+### 2026-11-23 (Session 1, close)
+- **Verified:** user approved E01-T03 on 2026-11-23 after review of commit `d070c09`.
+- **Changes:** brief moved to `tasks/completed/`; Epic 01 checkbox ticked; ADR-001 implementation status updated.
+- **Next:** user selects the next task (E01-T04 or E01-T02).

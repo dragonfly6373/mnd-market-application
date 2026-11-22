@@ -1,0 +1,155 @@
+# System Architecture Document (SAD): Customer Storefront
+
+**Status:** APPROVED (2026-11-23) with [ADR-001](../adr/001-storefront-architecture.md).
+**Source:** `.rules/input/SAD_Storefront_Application.md`, as dispositioned in the [processing summary](STOREFRONT_PROCESSING_SUMMARY.md).
+
+This spec covers the whole repository while it has one owner. Split it into one SAD per app or package (`02-2_SAD_…`) when a part needs its own contracts.
+
+## 1. Overview
+
+The storefront lets residents of a residential cluster buy from verified household stalls nearby. It runs as a web SPA (`apps/buyer-web`) and as a Zalo Mini App (`apps/buyer-zalo-app`), sharing all data access and business state. Merchants and platform staff use `mnd-admin-webapp`, not this app. The backend is `mnd-store-api` (backend ADR-047).
+
+## 2. Repository Layout (ADR-001 D2)
+
+```text
+package.json                 Yarn 1 workspaces: apps/*, packages/*
+apps/
+  buyer-web/                 React 18 + Vite SPA
+    index.html, vite.config.js, src/{main.jsx, app/, pages/, components/}
+  buyer-zalo-app/            React 18 + ZMP CLI + zmp-sdk
+    app-config.json, src/{app.jsx, pages/, components/}
+packages/
+  api-client/                HTTP client, envelope and error handling, endpoint functions
+  shared-logic/              Zustand stores, TanStack Query hooks and keys, formatters, time slots
+  styles/                    Tokens, mixins, base styles, self-hosted MDI font and icon subset
+```
+
+### Dependency direction
+
+| From → To | `api-client` | `shared-logic` | `styles` | an app |
+|---|---|---|---|---|
+| app | ✅ through `shared-logic` hooks only | ✅ | ✅ | ❌ (apps never import each other) |
+| `shared-logic` | ✅ | — | ❌ | ❌ |
+| `api-client` | — | ❌ | ❌ | ❌ |
+| `styles` | ❌ | ❌ | — | ❌ |
+
+Packages contain no React DOM or Zalo SDK code. Platform bindings (navigation, sign-in, opening a Zalo chat, the dialog component) live in each app and are passed into shared logic where needed.
+
+## 3. Platform Differences
+
+| Concern | `buyer-web` | `buyer-zalo-app` |
+|---|---|---|
+| Sign-in | Google through the backend OIDC provider (D7) | Zalo sign-in, waiting for the backend request (D7) |
+| Contact a stall | Zalo link from the backend contact handle (D9) | `zmp-sdk` chat from the backend contact handle (D9) |
+| Notifications | Web Push, waiting for the backend request (D10) | Zalo message, waiting for the backend request (D10) |
+| Navigation | Browser router, shareable URLs | Mini App router |
+| Build and release | `vite build`, static hosting | `zmp deploy` to the Zalo console |
+| Budget (D14) | FCP < 1.0 s | Package < 3 MB, cold start < 1.2 s |
+
+## 4. User Journeys and Screens
+
+| # | Journey | Screens | Backend contract |
+|---|---|---|---|
+| J1 | Choose a cluster | Cluster picker (nearest first when the user allows location) | `GET /local-market/clusters?lat=&lng=` |
+| J2 | Discover | Home: time-slot heading, category chips, search, listings | `GET /local-market/clusters/{clusterId}/listings?q=&categoryId=&at=&fulfillment=&page=&limit=` |
+| J3 | Stall detail | Stall name, location label, today's hours, operating now, fulfillment modes, products, Contact via Zalo | `GET /local-market/stalls/{stallId}`; contact: request 5 |
+| J4 | Cart | Cart per stall, lines and backend totals, stall-switch dialog (§6) | `/carts…` routes |
+| J5 | Checkout | Fulfillment (self-delivery address in the cluster, or pickup at the stall), payment method (`cod`, `vietqr_direct`), note | `/carts/{cartId}/checkout`, `/checkout/authorize` |
+| J6 | Pay | VietQR image, amount, transfer reference, "the stall will confirm" message; cash instructions for COD | `GET /orders/{orderId}/payment-instructions` |
+| J7 | My orders | Order list and detail with buyer status wording (§7) | request 3 |
+| J8 | Sign in | Web: Google. Mini App: Zalo | backend OIDC; request 2 |
+
+Every screen has loading, empty, error, and offline states. A stall that stops operating while a cart is open is reported from the backend's cart refusal, not predicted by the client.
+
+## 5. State Ownership (ADR-001 D5)
+
+### 5.1 Client state (Zustand, `shared-logic`)
+
+| Store | Holds | Persisted |
+|---|---|---|
+| `useClusterStore` | Selected cluster ID, name, and publishable key | Yes, browser or Mini App storage, wrapped so a failed read falls back to the picker |
+| `useCartStore` | Map of stall ID → backend cart ID; the current stall | Yes, IDs only |
+| `useSessionStore` | Signed-in state and the in-memory access token | No |
+
+Prices, lines, and totals are never kept in a client store. They come from the cart query.
+
+### 5.2 Server state (TanStack Query)
+
+Keys come from one factory per domain (`cluster`, `listing`, `stall`, `cart`, `order`). After a cart mutation, invalidate that cart's detail key. Retries happen only on network and 5xx failures.
+
+### 5.3 Time slots (ADR-001 D11, default 3)
+
+| Code | Local time | Heading use |
+|---|---|---|
+| `MORNING` | 05:00–10:00 | Breakfast and coffee |
+| `LUNCH` | 10:00–14:00 | Lunch |
+| `AFTERNOON_EVENING` | 14:00–20:00 | Snacks and dinner |
+| `NIGHT` | 20:00–05:00 | Late-night food |
+
+The slot picks only the heading and the default category chip. Listing requests send `at=HH:mm` in `Asia/Ho_Chi_Minh`, computed from the device clock converted to that zone.
+
+## 6. Cart Rules (ADR-001 D6)
+
+1. A cart belongs to one stall (backend ADR-047 D8). The client keeps one cart ID per stall.
+2. Adding an item from the current stall adds a line to its cart.
+3. Adding an item from another stall while the current cart has lines opens the **stall-switch dialog**:
+   - Title: the cart already has items from *<current stall>*.
+   - **Keep current cart** (initial focus): closes the dialog; nothing changes.
+   - **Start a new cart**: forgets the old cart ID, creates or reuses a cart for the new stall, and adds the item.
+   - Closing the dialog any other way is the same as Keep.
+4. Quantities and prices shown are the backend's after each mutation. The client sends product or variant IDs and quantities only.
+
+## 7. Orders and Payment (ADR-001 D8, D10)
+
+- Payment methods are what the backend offers the stall's cart: `cod` and `vietqr_direct`.
+- The VietQR screen shows the backend's QR, amount, and transfer reference exactly as received, with a copy action for the reference. It says that the stall confirms receipt. There is no "I have paid" button that changes state.
+- Buyer status wording is one table in `shared-logic`, mapping the backend order and fulfillment statuses to Vietnamese labels. It is written when request 3 defines the buyer read model; unknown values display as a neutral "Đang xử lý" and are logged as a warning in development.
+
+## 8. Buyer–Seller Contact (ADR-001 D9)
+
+- The merchant's phone number is never displayed, stored, or logged by the client.
+- **Contact via Zalo** appears on the stall screen and the order detail only when the backend returns a contact handle (request 5). Inside the Mini App it opens a Zalo chat through `zmp-sdk`; on the web it opens the backend-provided Zalo link in a new tab.
+- Without a handle, the screens show only the public location label (block and unit).
+
+## 9. Backend Contracts
+
+| Contract | Backend source | Status (2026-11-22) |
+|---|---|---|
+| Cluster, listing, and stall reads | [Local Market SAD §8](../backend-api/specs/02-14_SAD_Local_Market.md), E19-T02, E19-T04 | Approved, not built |
+| Guest and customer carts | `/carts` routes in `mnd-store-api` (cart module); stall rules E07-T19 | Routes built; stall rules not built |
+| VietQR payment instructions | backend ADR-047 D7, E07-T18 | Approved, not built |
+| Response envelope `{ data, meta, errors }` | `common/api/ApiResponse.java` | Built |
+| Storefront client registration and keys | request 1 | Requested |
+| Zalo Mini App sign-in | request 2 | Requested |
+| Buyer order list and detail | request 3 | Requested |
+| Order-status notifications | request 4 | Requested |
+| Stall Zalo contact handle | request 5 | Requested |
+
+Requests are the `MARKET-REQ-2026-11-23-*` files in `.rules/backend-api/input/`, listed in ADR-001 §4. Until a row is accepted and built, the code uses a provisional mock in `api-client`, named `*.mock.js` and switched on only by an explicit development flag.
+
+## 10. Errors
+
+`api-client` turns every failure into one error type with a `kind` derived from the HTTP status (`validation`, `unauthorized`, `forbidden`, `not-found`, `conflict`, `unprocessable`, `rate-limited`, `server`, `network`) and the envelope's `errors`. Screens handle errors by `kind`, never by message text. Backend messages are shown only for validation, domain, and conflict errors.
+
+## 11. Styling (ADR-001 D12)
+
+- `packages/styles` owns `_tokens.scss` (CSS custom properties: colours, type, spacing, radii, shadows, layers, breakpoints as Sass variables), `_mixins.scss`, `_base.scss`, `fonts.scss`, and `icons.scss`.
+- Starting palette from the proposal: primary `#ff5722` (hover `#e64a19`), secondary `#2e7d32`, text `#212121`, muted `#757575`, background `#f5f5f5`, surface `#ffffff`, border `#e0e0e0`. They are defined only as tokens.
+- Each app has one style entry that `@use`s the package, plus app-level component styles that use tokens only.
+- MDI: the font files are vendored in `packages/styles/fonts/` with their licence. `icons.scss` emits only the icons listed in its `$used` list; an unknown name fails the build.
+
+## 12. Security and Personal Data
+
+- No secret in any app, package, bundle, or `VITE_*` variable (ADR-001 D13). The Zalo app ID is public config.
+- Tokens are kept in memory only. Browser storage holds only the cluster selection and cart IDs.
+- Delivery addresses (block and unit) and notes are sent to the backend and not cached outside the query cache.
+- No personal data in client logs or error reports.
+
+## 13. Performance (ADR-001 D14)
+
+Each phase gate records: the `buyer-web` production bundle sizes and FCP from a Lighthouse mobile run, and the `buyer-zalo-app` package size and cold start on a real device.
+
+## 14. Open Questions
+
+- The buyer status table (§7) depends on the read model in request 3.
+- The Zalo contact form (Zalo user ID, Official Account, or a phone-based link) depends on request 5. A `zalo.me/<phone>` link still carries the number in its URL; the request asks the backend to prefer a form that does not.

@@ -134,9 +134,17 @@ The slot picks only the heading and the default category chip. Listing requests 
 
 Requests are the `MARKET-REQ-2026-11-23-*` files in `.rules/backend-api/input/`, listed in ADR-001 §4. Until a row is accepted and built, the code uses a provisional mock in `api-client`, named `*.mock.js` and switched on only by an explicit development flag.
 
+### 9.1 Using `@mnd-market/api-client` (E01-T03)
+
+- Workspace packages are named `@mnd-market/<folder>`.
+- `createApiClient({ baseUrl, fetchImpl, getApiKey, getAccessToken, onUnauthorized })` returns `get`, `delete` (path, init) and `post`, `put`, `patch` (path, body, init), where `init` is `{ query, headers, signal }`. Paths start with `/` and are relative to `baseUrl`; absolute URLs are refused so keys never go to another origin.
+- Credentials: `getApiKey` supplies the cluster's publishable key (`X-API-Key`, must start with `pk_`), `getAccessToken` the in-memory session token. An explicit header in `init.headers` wins. `sk_` values and `X-Secret-Key` / `X-API-Secret` headers are refused before any request.
+- `onUnauthorized({ accessToken })` runs only when a 401 answers a request that carried the session token.
+- Mocks: `createMockFetch({ baseUrl, routes })` and `selectFetch({ useMocks, mockFetch, fetchImpl })` come from the separate entry `@mnd-market/api-client/mock-fetch`. Routes are keyed `"METHOD /path/:param"` and return `{ status, body }` with the full envelope. Only `useMocks === true` selects the mock.
+
 ## 10. Errors
 
-`api-client` turns every failure into one error type with a `kind` derived from the HTTP status (`validation`, `unauthorized`, `forbidden`, `not-found`, `conflict`, `unprocessable`, `rate-limited`, `server`, `network`) and the envelope's `errors`. Screens handle errors by `kind`, never by message text. Backend messages are shown only for validation, domain, and conflict errors.
+`api-client` turns every failure into one `ApiRequestError` with `status`, `kind`, `errors` (`{ code, message, field }`), `fieldErrors`, `formErrors`, `hasCode(code)`, and `requestId` (`X-Request-Id`). `kind` comes from the status: 400 `validation`, 401 `unauthorized`, 403 `forbidden`, 404 `not-found`, 409 and 410 `conflict`, 422 `unprocessable`, 429 `rate-limited`, no response `network`, and anything else, including a 2xx body that is not a readable envelope, `server`. An aborted request rejects with the platform `AbortError`, not an `ApiRequestError`. Screens handle errors by `kind`, never by message text. Backend messages are shown only for validation, domain, and conflict errors.
 
 ## 11. Styling (ADR-001 D12)
 

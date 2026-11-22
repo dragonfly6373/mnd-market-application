@@ -7,7 +7,7 @@
 - **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D2, D3, D13; [SAD](../../specs/02-1_SAD_Storefront.md) §2
 - **Backend Contracts:** none
 - **Prerequisites:** none
-- **Status:** ready for review
+- **Status:** approved (2026-11-23)
 
 ## Objective
 Turn the repository root into a Yarn 1 workspace (`apps/*`, `packages/*`) with root scripts `lint`, `test`, `build`; a shared ESLint flat config and Vitest setup; `.gitignore` (`node_modules`, `dist`, `local.env`, ZMP build output); `local.env.example` with public values only; an `engines`/`.nvmrc` pin to Node 22; and `git init` with an initial commit (no push). Replaces the npm default `package.json`. Excludes any app or package code.
@@ -49,3 +49,8 @@ Turn the repository root into a Yarn 1 workspace (`apps/*`, `packages/*`) with r
   - Deviation: the ZMP build-output ignore is deferred to E01-T06, where the actual output folder is known.
   - The user ran `git init` (branch `main`), committed the docs as `1d175eb`, and added an `origin` remote on GitHub. That commit contains the dev Zalo secret (ADR-001 D13). Nothing is pushed.
 - **Next:** local commit of this task (no push), then user review.
+
+### 2026-11-23 (Session 1, close)
+- **Verified:** user approved E01-T01 on 2026-11-23 after review of commit `75418e1`.
+- **Changes:** brief moved to `tasks/completed/`; Epic 01 checkbox ticked; ADR-001 implementation status updated.
+- **Next:** user selects the next task (E01-T02 or E01-T03).

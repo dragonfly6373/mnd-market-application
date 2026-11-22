@@ -24,6 +24,13 @@ packages/
   styles/                    Tokens, mixins, base styles, self-hosted MDI font and icon subset
 ```
 
+### Root scripts (E01-T01)
+
+- `yarn lint` runs ESLint over the whole tree with the root `eslint.config.js`; workspaces extend it, not replace it.
+- `yarn test` runs Vitest from the root `vitest.config.js`; tests are co-located as `src/**/*.test.{js,jsx}`. A workspace that needs its own environment (jsdom, setup files) adds a Vitest project for it.
+- `yarn build` runs each workspace's own `build` script through `scripts/run-workspaces.js`, in the root `workspaces` order (`packages/*` before `apps/*`), then by name. A workspace without a `build` script is skipped.
+- Tool versions are pinned exactly in the root `package.json`; Node 22 (`.nvmrc`, `engines`), Yarn 1.22.22 (`packageManager`).
+
 ### Dependency direction
 
 | From → To | `api-client` | `shared-logic` | `styles` | an app |

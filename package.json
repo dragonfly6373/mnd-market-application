@@ -1,12 +1,28 @@
 {
   "name": "mnd-market-application",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+  "version": "0.0.0",
+  "private": true,
+  "description": "Customer storefront for local market clusters: buyer web SPA and Zalo Mini App (see .rules/adr/001-storefront-architecture.md).",
+  "license": "UNLICENSED",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22 <23"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC"
+  "packageManager": "yarn@1.22.22",
+  "scripts": {
+    "lint": "eslint .",
+    "test": "vitest run",
+    "build": "node scripts/run-workspaces.js build"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.15.0",
+    "globals": "17.14.0",
+    "vite": "8.3.5",
+    "vitest": "5.1.0"
+  }
 }

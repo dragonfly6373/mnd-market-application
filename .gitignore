@@ -1,0 +1,15 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.log
+
+# Machine-local configuration and secrets (ADR-001 D13)
+local.env
+.env.local
+.env.*.local
+
+# Editor and OS files
+.DS_Store
+.idea/
+.vscode/

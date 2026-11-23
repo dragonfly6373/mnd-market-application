@@ -7,7 +7,7 @@
 - **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D3, D6, D12, D13, D14; [ADR-002](../../adr/002-shared-ui-package.md) D1–D5; [SAD](../../specs/02-1_SAD_Storefront.md) §2, §3, §11
 - **Backend Contracts:** none
 - **Prerequisites:** E01-T02, E01-T03, E01-T04
-- **Status:** ready for review
+- **Status:** approved (2026-11-23)
 
 ## Objective
 Create `apps/buyer-zalo-app` with the ZMP CLI and `zmp-sdk`: router with an empty home route, layout, the same loading/empty/error states and `ConfirmDialog` behaviour as the web shell (platform components, shared logic from packages), one style entry that `@use`s `packages/styles`, and the public Zalo app ID in config. The secret key is never added to any file in this app. Excludes sign-in and buyer features.
@@ -115,3 +115,8 @@ Create `apps/buyer-zalo-app` with the ZMP CLI and `zmp-sdk`: router with an empt
     - The Mini App's production API base URL (absolute backend URL, Zalo domain allow-list) is not set. It depends on request R1 and belongs to E02.
     - Setting the Zalo top-bar title per page (`setNavigationBarTitle`) is deferred to E02.
   - **Next:** user review.
+
+### 2026-11-23 (Session 1, close)
+- **Verified:** user approved E01-T06 on 2026-11-23 after review of commit `31f9184`. The real Zalo simulator or device check stays open for the user (`zmp login`, `deploy:dev`), as stated in the acceptance criteria.
+- **Changes:** brief moved to `tasks/completed/`; Epic 01 checkbox ticked; ADR-001 and ADR-002 implementation status updated.
+- **Next:** user selects the next task (E01-T07 foundation gate closes Phase A).

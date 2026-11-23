@@ -22,12 +22,14 @@
     "lint": "eslint .",
     "test": "vitest run",
     "build": "node scripts/run-workspaces.js build",
-    "test:e2e": "node scripts/run-workspaces.js test:e2e"
+    "test:e2e": "node scripts/run-workspaces.js test:e2e",
+    "check:deps": "node scripts/check-dependencies.js"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "eslint": "10.15.0",
     "eslint-plugin-react-hooks": "7.1.1",
+    "espree": "11.2.0",
     "globals": "17.14.0",
     "vite": "8.3.5",
     "vitest": "5.1.0"

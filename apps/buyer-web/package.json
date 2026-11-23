@@ -9,7 +9,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "measure:fcp": "node scripts/measure-fcp.js"
   },
   "dependencies": {
     "@mnd-market/shared-logic": "0.0.0",

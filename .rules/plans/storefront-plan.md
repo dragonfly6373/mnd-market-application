@@ -40,12 +40,12 @@ Phase 2 (each blocked on one request): E02-T09 (R2), E02-T10 (R3), E02-T11 (R5),
 ## 3. Work Breakdown Structure
 
 ### Phase A: Foundation (no backend dependency)
-- [ ] E01-T01: Yarn 1 workspace root, `.gitignore`, `local.env.example`, root scripts, and git init. SAD §2.
-- [ ] E01-T02: `packages/styles`: tokens, mixins, base, self-hosted MDI subset. ADR-001 D12; SAD §11.
-- [ ] E01-T03: `packages/api-client`: transport, envelope, error kinds, `X-API-Key`, auth hook, mock switch. ADR-001 D4; SAD §9–§10.
-- [ ] E01-T04: `packages/shared-logic`: Zustand stores, query client and keys, VND formatter, time slots. ADR-001 D5, D11; SAD §5.
-- [ ] E01-T05: `apps/buyer-web` shell: Vite, router, layout, shared states, dialog. ADR-001 D3; SAD §3.
-- [ ] E01-T06: `apps/buyer-zalo-app` shell: ZMP project, router, layout. ADR-001 D3; SAD §3.
+- [x] E01-T01: Yarn 1 workspace root, `.gitignore`, `local.env.example`, root scripts, and git init. SAD §2.
+- [x] E01-T02: `packages/styles`: tokens, mixins, base, self-hosted MDI subset. ADR-001 D12; SAD §11.
+- [x] E01-T03: `packages/api-client`: transport, envelope, error kinds, `X-API-Key`, auth hook, mock switch. ADR-001 D4; SAD §9–§10.
+- [x] E01-T04: `packages/shared-logic`: Zustand stores, query client and keys, VND formatter, time slots. ADR-001 D5, D11; SAD §5.
+- [x] E01-T05: `apps/buyer-web` shell: Vite, router, layout, shared states, dialog. ADR-001 D3; SAD §3.
+- [x] E01-T06: `apps/buyer-zalo-app` shell: ZMP project, router, layout. ADR-001 D3; SAD §3.
 - [ ] E01-T07: Foundation gate: lint, test, build in all workspaces; dependency-direction test; budget baseline. ADR-001 D14; SAD §2, §13.
 
 ### Phase B: Buyer journey, phase 1 (mocks first, real contracts at the gate)

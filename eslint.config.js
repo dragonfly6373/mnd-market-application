@@ -20,7 +20,7 @@ export default [
   },
 
   {
-    files: ['**/*.config.js', 'scripts/**/*.js', 'apps/*/e2e/**/*.js'],
+    files: ['**/*.config.js', 'scripts/**/*.js', 'apps/*/e2e/**/*.js', 'apps/*/scripts/**/*.js'],
     languageOptions: { globals: globals.node },
   },
 

@@ -45,6 +45,18 @@ packages/
 | `api-client` | — | ❌ | ❌ | ❌ | ❌ |
 | `styles` | ❌ | ❌ | — | ❌ | ❌ |
 
+Enforced by `scripts/check-dependencies.js` (E01-T07). `yarn check:deps` prints violations, and `yarn test` fails on any.
+- It parses every workspace's `src/`: JavaScript with `espree`, and Sass `@use`/`@forward`. It also reads each `package.json` (`@mnd-market/*` dependencies).
+- Beyond the table, it enforces these rules:
+  - Apps use TanStack Query and Zustand only through `shared-logic`.
+  - `ui` imports no hooks or providers from `shared-logic`.
+  - `@mnd-market/ui/testing` may be used only from test files.
+  - `zmp-sdk` is allowed only in `buyer-zalo-app`, and `react-router` only in apps.
+  - Non-test code may use `react-dom` only in `ui` and the apps.
+  - `api-client` source imports no library.
+  - A relative import never leaves its workspace.
+  - A new workspace must be given a role in the script, which is done through an ADR.
+
 Packages contain no Zalo SDK or router code. Only `ui` contains React DOM components: presentational ones that take data and callbacks as props (ADR-002). Platform bindings live in each app and are passed into shared logic where needed. These include navigation, the app layout, sign-in, storage and opening a Zalo chat.
 
 ### `buyer-web` shell (E01-T05)
@@ -218,6 +230,33 @@ Requests are the `MARKET-REQ-2026-11-23-*` files in `.rules/backend-api/input/`,
 ## 13. Performance (ADR-001 D14)
 
 Each phase gate records: the `buyer-web` production bundle sizes and FCP from a Lighthouse mobile run, and the `buyer-zalo-app` package size and cold start on a real device.
+
+### Phase A baseline (E01-T07, 2026-11-23)
+
+| App | Output | Size |
+|---|---|---|
+| `buyer-web` (`dist/`, 688 kB) | `vendor-react` | 230.38 kB (74.83 kB gzip) |
+| | `vendor-data` | 27.40 kB (8.43 kB gzip) |
+| | `index` | 10.43 kB (4.29 kB gzip) |
+| | `states` | 3.84 kB (1.70 kB gzip) |
+| | pages | 0.54 kB and 0.60 kB |
+| | CSS | 9.38 kB (2.83 kB gzip) |
+| | MDI font | 403.21 kB |
+| `buyer-zalo-app` (`www/`) | whole package | 811,543 bytes (524,312 zipped), within the 3 MB budget; `vendor-zalo` (`zmp-sdk`) is 111.87 kB (30.83 kB gzip) |
+
+- **FCP of `buyer-web`: median 1,784 ms over 5 runs (range 1,772–1,796 ms), over the 1.0 s budget.**
+  - Measured with `yarn workspace @mnd-market/buyer-web measure:fcp` (`apps/buyer-web/scripts/measure-fcp.js`). It is an approximation of a Lighthouse mobile run, because Lighthouse is not installed:
+    - `dist/` is served gzipped from localhost;
+    - Chromium uses Lighthouse's DevTools-applied mobile throttling: 562.5 ms RTT, 1,474.56 kbps down, 675 kbps up, and the CPU slowed 4×;
+    - the viewport is 412 × 823 at 1.75×.
+  - **Timeline of one run:**
+    - the HTML arrives at 569 ms;
+    - the CSS and all JS start together at about 590 ms;
+    - the CSS ends at 1,260 ms, and `vendor-react` ends at 1,674 ms;
+    - first paint follows the JS at about 1,780 ms.
+  - **Reason:** the HTML has no content, and on this profile even the external CSS alone ends after 1.0 s. Meeting the budget needs a first paint from the HTML itself, with an inline shell and critical CSS. Shrinking the JS alone will not do it.
+- **`buyer-zalo-app` cold start:** not measured. It needs a real device and the user's Zalo account.
+
 
 ## 14. Open Questions
 

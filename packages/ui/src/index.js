@@ -6,3 +6,4 @@ export { Icon } from './components/Icon.jsx';
 export { LoadingState, EmptyState, ErrorState, errorCopy } from './components/states.jsx';
 export { ConfirmDialog, useConfirm } from './components/ConfirmDialog.jsx';
 export { ConfigurationError } from './components/ConfigurationError.jsx';
+export { ClusterPicker, ClusterList, LocationStatus } from './components/ClusterPicker.jsx';

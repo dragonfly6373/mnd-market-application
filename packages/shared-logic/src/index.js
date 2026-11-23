@@ -10,7 +10,17 @@ export { useCartStore, needsStallSwitchConfirmation } from './stores/cart-store.
 export { useSessionStore, SessionStatus, getAccessToken } from './stores/session-store.js';
 export { createQueryClient, shouldRetryQuery, MAX_QUERY_RETRIES } from './query/query-client.js';
 export { createQueryKeys } from './query/query-keys.js';
-export { formatVnd } from './utils/format.js';
+export {
+  clusterKeys,
+  useClusters,
+  useSelectedClusterCheck,
+  applySelectedClusterCheck,
+  fetchClusters,
+  fetchCluster,
+  toClusterSummary,
+  toLocationQuery,
+} from './clusters/clusters.js';
+export { formatVnd, formatDistance } from './utils/format.js';
 export { getTimeSlot, toMarketTime, TimeSlotCode, MARKET_TIME_ZONE } from './utils/time-slot.js';
 export {
   createStorefrontApiClient,

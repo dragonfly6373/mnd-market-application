@@ -25,12 +25,12 @@
 ### Phase B
 Order: E02-T13 first, then T01 → T07. E02-T14 can run at any point before T08.
 
-- [ ] **E02-T13: Single storefront key (ADR-003 D2, D3).** [Brief](active/E02-T13-storefront-key.md) (active).
+- [x] **E02-T13: Single storefront key (ADR-003 D2, D3).** **Complete (approved 2026-11-23):** [brief](completed/E02-T13-storefront-key.md); commit `b73ed07`; `yarn test` 188/188, `yarn lint`, `yarn check:deps` and `yarn build` pass, `yarn test:e2e` 14/14 web and 8/8 Zalo, including missing-key and invalid-key builds.
   - The `shared-logic` cluster store becomes `{id, name, salesChannelId, regionId}`, persisted as version 2.
   - The API client sends the configured `VITE_STOREFRONT_PUBLISHABLE_KEY` (`pk_` only); a missing or invalid key shows a configuration error screen in both apps.
   - `local.env.example` lists the key and the Mini App's absolute API URL.
   - Backend: none (the key value is per-environment configuration from the backend team).
-- [ ] **E02-T01: Cluster picker (J1).** [Brief](backlog/E02-T01-cluster-picker.md). Clusters nearest first, with optional location permission; persists the selected cluster with its `salesChannelId` and `regionId`. Backend: E19-T02, E19-T04 (backend ADR-048 D2).
+- [ ] **E02-T01: Cluster picker (J1).** [Brief](active/E02-T01-cluster-picker.md) (active). Clusters nearest first on the web, with optional location permission; alphabetical in the Mini App until R7; persists the selected cluster with its `salesChannelId` and `regionId`. Backend: E19-T02, E19-T04 (backend ADR-048 D2); R7.
 - [ ] **E02-T02: Home discovery and listings (J2).** [Brief](backlog/E02-T02-home-discovery.md). Time-slot heading and default chip, category chips, search `q`, `at=HH:mm`, fulfillment filter, paginated listings. Backend: E19-T04.
 - [ ] **E02-T03: Stall detail (J3).** [Brief](backlog/E02-T03-stall-detail.md). Name, location label, today's hours, operating now, fulfillment modes, products. No phone; contact comes in E02-T11. Backend: E19-T04.
 - [ ] **E02-T04: Cart and stall-switch dialog (J4).** [Brief](backlog/E02-T04-cart.md). Guest and customer carts per stall, created in the cluster's `salesChannelId`; add, change quantity, remove; backend totals; the D6 dialog. Backend: `/carts` (built), E07-T19.

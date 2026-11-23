@@ -16,6 +16,15 @@ const config = resolveStorefrontConfig({
   publishableKey: import.meta.env.VITE_STOREFRONT_PUBLISHABLE_KEY,
   baseUrl: import.meta.env.VITE_API_BASE_URL,
 });
+// Development only: the provisional backend for routes that are not built yet (Storefront SAD §9). In a
+// production build `import.meta.env.DEV` is false, so this branch and its import are removed.
+function loadFetch(baseUrl) {
+  if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === 'true') {
+    return import('@mnd-market/shared-logic/mocks').then(({ createStorefrontMockFetch }) => createStorefrontMockFetch({ baseUrl }));
+  }
+  return Promise.resolve(undefined);
+}
+
 const root = createRoot(document.getElementById('app'));
 
 if (!config.ok) {
@@ -25,13 +34,13 @@ if (!config.ok) {
     </StrictMode>,
   );
 } else {
-  initSharedLogic({ storage: selectStorage() }).then(() => {
+  Promise.all([initSharedLogic({ storage: selectStorage() }), loadFetch(config.baseUrl)]).then(([, fetchImpl]) => {
     root.render(
       <StrictMode>
         <App
           router={createBrowserRouter(routes, { basename: miniAppBasename() })}
           queryClient={createQueryClient()}
-          apiClient={createStorefrontApiClient({ baseUrl: config.baseUrl, publishableKey: config.publishableKey })}
+          apiClient={createStorefrontApiClient({ baseUrl: config.baseUrl, publishableKey: config.publishableKey, fetchImpl })}
         />
       </StrictMode>,
     );

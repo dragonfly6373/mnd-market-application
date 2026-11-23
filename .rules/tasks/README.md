@@ -7,7 +7,7 @@
 | # | Epic | Status | Phase | Depends on |
 |---|---|---|---|---|
 | 01 | [Monorepo Foundation](completed/01-monorepo-foundation.md) | COMPLETE (2026-11-23) | A | ADR-001 (approved) |
-| 02 | [Buyer Journey](02-buyer-journey.md) | APPROVED (2026-11-23); revised for ADR-003 (approved 2026-11-23) | B, C | Epic 01 (complete); backend E19-T02, E19-T04, E07-T18..T20, E08-T15, E06-T13 (Phase B); E02-T25, E08-T06-B, E19-T11, E15-T04/T08, E08-T16 (Phase C); R6 |
+| 02 | [Buyer Journey](02-buyer-journey.md) | APPROVED (2026-11-23); revised for ADR-003 (approved 2026-11-23) | B, C | Epic 01 (complete); backend E19-T02, E19-T04, E07-T18..T20, E08-T15, E06-T13 (Phase B); E02-T25, E08-T06-B, E19-T11, E15-T04/T08, E08-T16 (Phase C); R6, R7 |
 
 Plan: [storefront-plan.md](../plans/storefront-plan.md).
 
@@ -20,7 +20,8 @@ Plan: [storefront-plan.md](../plans/storefront-plan.md).
 | R3 | `MARKET-REQ-2026-11-23-buyer-order-history.md` | E02-T10 | Accepted: backend ADR-048 D5, D6, D9, D11 (2026-11-23); file deleted |
 | R4 | `MARKET-REQ-2026-11-23-order-status-notifications.md` | E02-T12 | Accepted in part: backend ADR-050, Web Push; Zalo channel deferred (2026-11-23); file deleted |
 | R5 | `MARKET-REQ-2026-11-23-stall-zalo-contact.md` | E02-T11 | Accepted: backend ADR-048 D10 (2026-11-23); file deleted |
-| R6 | `MARKET-REQ-2026-11-23-mini-app-origin.md` | the first Mini App task that calls the backend | Pending (ADR-003 D3) |
+| R6 | `MARKET-REQ-2026-11-23-mini-app-origin.md` | the first Mini App task that calls a built backend route (E02-T01 uses the provisional mock) | Pending (ADR-003 D3) |
+| R7 | `MARKET-REQ-2026-11-23-zalo-location-token.md` | E02-T01 follow-up: Mini App clusters nearest first (alphabetical until accepted) | Pending (E02-T01, user decision 2026-11-23) |
 
 Check each outcome in the backend `adr/INDEX.md` at session start when a dependent task is next. The R1–R5 outcomes are adopted by [ADR-003](../adr/003-backend-storefront-contracts.md) (approved 2026-11-23); each Epic 02 task then names its backend tasks.
 

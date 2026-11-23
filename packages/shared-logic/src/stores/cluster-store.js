@@ -28,14 +28,25 @@ const pick = ({ id, name, salesChannelId, regionId }) => ({ id, name, salesChann
 
 export const useClusterStore = create(
   persist(
-    (set) => ({
+    (set, get) => ({
       cluster: null,
+      // { name } of a selected cluster the backend no longer returns, for the picker to explain once.
+      // In memory only: partialize persists `cluster` alone.
+      removedCluster: null,
       selectCluster(cluster) {
         if (!isValidCluster(cluster)) throw new TypeError('A cluster needs an id, a name, a salesChannelId, and a regionId');
-        set({ cluster: pick(cluster) });
+        set({ cluster: pick(cluster), removedCluster: null });
       },
       clearCluster() {
         set({ cluster: null });
+      },
+      /** The backend answered 404 for the selected cluster: drop it, and remember its name for the notice. */
+      removeUnavailableCluster(id) {
+        const { cluster } = get();
+        if (cluster?.id === id) set({ cluster: null, removedCluster: { name: cluster.name } });
+      },
+      dismissRemovedCluster() {
+        set({ removedCluster: null });
       },
     }),
     {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatVnd } from './format.js';
+import { formatDistance, formatVnd } from './format.js';
 import { TimeSlotCode, getTimeSlot, toMarketTime } from './time-slot.js';
 
 const NBSP = ' ';
@@ -67,5 +67,15 @@ describe('toMarketTime', () => {
 
   it('throws for an invalid date', () => {
     expect(() => toMarketTime(new Date('nope'))).toThrow(RangeError);
+  });
+});
+
+describe('formatDistance', () => {
+  it('shows metres under 1 km and kilometres with one decimal from 1 km', () => {
+    expect(formatDistance(0)).toBe('0 m');
+    expect(formatDistance(349.6)).toBe('350 m');
+    expect(formatDistance(1000)).toBe('1 km');
+    expect(formatDistance(1234)).toBe('1,2 km');
+    for (const bad of [-1, NaN, Infinity, '12', null, undefined]) expect(formatDistance(bad)).toBe('');
   });
 });

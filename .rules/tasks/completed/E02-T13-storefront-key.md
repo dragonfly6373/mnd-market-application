@@ -7,7 +7,7 @@
 - **Specs & ADRs:** [ADR-003](../../adr/003-backend-storefront-contracts.md) D2, D3; [SAD](../../specs/02-1_SAD_Storefront.md) §5.1, §5.4, §9.1, §12
 - **Backend Contracts:** [backend ADR-048](../../backend-api/adr/048-market-buyer-storefront-client.md) D2–D4 (approved, not built); R6 `MARKET-REQ-2026-11-23-mini-app-origin.md` (pending)
 - **Prerequisites:** Epic 01 complete (E01-T01..T07 approved 2026-11-23)
-- **Status:** ready for review
+- **Status:** approved (2026-11-23)
 
 ## Objective
 Replace the per-cluster key with the single storefront key. In `packages/shared-logic`: the cluster store holds `{id, name, salesChannelId, regionId}` (version 2; version 1 data dropped), `getSelectedApiKey` is removed, and `createStorefrontApiClient({ baseUrl, publishableKey, fetchImpl })` sends the configured `pk_` key as `X-API-Key`, with or without a session token. Both apps read `VITE_STOREFRONT_PUBLISHABLE_KEY` and show a configuration error screen (from `@mnd-market/ui`) when it is missing or not `pk_`. `local.env.example` lists the key and documents the Mini App's absolute `VITE_API_BASE_URL`. Excludes the cluster picker (E02-T01).
@@ -82,3 +82,8 @@ Replace the per-cluster key with the single storefront key. In `packages/shared-
   - Open item for the first Mini App task that calls the backend: a deployed Mini App build with the default `/api` would call Zalo's origin. That task should either refuse a relative base URL in production Mini App builds, or confirm the deploy configuration.
   - No `local.env` exists on this machine, so a local build shows the configuration screen until the backend team supplies a key.
 - **Next:** user review.
+
+### 2026-11-23 (Session 1, close)
+- **Approved:** by the user on 2026-11-23 ("Approved"). Implementation commit `b73ed07`.
+- **Between review and approval:** a separate maintenance commit `e5080aa` added the buyer-web Nginx image (SAD §2, §3). It builds with `VITE_STOREFRONT_PUBLISHABLE_KEY` as a build argument and refuses a non-`pk_` key, which reuses this task's convention. Its open question about the same-origin check behind the proxy is in SAD §14, for E02-T04. The user also asked for a machine-local `local.env` (gitignored) with a sample `pk_` key.
+- **Next:** none; the user selects the next task.

@@ -17,3 +17,20 @@ export const horizontalOverflow = (page) =>
 
 /** Keys that shared-logic persisted in localStorage. */
 export const storedKeys = (page) => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('mnd-market.')));
+
+/**
+ * Answers the app's same-origin `/api/*` requests from the provisional backend mock (Storefront SAD §9),
+ * since the cluster routes are not built yet. Records each request's method, path with query, and
+ * X-API-Key in `log`.
+ */
+export async function serveMockApi(page, log = [], { clusters } = {}) {
+  const { createStorefrontMockFetch } = await import('@mnd-market/shared-logic/mocks');
+  const mockFetch = createStorefrontMockFetch({ clusters });
+  await page.route(/\/api\//, async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    log.push({ method: request.method(), path: `${url.pathname}${url.search}`, apiKey: request.headers()['x-api-key'] ?? null });
+    const response = await mockFetch(`${url.pathname}${url.search}`, { method: request.method(), headers: request.headers(), body: request.postData() ?? undefined });
+    await route.fulfill({ status: response.status, contentType: 'application/json', body: await response.text() });
+  });
+}

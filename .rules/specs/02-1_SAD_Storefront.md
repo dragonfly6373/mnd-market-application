@@ -129,6 +129,7 @@ Packages contain no Zalo SDK or router code. Only `ui` contains React DOM compon
 | Contact a stall | Zalo link from the backend contact handle (D9) | `zmp-sdk` chat from the backend contact handle (D9) |
 | Notifications | Web Push, waiting for the backend request (D10) | Zalo message, waiting for the backend request (D10) |
 | Navigation | Browser router, shareable URLs | Mini App router |
+| Location (J1) | Browser geolocation, asked only after a tap (E02-T01) | None until R7: `getLocation()` returns a token for the backend to convert |
 | Build and release | `vite build`, static hosting: the Nginx image `apps/buyer-web/Dockerfile` (§2) | `zmp deploy` to the Zalo console |
 | Budget (D14) | FCP < 1.0 s | Package < 3 MB, cold start < 1.2 s |
 
@@ -136,7 +137,7 @@ Packages contain no Zalo SDK or router code. Only `ui` contains React DOM compon
 
 | # | Journey | Screens | Backend contract |
 |---|---|---|---|
-| J1 | Choose a cluster | Cluster picker (nearest first when the user allows location) | `GET /local-market/clusters?lat=&lng=` with the storefront key; each cluster has `salesChannelId`, `regionId` (backend ADR-048 D2; ADR-003 D2) |
+| J1 | Choose a cluster | Cluster picker at `/chon-cho`, which home opens when no cluster is selected (E02-T01). Web: by name, or nearest first after the buyer taps "Dùng vị trí của tôi". Mini App: by name until R7 (`zmp-sdk` location is a token only the backend can convert). Changed from the web header or the Mini App home. | `GET /local-market/clusters?lat=&lng=` with the storefront key; each cluster has `salesChannelId`, `regionId` (backend ADR-048 D2; ADR-003 D2). `GET /local-market/clusters/{clusterId}` re-reads the selection. Provisional mock until backend E19-T04 |
 | J2 | Discover | Home: time-slot heading, category chips, search, listings | `GET /local-market/clusters/{clusterId}/listings?q=&categoryId=&at=&fulfillment=&page=&limit=` |
 | J3 | Stall detail | Stall name, location label, today's hours, operating now, fulfillment modes, products, Contact via Zalo (§8) | `GET /local-market/stalls/{stallId}`; `contact` from backend ADR-048 D10 (E19-T11) |
 | J4 | Cart | Cart per stall, lines and backend totals, stall-switch dialog (§6) | `/carts…` routes |
@@ -186,6 +187,20 @@ The slot picks only the heading and the default category chip. Listing requests 
 - `useCartStore`: `setCart(stallId, cartId)`, `startNewCart(stallId)` (the D6 "Start a new cart"), `forgetCart(stallId)`, `cartIdFor(stallId)`. Decide whether to show the D6 dialog with `needsStallSwitchConfirmation({ currentStallId, targetStallId, currentLineCount })`, using the line count from the backend cart.
 - `createQueryClient()` for the app's single query client; pass `{ queries: { retryDelay: 0 } }` only in tests. Mutations never retry, even if an override asks.
 - `createQueryKeys(domain)` per domain; export each domain's keys so other code can invalidate them.
+- **Clusters (E02-T01):**
+  - `useClusters({ coords })` lists clusters. Without coordinates it sorts them by name in Vietnamese order. With them it keeps the backend's order: covering clusters, nearest first.
+  - `toLocationQuery(coords)` rounds coordinates to 4 decimals.
+  - Each item is `{ id, name, salesChannelId, regionId, area, distanceM }`. Pass it to `useClusterStore.getState().selectCluster()`, which keeps the four stored fields.
+  - `toClusterSummary()` is the only reader of the provisional response fields (backend table columns in camelCase).
+  - `useSelectedClusterCheck()`, called once in each app shell, re-reads the selection:
+    - a `404` clears it and sets `removedCluster: { name }`, held in memory only, which the picker shows as a notice;
+    - a changed name, channel or region is stored;
+    - other failures keep the selection.
+  - `clusterKeys` holds the cluster query keys. `formatDistance(m)` shows `350 m` or `1,2 km`.
+- **Mocks (E02-T01):**
+  - `@mnd-market/shared-logic/mocks` exports `createStorefrontMockFetch({ baseUrl, clusters })`, plus `MOCK_CLUSTERS` and `clusterRoutes`. It is built on `@mnd-market/api-client/mock-fetch`, and route modules are `src/mocks/*.mock.js`.
+  - Apps load it only in `main.jsx`, behind `import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === 'true'`, as a dynamic import, so production bundles never contain it.
+  - Tests and the browser checks (`e2e/checks.js` `serveMockApi`) use the same module.
 - `formatVnd(amount)` for every price (numbers, bigints, or whole-number strings). `getTimeSlot()` and `toMarketTime()` always use `Asia/Ho_Chi_Minh`.
 
 ## 6. Cart Rules (ADR-001 D6)
@@ -231,8 +246,9 @@ The slot picks only the heading and the default category chip. Listing requests 
 | Order-status Web Push | backend ADR-050, E15-T04, E15-T08, E08-T16 | Approved, not built |
 | Stall Zalo contact | backend ADR-048 D10, E19-T11 | Approved, not built |
 | Mini App origin allow-listed | backend ADR-048 D3; our `MARKET-REQ-2026-11-23-mini-app-origin` | Requested |
+| Mini App clusters nearest first, from a Zalo location token | our `MARKET-REQ-2026-11-23-zalo-location-token` (R7) | Requested (E02-T01) |
 
-R1–R5 were answered by backend ADR-048–050 (ADR-003 D1; mapping in [the backend outcomes summary](BACKEND_OUTCOMES_PROCESSING_SUMMARY.md)). Until a row is built, the code uses a provisional mock in `api-client`, named `*.mock.js` and switched on only by an explicit development flag.
+R1–R5 were answered by backend ADR-048–050 (ADR-003 D1; mapping in [the backend outcomes summary](BACKEND_OUTCOMES_PROCESSING_SUMMARY.md)). Until a row is built, the code uses a provisional mock, named `*.mock.js` and switched on only by an explicit development flag. Route modules live in `shared-logic/src/mocks/`, which owns the domain data, on top of the `api-client` mock transport (E02-T01, §5.4).
 
 ### 9.1 Using `@mnd-market/api-client` (E01-T03)
 
@@ -260,6 +276,7 @@ R1–R5 were answered by backend ADR-048–050 (ADR-003 D1; mapping in [the back
 
 - No secret in any app, package, bundle, or `VITE_*` variable (ADR-001 D13). The Zalo app ID is public config.
 - Tokens are kept in memory only. Browser storage holds only the cluster selection and cart IDs.
+- The buyer's location (E02-T01) is asked for only after an explicit tap. It is sent as rounded `lat`/`lng` and kept only in component state and the in-memory query cache. It is never stored or logged.
 - Delivery addresses (block and unit) and notes are sent to the backend and not cached outside the query cache.
 - No personal data in client logs or error reports. This includes a stall's `zaloUserId` (ADR-003 D6).
 
@@ -298,6 +315,7 @@ Each phase gate records: the `buyer-web` production bundle sizes and FCP from a 
 
 - The buyer status table (§7): answered by backend ADR-048 D6 (seven `buyerStatus` values).
 - The Zalo contact form: answered by backend ADR-048 D10 (app-scoped Zalo user ID, never a phone).
-- The Mini App's real `Origin` header must be confirmed on a device (`MARKET-REQ-2026-11-23-mini-app-origin`).
+- The Mini App's real `Origin` header must be confirmed on a device (`MARKET-REQ-2026-11-23-mini-app-origin`). It is due with the first Mini App task that calls a built route; E02-T01 calls the clusters only through the mock.
+- R7: whether Zalo's location-token conversion also needs the buyer's Zalo access token, which would tie location ordering to Zalo sign-in.
 - Behind the buyer-web Nginx image, the backend receives `Host` set to its own name and the browser host in `X-Forwarded-Host`. A browser `POST` also sends `Origin: https://<market web host>`. Unverified: whether the backend then sees the request as same-origin (backend ADR-048 D3, "needs no CORS") or refuses it as cross-origin. Check against a running backend before the first buyer-web `POST` ships (E02-T04). If it refuses, ask the backend through a `MARKET-REQ`.
 - Which login states the clients support besides a completed sign-in (`phoneVerificationRequired`, a second factor): decided in E02-T05 and E02-T09 (ADR-003 D4).

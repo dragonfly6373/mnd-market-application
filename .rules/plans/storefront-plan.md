@@ -49,7 +49,7 @@ Phase C (each waits for its backend tasks): E02-T09 (E02-T25), E02-T10 (E08-T06-
 - [x] E01-T07: Foundation gate: lint, test, build in all workspaces; dependency-direction test; budget baseline. ADR-001 D14; SAD §2, §13.
 
 ### Phase B: Buyer journey, phase 1 (mocks first, real contracts at the gate)
-- [ ] E02-T13: Single storefront key and API base configuration (ADR-003 D2, D3).
+- [x] E02-T13: Single storefront key and API base configuration (ADR-003 D2, D3).
 - [ ] E02-T01: Cluster picker (J1).
 - [ ] E02-T02: Home discovery and listings (J2).
 - [ ] E02-T03: Stall detail (J3, without contact).

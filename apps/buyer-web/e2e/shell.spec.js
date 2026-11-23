@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { axeViolations, horizontalOverflow } from './checks.js';
+import { axeViolations, horizontalOverflow, serveMockApi } from './checks.js';
 
 // Records every request's origin and every console error, so each test can assert there are none
 // from elsewhere (ADR-001 D12: self-hosted only).
@@ -9,6 +9,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   page.on('request', (request) => testInfo.requests.push(request.url()));
   page.on('console', (message) => message.type() === 'error' && testInfo.consoleErrors.push(message.text()));
   page.on('pageerror', (error) => testInfo.consoleErrors.push(String(error)));
+  await serveMockApi(page);
 });
 
 test.afterEach(async ({ baseURL }, testInfo) => {
@@ -18,7 +19,7 @@ test.afterEach(async ({ baseURL }, testInfo) => {
 });
 
 for (const [path, heading] of [
-  ['/', 'Chợ gần bạn'],
+  ['/', 'Chọn chợ của bạn'],
   ['/khong-co', 'Không tìm thấy trang'],
 ]) {
   test(`${path} renders the shell without horizontal scroll and passes axe`, async ({ page }, testInfo) => {
@@ -26,7 +27,7 @@ for (const [path, heading] of [
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
     expect(await axeViolations(page)).toEqual([]);
-    await page.screenshot({ path: testInfo.outputPath(`${path === '/' ? 'home' : 'not-found'}.png`), fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath(`${path === '/' ? 'picker' : 'not-found'}.png`), fullPage: true });
   });
 }
 
@@ -44,7 +45,10 @@ test('loads the self-hosted MDI font and shows icons', async ({ page }, testInfo
 });
 
 test('puts the navigation at the bottom on a phone and in the header on a desktop', async ({ page }, testInfo) => {
-  await page.goto('/');
+  // Home needs a cluster (E02-T01); choose one so the home item is the current page.
+  await page.goto('/chon-cho');
+  await page.getByRole('button', { name: /^Ehome 3/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Ehome 3' })).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
   await expect(nav.getByRole('link', { name: 'Trang chủ' })).toHaveAttribute('aria-current', 'page');
   const box = await nav.boundingBox();

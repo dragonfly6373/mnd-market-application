@@ -7,7 +7,8 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.js"
+    ".": "./src/index.js",
+    "./mocks": "./src/mocks/index.js"
   },
   "dependencies": {
     "@mnd-market/api-client": "0.0.0",

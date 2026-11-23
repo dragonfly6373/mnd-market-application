@@ -1,0 +1,64 @@
+// Icons: Material Design Icons webfont (ADR-001 D12).
+// Usage: <span class="mdi mdi-magnify" aria-hidden="true"></span>
+// - Decorative icons (next to visible text) are aria-hidden. An icon-only control needs a text label.
+// - Only icons listed in $used get a class, which keeps the CSS small. To use a new icon, add its name
+//   from https://pictogrammers.com/library/mdi/ (version 7.4.47) below; an unknown name fails the build.
+@use "sass:map";
+@use "sass:string";
+@use "vendor/mdi-icons" as mdi;
+
+$used: (
+  // navigation and shell
+  "home-outline", "magnify", "cart-outline", "receipt-text-outline", "account-circle-outline", "arrow-left",
+  "chevron-left", "chevron-right", "chevron-down", "close", "menu", "dots-vertical", "open-in-new",
+  // market and discovery (SAD §4 J1–J3, §5.3 time slots)
+  "map-marker-radius", "map-marker-outline", "storefront-outline", "clock-outline", "filter-variant",
+  "coffee-outline", "food-fork-drink", "silverware-fork-knife", "weather-night",
+  // cart, checkout, payment (J4–J6)
+  "plus", "minus", "delete-outline", "truck-delivery-outline", "walk", "qrcode", "qrcode-scan", "cash",
+  "content-copy",
+  // contact (ADR-001 D9)
+  "message-text-outline",
+  // states and feedback
+  "check", "check-circle-outline", "alert-circle-outline", "alert-outline", "information-outline",
+  "refresh", "loading", "wifi-off"
+);
+
+/// The codepoint of an MDI icon. Fails the build for a name that MDI does not have.
+@function codepoint($name) {
+  @if not map.has-key(mdi.$icons, $name) {
+    @error "Unknown Material Design Icon \"#{$name}\" (MDI #{mdi.$version}).";
+  }
+  @return map.get(mdi.$icons, $name);
+}
+
+.mdi {
+  display: inline-block;
+  flex-shrink: 0;
+  font: normal normal normal var(--icon-size) / 1 "Material Design Icons";
+  text-rendering: auto;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  vertical-align: -0.2em;
+  speak: never;
+}
+
+.mdi::before {
+  display: inline-block;
+}
+
+@each $name in $used {
+  .mdi-#{$name}::before {
+    content: string.unquote('"\\#{codepoint($name)}"');
+  }
+}
+
+.mdi-spin::before {
+  animation: mdi-spin 1s linear infinite;
+}
+
+@keyframes mdi-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

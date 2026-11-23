@@ -1,0 +1,13 @@
+// Breakpoints (Storefront SAD §11). Sass variables, because media queries cannot read custom
+// properties. Emits no CSS. Use them through the mixins:
+//   @use "@mnd-market/styles/mixins" as mx;  @include mx.from(tablet) { … }
+
+$breakpoint-mobile: 480px;
+$breakpoint-tablet: 768px;
+$breakpoint-desktop: 1024px;
+
+$breakpoints: (
+  mobile: $breakpoint-mobile,
+  tablet: $breakpoint-tablet,
+  desktop: $breakpoint-desktop,
+);

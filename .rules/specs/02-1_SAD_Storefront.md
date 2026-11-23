@@ -158,7 +158,9 @@ Requests are the `MARKET-REQ-2026-11-23-*` files in `.rules/backend-api/input/`,
 
 ## 11. Styling (ADR-001 D12)
 
-- `packages/styles` owns `_tokens.scss` (CSS custom properties: colours, type, spacing, radii, shadows, layers, breakpoints as Sass variables), `_mixins.scss`, `_base.scss`, `fonts.scss`, and `icons.scss`.
+- `packages/styles` (`@mnd-market/styles`, E01-T02) owns `_tokens.scss` (the `:root` custom properties: colours, type, spacing, radii, shadows, layers, sizes, motion), `_breakpoints.scss` (Sass variables `$breakpoint-mobile` 480px, `$breakpoint-tablet` 768px, `$breakpoint-desktop` 1024px; emits nothing), `_mixins.scss` (`from(name)`, `below(name)`, `flex-center`, `flex-between`, `grid-responsive`, `truncate`, `visually-hidden`; emits nothing), `_base.scss`, `fonts.scss`, `icons.scss`, and `index.scss`.
+- Imports: each app's single style entry does `@use "@mnd-market/styles";` exactly once, which emits the tokens, base, font, and icon CSS. Component styles use `@use "@mnd-market/styles/mixins" as mx;` (and `/breakpoints` if they need the variables), which never repeats the tokens. The package resolves through its `exports` with the `sass` condition.
+- Text uses the system font stack (`--font-family-base`); no text font is downloaded.
 - Starting palette from the proposal: primary `#ff5722` (hover `#e64a19`), secondary `#2e7d32`, text `#212121`, muted `#757575`, background `#f5f5f5`, surface `#ffffff`, border `#e0e0e0`. They are defined only as tokens.
 - Each app has one style entry that `@use`s the package, plus app-level component styles that use tokens only.
 - MDI: the font files are vendored in `packages/styles/fonts/` with their licence. `icons.scss` emits only the icons listed in its `$used` list; an unknown name fails the build.

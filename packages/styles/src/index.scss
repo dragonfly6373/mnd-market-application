@@ -1,0 +1,10 @@
+// @mnd-market/styles entry (ADR-001 D12). Each app's single style entry does
+//   @use "@mnd-market/styles";
+// once, which emits the tokens, base, fonts, and icon classes. Component styles that need
+// breakpoints or mixins use "@mnd-market/styles/mixins" instead, which emits nothing by itself.
+@forward "breakpoints";
+@forward "mixins";
+@use "tokens";
+@use "base";
+@use "fonts";
+@use "icons";

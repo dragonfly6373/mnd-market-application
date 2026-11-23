@@ -7,7 +7,7 @@
 - **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D5, D11, §5.3–5.4; [SAD](../../specs/02-1_SAD_Storefront.md) §5
 - **Backend Contracts:** none
 - **Prerequisites:** E01-T01, E01-T03
-- **Status:** ready for review
+- **Status:** approved (2026-11-23)
 
 ## Objective
 Create `packages/shared-logic`: `useClusterStore` (id, name, publishable key; persisted), `useCartStore` (stall ID → cart ID, current stall; persisted, IDs only), `useSessionStore` (memory only); a storage wrapper that survives a throwing or empty store; `createQueryClient()` (retry only network and 5xx, at most 2; never mutations) and `createQueryKeys(domain)`; `formatVnd()` (`35.000 ₫`); `getTimeSlot(date)` and `toMarketTime(date)` (`HH:mm` in `Asia/Ho_Chi_Minh`). Depends only on `api-client`. No DOM or Zalo imports.
@@ -50,3 +50,8 @@ Create `packages/shared-logic`: `useClusterStore` (id, name, publishable key; pe
   - A selected cluster must carry a `pk_` key; changing cluster does not clear cart pointers. E02-T01 decides whether it should.
   - The session store has an `expired` status, so the UI can tell "signed out" apart from "session ended".
 - **Next:** local commit (with the E01-T03 closing doc changes), then user review.
+
+### 2026-11-23 (Session 1, close)
+- **Verified:** user approved E01-T04 on 2026-11-23 after review of commit `fdeb431`.
+- **Changes:** brief moved to `tasks/completed/`; Epic 01 checkbox ticked; ADR-001 implementation status updated.
+- **Next:** user selects the next task (E01-T02 is the remaining prerequisite of E01-T05 and E01-T06).

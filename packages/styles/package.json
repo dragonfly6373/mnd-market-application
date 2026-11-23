@@ -1,0 +1,31 @@
+{
+  "name": "@mnd-market/styles",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared design tokens, mixins, base styles, and self-hosted MDI icons for the buyer apps (ADR-001 D12).",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": [
+    "*.scss"
+  ],
+  "exports": {
+    ".": {
+      "sass": "./src/index.scss",
+      "default": "./src/index.scss"
+    },
+    "./breakpoints": {
+      "sass": "./src/_breakpoints.scss",
+      "default": "./src/_breakpoints.scss"
+    },
+    "./mixins": {
+      "sass": "./src/_mixins.scss",
+      "default": "./src/_mixins.scss"
+    }
+  },
+  "scripts": {
+    "build": "sass --no-source-map --style=compressed --fatal-deprecation=1.106.1 src/index.scss dist/index.css"
+  },
+  "devDependencies": {
+    "sass": "1.106.1"
+  }
+}

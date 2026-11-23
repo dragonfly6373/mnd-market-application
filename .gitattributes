@@ -1,0 +1,7 @@
+# Fonts are binary.
+*.woff2 binary
+
+# Vendored third-party files stay byte-identical to upstream (e.g. CRLF line endings), so
+# whitespace checks do not apply to them.
+packages/styles/src/fonts/** -whitespace
+packages/styles/src/vendor/** -whitespace

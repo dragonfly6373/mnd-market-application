@@ -1,0 +1,12 @@
+// Self-hosted fonts (ADR-001 D12). No request goes to a CDN. The path is relative to this file; the
+// apps' bundlers rewrite it and ship the font with the build. Text uses system fonts (tokens).
+
+// Material Design Icons 7.4.47 webfont, copied from the @mdi/font 7.4.47 npm package (tarball
+// integrity verified 2026-11-23). Pictogrammers Free License: fonts/mdi/LICENSE. Classes: icons.scss.
+@font-face {
+  font-family: "Material Design Icons";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("fonts/mdi/materialdesignicons-webfont.woff2") format("woff2");
+}

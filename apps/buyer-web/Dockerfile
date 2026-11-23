@@ -1,0 +1,63 @@
+# syntax=docker/dockerfile:1
+# check=skip=SecretsUsedInArgOrEnv
+# (Docker flags ARGs named *_KEY. The storefront publishable key is public by design, ADR-003 D2, D13 of
+# ADR-001; the rule against secrets in build arguments below still holds.)
+#
+# buyer-web production image: the Vite build served by Nginx, with /api forwarded to the backend
+# (Storefront SAD §2, §3; backend ADR-048 D3, D4). The Zalo Mini App is not served from here: Zalo hosts
+# it (`zmp deploy`).
+#
+# Build from the repository root (the Yarn workspaces need the whole monorepo):
+#   docker build -f apps/buyer-web/Dockerfile \
+#     --build-arg VITE_STOREFRONT_PUBLISHABLE_KEY=pk_... -t mnd-market/buyer-web .
+# Run:
+#   docker run --rm -p 8080:8080 -e API_UPSTREAM=http://<backend host>:8081 mnd-market/buyer-web
+#
+# VITE_* values are compiled into the JavaScript, so they are build arguments, and every one is public
+# (ADR-001 D13). Never pass a secret as a build argument: build arguments stay readable in the image
+# history.
+
+ARG NODE_IMAGE=node:22-bookworm-slim
+ARG NGINX_IMAGE=nginxinc/nginx-unprivileged:1.28-alpine
+
+FROM ${NODE_IMAGE} AS build
+WORKDIR /repo
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
+    CI=1
+
+# Dependencies first, so this layer is reused until a manifest or the lockfile changes. Every workspace
+# manifest is needed, or the frozen lockfile would not match.
+COPY package.json yarn.lock ./
+COPY packages/api-client/package.json packages/api-client/
+COPY packages/shared-logic/package.json packages/shared-logic/
+COPY packages/styles/package.json packages/styles/
+COPY packages/ui/package.json packages/ui/
+COPY apps/buyer-web/package.json apps/buyer-web/
+COPY apps/buyer-zalo-app/package.json apps/buyer-zalo-app/
+RUN yarn install --frozen-lockfile --non-interactive --network-timeout 600000
+
+COPY scripts/ scripts/
+COPY packages/ packages/
+COPY apps/buyer-web/ apps/buyer-web/
+
+# The storefront key (ADR-003 D2) and the same-origin API base (ADR-003 D3). The build fails without a
+# pk_ key, rather than producing an image that only shows the configuration error screen.
+ARG VITE_STOREFRONT_PUBLISHABLE_KEY
+ARG VITE_API_BASE_URL=/api
+RUN case "$VITE_STOREFRONT_PUBLISHABLE_KEY" in \
+      pk_?*) ;; \
+      *) echo 'Set --build-arg VITE_STOREFRONT_PUBLISHABLE_KEY=pk_... (the storefront publishable key, ADR-003 D2).' >&2; exit 1 ;; \
+    esac \
+ && yarn workspace @mnd-market/buyer-web build
+
+FROM ${NGINX_IMAGE}
+# The backend that /api/* is forwarded to, e.g. http://store-api:8081 or https://api.example.vn. Required
+# at run time; the container refuses to start without it.
+ENV API_UPSTREAM="" \
+    NGINX_ENVSUBST_FILTER="^API_"
+COPY --chmod=0755 apps/buyer-web/nginx/05-check-api-upstream.sh /docker-entrypoint.d/
+COPY apps/buyer-web/nginx/security-headers.conf apps/buyer-web/nginx/api-proxy.conf /etc/nginx/snippets/
+COPY apps/buyer-web/nginx/default.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=build /repo/apps/buyer-web/dist/ /usr/share/nginx/html/
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1

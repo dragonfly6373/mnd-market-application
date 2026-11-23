@@ -1,0 +1,58 @@
+# buyer-web site (apps/buyer-web/Dockerfile). The nginx image renders this template at start-up with
+# envsubst, limited to API_* variables (NGINX_ENVSUBST_FILTER), so nginx's own $variables are untouched.
+
+# Keep the scheme a TLS-terminating load balancer reports; otherwise use this connection's.
+map $http_x_forwarded_proto $forwarded_proto {
+  default $http_x_forwarded_proto;
+  "" $scheme;
+}
+
+server {
+  listen 8080;
+  server_name _;
+  root /usr/share/nginx/html;
+
+  server_tokens off;
+  absolute_redirect off;
+  client_max_body_size 1m;
+
+  gzip on;
+  gzip_vary on;
+  gzip_min_length 1024;
+  gzip_types text/css application/javascript application/json image/svg+xml;
+
+  # Same-origin API (backend ADR-048 D3, D4): /api/<path> goes to the backend root as /<path>, like the
+  # Vite dev proxy. Nginx caches nothing here, and its default log format records no request headers, so
+  # no token or key reaches the access log.
+  location = /api {
+    proxy_pass ${API_UPSTREAM}/;
+    include /etc/nginx/snippets/api-proxy.conf;
+  }
+  location /api/ {
+    proxy_pass ${API_UPSTREAM}/;
+    include /etc/nginx/snippets/api-proxy.conf;
+  }
+
+  # Hashed build files: cache for a year. A missing file is a 404, never index.html, so a stale chunk
+  # fails loudly instead of loading HTML as JavaScript.
+  location /assets/ {
+    try_files $uri =404;
+    # Without `always`: only successful responses are cached; a 404 must not be.
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    include /etc/nginx/snippets/security-headers.conf;
+  }
+
+  location = /healthz {
+    access_log off;
+    default_type text/plain;
+    return 200 "ok\n";
+  }
+
+  # Client routes (React Router): any other path gets index.html, which is always revalidated so a new
+  # release is picked up on the next load.
+  location / {
+    try_files $uri /index.html;
+    add_header Cache-Control "no-cache" always;
+    include /etc/nginx/snippets/security-headers.conf;
+  }
+}

@@ -1,0 +1,16 @@
+# Build context for apps/buyer-web/Dockerfile (run from the repository root). Keep it to the sources
+# the image needs: no installed modules, build output, local settings, credentials, or project records.
+**/node_modules
+**/dist
+**/www
+**/coverage
+**/test-results
+**/playwright-report
+**/*.log
+.git
+# .rules holds project records and a symlink into the backend repository; nothing in the image needs it.
+.rules
+# Machine-local settings and credentials (ADR-001 D13): the image takes its configuration from build args.
+local.env
+**/.env
+**/.env.*

@@ -73,6 +73,26 @@ Packages contain no Zalo SDK or router code. Only `ui` contains React DOM compon
 - Tests: Vitest with jsdom and Testing Library (`user-event` for keyboard), with `@mnd-market/ui/testing` running axe-core (WCAG 2.1 A/AA, colour contrast off in jsdom). `e2e/` runs Playwright at 360 × 740 and desktop width: no horizontal scroll, axe with colour contrast, self-hosted font only, and no request to another origin.
 - `e2e/` builds three times (`playwright.config.js`), each with its own key, so `local.env` never changes what the checks see. The storefront build gets a placeholder `pk_` key. Two more builds, one with no key and one with a non-`pk_` key, go to `node_modules/.cache/` and must show only `ConfigurationError`: no API request, nothing stored, and the value never shown (E02-T13). Shared helpers are in `e2e/checks.js`.
 
+### `buyer-web` container image (maintenance, 2026-11-23)
+
+- **Build:** `docker build -f apps/buyer-web/Dockerfile --build-arg VITE_STOREFRONT_PUBLISHABLE_KEY=pk_... -t mnd-market/buyer-web .`, from the repository root, because the workspaces need the whole monorepo.
+  - The first stage (`node:22-bookworm-slim`) runs `yarn install --frozen-lockfile` with every workspace manifest, then `yarn workspace @mnd-market/buyer-web build`.
+  - `VITE_*` values are build arguments, because Vite compiles them into the bundle. They are all public (ADR-001 D13), and a secret must never be passed as one. The build fails without a `pk_` key. `VITE_API_BASE_URL` defaults to `/api`.
+  - The root `.dockerignore` keeps `local.env`, `.env` files, `.rules/`, `.git`, installed modules and build output out of the build context.
+- **Serve:** `nginxinc/nginx-unprivileged:1.28-alpine` runs as a non-root user on port 8080. `docker run -p 8080:8080 -e API_UPSTREAM=http://<backend>:8081 mnd-market/buyer-web`.
+  - `API_UPSTREAM` is required. `nginx/05-check-api-upstream.sh` stops the container when it is missing, not `http(s)://`, or ends with `/`.
+  - `nginx/default.conf.template` is rendered at start with envsubst, limited to `API_*` variables.
+- **Routes** (`nginx/default.conf.template`):
+  - `/api` and `/api/…` go to `API_UPSTREAM` with the prefix stripped, like the dev proxy (backend ADR-048 D3, D4). `Host` is the upstream's own name, as hosted backends require. The browser host and scheme travel in `X-Forwarded-Host` and `X-Forwarded-Proto`. Nginx adds no response headers to API responses.
+  - `/assets/…`: hashed files, cached for a year (success only). A missing file is a 404, never `index.html`.
+  - `/healthz` returns `ok` and backs the image `HEALTHCHECK`.
+  - Any other path serves `index.html` with `Cache-Control: no-cache`, for client routes.
+  - Every non-API response carries `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and `X-Frame-Options: DENY`. Text responses are gzipped. The access log uses Nginx's default format, which records no request headers, so no token or key is logged.
+- **Not yet decided:**
+  - a Content-Security-Policy, which waits until the image hosts for listings are known;
+  - TLS, which the load balancer in front is expected to terminate;
+  - whether the backend's same-origin check reads `X-Forwarded-Host` (§14).
+
 ### `@mnd-market/ui` (ADR-002, E01-T06)
 
 - `import { Icon, LoadingState, EmptyState, ErrorState, errorCopy, ConfirmDialog, useConfirm, ConfigurationError } from '@mnd-market/ui'`.
@@ -109,7 +129,7 @@ Packages contain no Zalo SDK or router code. Only `ui` contains React DOM compon
 | Contact a stall | Zalo link from the backend contact handle (D9) | `zmp-sdk` chat from the backend contact handle (D9) |
 | Notifications | Web Push, waiting for the backend request (D10) | Zalo message, waiting for the backend request (D10) |
 | Navigation | Browser router, shareable URLs | Mini App router |
-| Build and release | `vite build`, static hosting | `zmp deploy` to the Zalo console |
+| Build and release | `vite build`, static hosting: the Nginx image `apps/buyer-web/Dockerfile` (§2) | `zmp deploy` to the Zalo console |
 | Budget (D14) | FCP < 1.0 s | Package < 3 MB, cold start < 1.2 s |
 
 ## 4. User Journeys and Screens
@@ -279,4 +299,5 @@ Each phase gate records: the `buyer-web` production bundle sizes and FCP from a 
 - The buyer status table (§7): answered by backend ADR-048 D6 (seven `buyerStatus` values).
 - The Zalo contact form: answered by backend ADR-048 D10 (app-scoped Zalo user ID, never a phone).
 - The Mini App's real `Origin` header must be confirmed on a device (`MARKET-REQ-2026-11-23-mini-app-origin`).
+- Behind the buyer-web Nginx image, the backend receives `Host` set to its own name and the browser host in `X-Forwarded-Host`. A browser `POST` also sends `Origin: https://<market web host>`. Unverified: whether the backend then sees the request as same-origin (backend ADR-048 D3, "needs no CORS") or refuses it as cross-origin. Check against a running backend before the first buyer-web `POST` ships (E02-T04). If it refuses, ask the backend through a `MARKET-REQ`.
 - Which login states the clients support besides a completed sign-in (`phoneVerificationRequired`, a second factor): decided in E02-T05 and E02-T09 (ADR-003 D4).

@@ -9,19 +9,20 @@ This spec covers the whole repository while it has one owner. Split it into one 
 
 The storefront lets residents of a residential cluster buy from verified household stalls nearby. It runs as a web SPA (`apps/buyer-web`) and as a Zalo Mini App (`apps/buyer-zalo-app`), sharing all data access and business state. Merchants and platform staff use `mnd-admin-webapp`, not this app. The backend is `mnd-store-api` (backend ADR-047).
 
-## 2. Repository Layout (ADR-001 D2)
+## 2. Repository Layout (ADR-001 D2, superseded in part by ADR-002)
 
 ```text
-package.json                 Yarn 1 workspaces: apps/*, packages/*
+package.json                 Yarn 1 workspaces: packages/*, apps/* (nohoist: the Zalo app's vite)
 apps/
   buyer-web/                 React 18 + Vite SPA
-    index.html, vite.config.js, src/{main.jsx, app/, pages/, components/}
-  buyer-zalo-app/            React 18 + ZMP CLI + zmp-sdk
-    app-config.json, src/{app.jsx, pages/, components/}
+    index.html, vite.config.js, src/{main.jsx, app/, pages/, styles/}
+  buyer-zalo-app/            React 18 + Vite + zmp-vite-plugin (ZMP CLI) + zmp-sdk
+    app-config.json, vite.config.js, src/{main.jsx, app/, pages/, platform/, styles/}
 packages/
   api-client/                HTTP client, envelope and error handling, endpoint functions
   shared-logic/              Zustand stores, TanStack Query hooks and keys, formatters, time slots
   styles/                    Tokens, mixins, base styles, self-hosted MDI font and icon subset
+  ui/                        Shared React DOM components and their SCSS (ADR-002)
 ```
 
 ### Root scripts (E01-T01)
@@ -31,25 +32,57 @@ packages/
 - `yarn test:e2e` runs each workspace's `test:e2e` script (Playwright in Chromium against the production build) (E01-T05).
 - `yarn build` runs each workspace's own `build` script through `scripts/run-workspaces.js`, in the root `workspaces` order (`packages/*` before `apps/*`), then by name. A workspace without a `build` script is skipped.
 - Tool versions are pinned exactly in the root `package.json`; Node 22 (`.nvmrc`, `engines`), Yarn 1.22.22 (`packageManager`).
+- `workspaces` uses Yarn 1's object form so that `@mnd-market/buyer-zalo-app/vite` is not hoisted. The ZMP CLI loads Vite only from `apps/buyer-zalo-app/node_modules/vite` (E01-T06).
+- `scripts/local-env.js` loads the root `local.env` for both apps' Vite configs; real environment variables win (E01-T06).
 
 ### Dependency direction
 
-| From → To | `api-client` | `shared-logic` | `styles` | an app |
-|---|---|---|---|---|
-| app | ✅ through `shared-logic` hooks only | ✅ | ✅ | ❌ (apps never import each other) |
-| `shared-logic` | ✅ | — | ❌ | ❌ |
-| `api-client` | — | ❌ | ❌ | ❌ |
-| `styles` | ❌ | ❌ | — | ❌ |
+| From → To | `api-client` | `shared-logic` | `styles` | `ui` | an app |
+|---|---|---|---|---|---|
+| app | ✅ through `shared-logic` hooks only | ✅ | ✅ | ✅ | ❌ (apps never import each other) |
+| `ui` (ADR-002) | ❌ | ✅ constants and helpers only | ✅ Sass mixins and breakpoints only | — | ❌ |
+| `shared-logic` | ✅ | — | ❌ | ❌ | ❌ |
+| `api-client` | — | ❌ | ❌ | ❌ | ❌ |
+| `styles` | ❌ | ❌ | — | ❌ | ❌ |
 
-Packages contain no React DOM or Zalo SDK code. Platform bindings (navigation, sign-in, opening a Zalo chat, the dialog component) live in each app and are passed into shared logic where needed.
+Packages contain no Zalo SDK or router code. Only `ui` contains React DOM components: presentational ones that take data and callbacks as props (ADR-002). Platform bindings live in each app and are passed into shared logic where needed. These include navigation, the app layout, sign-in, storage and opening a Zalo chat.
 
 ### `buyer-web` shell (E01-T05)
 
 - `src/main.jsx` awaits `initSharedLogic()`, then renders `<App router queryClient apiClient>`; it is the only file that imports the style entry `src/styles/main.scss`. Tests render `App` with `createMemoryRouter(routes)` and their own clients.
 - `src/app/routes.jsx`: every page is a lazily loaded route (`lazy`), so each page is its own chunk. `AppLayout` holds the header, `<main id="main">`, a skip link, and the main navigation (`NAV_ITEMS`), which is a bottom bar below the tablet breakpoint and sits in the header from it. `RouteError` is the router's error element. Pages set their title with `usePageTitle()`.
-- `src/components/`: `Icon` (decorative, `aria-hidden`), `LoadingState`, `EmptyState`, `ErrorState` (copy chosen by error `kind`, a retry only where retrying helps, the request ID for support; never the backend message), and `ConfirmDialog` with `useConfirm()` for the §6 stall-switch dialog.
+- Shared components come from `@mnd-market/ui` (ADR-002, moved there in E01-T06):
+  - `Icon` (decorative, `aria-hidden`);
+  - `LoadingState` and `EmptyState`;
+  - `ErrorState`, which picks its copy by error `kind`, offers a retry only where retrying helps, and shows the request ID for support but never the backend message;
+  - `ConfirmDialog` with `useConfirm()` for the §6 stall-switch dialog.
 - `vite.config.js` reads the root `local.env` (real environment variables win), proxies `^/api(/|$)` to `API_PROXY_TARGET`, and splits vendor code into `vendor-react` (React, React DOM, React Router) and `vendor-data` (TanStack Query, Zustand) (ADR-001 D14).
-- Tests: Vitest with jsdom and Testing Library (`user-event` for keyboard), with `src/test/a11y.js` running axe-core (WCAG 2.1 A/AA, colour contrast off in jsdom). `e2e/` runs Playwright at 360 × 740 and desktop width: no horizontal scroll, axe with colour contrast, self-hosted font only, and no request to another origin.
+- Tests: Vitest with jsdom and Testing Library (`user-event` for keyboard), with `@mnd-market/ui/testing` running axe-core (WCAG 2.1 A/AA, colour contrast off in jsdom). `e2e/` runs Playwright at 360 × 740 and desktop width: no horizontal scroll, axe with colour contrast, self-hosted font only, and no request to another origin.
+
+### `@mnd-market/ui` (ADR-002, E01-T06)
+
+- `import { Icon, LoadingState, EmptyState, ErrorState, errorCopy, ConfirmDialog, useConfirm } from '@mnd-market/ui'`.
+- Styles: an app's style entry does `@use "@mnd-market/styles";` and then `@use "@mnd-market/ui/styles" as ui-styles;`. Both modules are named `styles`, so the second needs a namespace. The partials use tokens only; a test fails on a literal colour or a `:root` block.
+- `@mnd-market/ui/testing` exports `axeViolations(container)`, for tests only.
+- Tests run in the `ui` jsdom project (`packages/ui/vitest.config.js`).
+
+### `buyer-zalo-app` shell (E01-T06)
+
+- **Build:** `vite build`, which is what `zmp deploy` runs through `zmp-cli-core` `buildApp`.
+  - `zmp-vite-plugin` gets `app-config.json` passed in. It emits `www/` with `base: './'`, ES2015 output, `[name].[hash].module.js` file names, and `www/app-config.json` listing `listCSS`, `listSyncJS` (the entry) and `listAsyncJS` (preloads).
+  - The Zalo host page loads those files. `index.html` is used only by the local dev server.
+  - Vendor chunks match buyer-web's, plus `vendor-zalo` for `zmp-sdk`.
+- **Platform bindings** (`src/platform/zalo.js`):
+  - `miniAppBasename()` returns `/zapps/<window.APP_ID>` for production builds and for the Zalo `DEVELOPMENT`, `TESTING` and `TESTING_LOCAL` environments. Otherwise it returns `window.BASE_PATH` or `''`. It never returns `/zapps/undefined`.
+  - `selectStorage()` uses `zmp-sdk` `nativeStorage` when it answers, otherwise falls back to localStorage.
+- **Layout:** Zalo draws the top bar from `app-config.json` (title, back button), so the app renders `<main>` and then a fixed bottom navigation. The app has no header and needs no skip link.
+- **Deploy:** `yarn workspace @mnd-market/buyer-zalo-app zmp:login`, then `deploy:dev` or `deploy:testing`.
+  - The CLI reads `APP_ID` from `apps/buyer-zalo-app/.env` (see `.env.example`), and `zmp login` writes the `ZMP_TOKEN` credential there.
+  - `.env` is gitignored and must never be committed. The Zalo app secret never goes there (ADR-001 D13).
+- **zmp-sdk behaviour:** it treats `localhost` as its web simulator and `h5.zdn.vn/zapps/…` as Zalo. On any other origin, importing it leaves an unhandled `getAppInfo` rejection, so the browser checks serve the emulated host on `localhost`.
+- **Tests:**
+  - jsdom: basename, storage fallback, and shell rendering under the basename.
+  - `e2e/`: builds `www/`, then serves it as the Zalo host does (`e2e/zalo-host.js`: a host page under `/zapps/test-app/` loading the `app-config.json` files). At 360 × 740 it checks for horizontal scroll, axe with colour contrast, navigation inside the basename, the font, other origins and console errors.
 
 ## 3. Platform Differences
 
@@ -172,7 +205,7 @@ Requests are the `MARKET-REQ-2026-11-23-*` files in `.rules/backend-api/input/`,
 - Text uses the system font stack (`--font-family-base`); no text font is downloaded.
 - Starting palette from the proposal: primary `#ff5722` (hover `#e64a19`), secondary `#2e7d32`, text `#212121`, muted `#757575`, background `#f5f5f5`, surface `#ffffff`, border `#e0e0e0`. They are defined only as tokens.
 - Contrast (E01-T05): text colours meet WCAG AA 4.5:1 on `--color-bg` and `--color-surface`, and `styles.test.js` enforces it. The brand orange `#ff5722` (3.16:1 on white) is for icons, borders, and accents only. Text, links, and filled buttons use `--color-primary-strong` `#bf360c` (hover `--color-primary-strong-hover` `#a52e0a`). To pass, muted text moved from `#757575` to `#6b6b6b` and warning from `#b26a00` to `#975a00`.
-- Each app has one style entry that `@use`s the package, plus app-level component styles that use tokens only.
+- Each app has one style entry. It `@use`s `@mnd-market/styles`, then `@mnd-market/ui/styles` (ADR-002), then its own partials, which use tokens only.
 - MDI: the font files are vendored in `packages/styles/fonts/` with their licence. `icons.scss` emits only the icons listed in its `$used` list; an unknown name fails the build.
 
 ## 12. Security and Personal Data

@@ -1,0 +1,19 @@
+// Route table (Storefront SAD §4). Every page is its own lazily loaded chunk, as in buyer-web.
+import { LoadingState } from '@mnd-market/ui';
+import { AppLayout } from './AppLayout.jsx';
+import { RouteError } from './RouteError.jsx';
+
+const page = (load, name) => async () => ({ Component: (await load())[name] });
+
+export const routes = [
+  {
+    path: '/',
+    element: <AppLayout />,
+    errorElement: <RouteError />,
+    hydrateFallbackElement: <LoadingState />,
+    children: [
+      { index: true, lazy: page(() => import('../pages/HomePage.jsx'), 'HomePage') },
+      { path: '*', lazy: page(() => import('../pages/NotFoundPage.jsx'), 'NotFoundPage') },
+    ],
+  },
+];

@@ -1,7 +1,7 @@
 // App shell (Storefront SAD §4): header, content, and the main navigation, which sits at the bottom of the
 // screen below the tablet breakpoint and in the header from it. E02 adds the cart, orders, and account items.
 import { Link, NavLink, Outlet } from 'react-router';
-import { Icon } from '../components/Icon.jsx';
+import { Icon } from '@mnd-market/ui';
 
 export const NAV_ITEMS = [{ to: '/', label: 'Trang chủ', icon: 'home-outline', end: true }];
 

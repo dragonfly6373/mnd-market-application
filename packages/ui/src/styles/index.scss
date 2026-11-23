@@ -1,0 +1,5 @@
+// @mnd-market/ui styles (ADR-002 D4). Each app's single style entry uses it once, after
+// "@mnd-market/styles" (which emits the tokens) and before the app's own partials. Tokens only.
+@use "button";
+@use "states";
+@use "dialog";

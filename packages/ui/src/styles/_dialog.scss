@@ -1,4 +1,4 @@
-// ConfirmDialog (components/ConfirmDialog.jsx). The panel fills the <dialog>, so a click on the <dialog>
+// ConfirmDialog (src/components/ConfirmDialog.jsx). The panel fills the <dialog>, so a click on the <dialog>
 // element itself is a click on the backdrop.
 .confirm-dialog {
   width: min(28rem, calc(100% - 2 * var(--gutter)));

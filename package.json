@@ -5,10 +5,15 @@
   "description": "Customer storefront for local market clusters: buyer web SPA and Zalo Mini App (see .rules/adr/001-storefront-architecture.md).",
   "license": "UNLICENSED",
   "type": "module",
-  "workspaces": [
-    "packages/*",
-    "apps/*"
-  ],
+  "workspaces": {
+    "packages": [
+      "packages/*",
+      "apps/*"
+    ],
+    "nohoist": [
+      "@mnd-market/buyer-zalo-app/vite"
+    ]
+  },
   "engines": {
     "node": ">=22 <23"
   },

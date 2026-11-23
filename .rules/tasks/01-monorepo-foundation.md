@@ -20,8 +20,8 @@
 - [x] **E01-T02: `packages/styles`.** Tokens as CSS custom properties, Sass breakpoints, mixins, base, vendored MDI font with licence, `$used` icon subset that fails on unknown names. **Complete (approved 2026-11-23):** [brief](completed/E01-T02-styles-package.md); commit `9e3cf27`; `yarn lint` pass, `yarn test` 116/116, `yarn build` pass (styles 4,911 bytes).
 - [x] **E01-T03: `packages/api-client`.** Transport over `fetch`, base URL config, envelope unwrap to `{ data, meta }`, one error type with `kind`, `X-API-Key` and bearer injection, request ID, provisional mock switch. **Complete (approved 2026-11-23):** [brief](completed/E01-T03-api-client.md); commit `d070c09`; `yarn lint` pass, `yarn test` 45/45, `yarn build` pass.
 - [x] **E01-T04: `packages/shared-logic`.** `useClusterStore`, `useCartStore` (stall → cart ID), `useSessionStore` (memory only), safe storage wrapper, query client and key factory, VND formatter, time-slot helper. **Complete (approved 2026-11-23):** [brief](completed/E01-T04-shared-logic.md); commit `fdeb431`; `yarn lint` pass, `yarn test` 107/107, `yarn build` pass.
-- [ ] **E01-T05: `apps/buyer-web` shell.** Vite React 18 app, router, layout, loading/empty/error states, accessible confirmation dialog, one style entry. [Brief](active/E01-T05-buyer-web-shell.md) (active)
-- [ ] **E01-T06: `apps/buyer-zalo-app` shell.** ZMP project with `zmp-sdk`, router, layout, the same states and dialog, one style entry, no secret in config. [Brief](backlog/E01-T06-buyer-zalo-app-shell.md)
+- [x] **E01-T05: `apps/buyer-web` shell.** Vite React 18 app, router, layout, loading/empty/error states, accessible confirmation dialog, one style entry. **Complete (approved 2026-11-23):** [brief](completed/E01-T05-buyer-web-shell.md); commit `7b8b809`; `yarn lint` pass, `yarn test` 153/153, `yarn build` pass, `yarn test:e2e` 10/10 (360 px and desktop).
+- [ ] **E01-T06: `apps/buyer-zalo-app` shell.** ZMP project with `zmp-sdk`, router, layout, the same states and dialog, one style entry, no secret in config. [Brief](active/E01-T06-buyer-zalo-app-shell.md) (active)
 - [ ] **E01-T07: Foundation gate.** All root gates pass; dependency-direction test; bundle size baseline for both apps. [Brief](backlog/E01-T07-foundation-gate.md)
 
 ## Verification Gates
@@ -31,3 +31,4 @@
 
 ## Notes
 - 2026-11-23: epic proposed with the plan and approved by the user.
+- 2026-11-23: [ADR-002](../adr/002-shared-ui-package.md) (approved during E01-T06) adds `packages/ui`. E01-T06 creates it and moves the E01-T05 components into it. E01-T07's dependency-direction test covers the ADR-002 D3 table, and its brief has been updated to match.

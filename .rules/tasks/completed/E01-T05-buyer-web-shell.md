@@ -7,7 +7,7 @@
 - **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D3, D6, D12, D14; [SAD](../../specs/02-1_SAD_Storefront.md) §3, §6, §11
 - **Backend Contracts:** none
 - **Prerequisites:** E01-T02, E01-T03, E01-T04
-- **Status:** ready for review
+- **Status:** approved (2026-11-23)
 
 ## Objective
 Create `apps/buyer-web`: Vite + React 18 (automatic JSX runtime), router with an empty home route and a not-found route, app layout (header, content, bottom navigation at phone width), `LoadingState`, `EmptyState`, `ErrorState` (by error `kind`), an accessible `ConfirmDialog` (focus trap, initial focus on the safe action, Escape = cancel) for ADR-001 D6, one style entry that `@use`s `packages/styles`, `QueryClientProvider` and `ApiClient` providers, and vendor chunk splitting (`react`, `zustand`, `@tanstack/react-query`). Excludes buyer features.
@@ -100,3 +100,8 @@ Create `apps/buyer-web`: Vite + React 18 (automatic JSX runtime), router with an
     - **For review:** the token contrast fixes change two palette values from the proposal (muted and warning) and add the `primary-strong` pair. They are recorded in SAD §11.
     - Mock wiring (`VITE_USE_MOCKS`) is deferred to the first E02 feature that has a mock.
   - **Next:** user review.
+
+### 2026-11-23 (Session 1, close)
+- **Verified:** user approved E01-T05 on 2026-11-23 after review of commit `7b8b809`, including the palette contrast changes (SAD §11), `@vitejs/plugin-react` 6.2.1, and the API-client provider in `shared-logic`.
+- **Changes:** brief moved to `tasks/completed/`; Epic 01 checkbox ticked; ADR-001 implementation status updated.
+- **Next:** user selects the next task (E01-T06 Zalo shell; E01-T07 needs E01-T06).

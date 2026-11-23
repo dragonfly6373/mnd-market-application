@@ -1,0 +1,7 @@
+// Public API of @mnd-market/ui (ADR-002): presentational React DOM components shared by both apps.
+// No platform SDK, router, stores, or API calls here; components take data and callbacks as props.
+// Styles: each app's style entry does `@use "@mnd-market/ui/styles" as ui-styles;` after
+// `@use "@mnd-market/styles";` (both modules are named "styles", so one needs a namespace).
+export { Icon } from './components/Icon.jsx';
+export { LoadingState, EmptyState, ErrorState, errorCopy } from './components/states.jsx';
+export { ConfirmDialog, useConfirm } from './components/ConfirmDialog.jsx';

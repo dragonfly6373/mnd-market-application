@@ -2,7 +2,7 @@ import { createQueryClient, createStorefrontApiClient } from '@mnd-market/shared
 import { render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-import { axeViolations } from '../test/a11y.js';
+import { axeViolations } from '@mnd-market/ui/testing';
 import { App } from './App.jsx';
 import { routes } from './routes.jsx';
 

@@ -37,6 +37,14 @@ describe('findWorkspaces', () => {
     expect(findWorkspaces(root).map((ws) => ws.name)).toEqual(['api', 'styles', 'web', 'zalo']);
   });
 
+  it("reads Yarn 1's object form with nohoist", () => {
+    const root = makeRoot({ packages: ['packages/*', 'apps/*'], nohoist: ['zalo/vite'] }, {
+      'apps/zalo': { name: 'zalo' },
+      'packages/api': { name: 'api' },
+    });
+    expect(findWorkspaces(root).map((ws) => ws.name)).toEqual(['api', 'zalo']);
+  });
+
   it('rejects glob forms it does not support', () => {
     expect(() => findWorkspaces(makeRoot(['apps/**']))).toThrow(/Unsupported workspace pattern/);
   });

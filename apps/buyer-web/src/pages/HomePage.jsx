@@ -1,6 +1,6 @@
 // Home (Storefront SAD §4 J1). Empty until E02 adds cluster selection and listings.
 import { usePageTitle } from '../app/use-page-title.js';
-import { EmptyState } from '../components/states.jsx';
+import { EmptyState } from '@mnd-market/ui';
 
 export function HomePage() {
   usePageTitle('Trang chủ');

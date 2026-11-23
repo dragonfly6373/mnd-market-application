@@ -1,0 +1,5 @@
+// buyer-zalo-app's single style entry (ADR-001 D12, ADR-002 D4, Storefront SAD §11): the shared tokens and
+// base once, the shared component styles, then the app's partials (tokens only).
+@use "@mnd-market/styles";
+@use "@mnd-market/ui/styles" as ui-styles;
+@use "layout";

@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { usePageTitle } from '../app/use-page-title.js';
-import { EmptyState } from '../components/states.jsx';
+import { EmptyState } from '@mnd-market/ui';
 
 export function NotFoundPage() {
   usePageTitle('Không tìm thấy trang');

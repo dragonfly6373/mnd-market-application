@@ -1,6 +1,6 @@
 // Route table (Storefront SAD §4). Every page is its own lazily loaded chunk; vendor code is split out
 // in vite.config.js (ADR-001 D14). Add E02 pages here the same way.
-import { LoadingState } from '../components/states.jsx';
+import { LoadingState } from '@mnd-market/ui';
 import { AppLayout } from './AppLayout.jsx';
 import { RouteError } from './RouteError.jsx';
 

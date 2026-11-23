@@ -1,0 +1,37 @@
+{
+  "name": "@mnd-market/ui",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Presentational React DOM components and their styles, shared by both buyer apps (ADR-002).",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": [
+    "*.scss"
+  ],
+  "exports": {
+    ".": "./src/index.js",
+    "./styles": {
+      "sass": "./src/styles/index.scss",
+      "default": "./src/styles/index.scss"
+    },
+    "./testing": "./src/testing/a11y.js"
+  },
+  "dependencies": {
+    "@mnd-market/shared-logic": "0.0.0",
+    "@mnd-market/styles": "0.0.0"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.8",
+    "axe-core": "4.14.0",
+    "jsdom": "31.0.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "sass": "1.106.1"
+  }
+}

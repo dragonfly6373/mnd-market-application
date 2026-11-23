@@ -1,0 +1,63 @@
+// Mini App shell layout (AppLayout.jsx). Zalo draws the top bar; the navigation is always a bottom bar.
+.app-shell {
+  --app-nav-height: calc(var(--touch-target) + var(--space-3));
+
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.app-main {
+  flex: 1;
+  width: 100%;
+  max-width: var(--content-max-width);
+  margin-inline: auto;
+  padding: var(--space-4) var(--gutter) calc(var(--app-nav-height) + env(safe-area-inset-bottom) + var(--space-4));
+}
+
+.page__title {
+  margin-bottom: var(--space-4);
+  font-size: var(--font-size-xl);
+}
+
+.app-nav {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--layer-nav);
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.app-nav__list {
+  display: flex;
+  justify-content: space-around;
+  padding: 0;
+  list-style: none;
+}
+
+.app-nav__link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-target);
+  min-height: var(--app-nav-height);
+  padding-inline: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  text-decoration: none;
+
+  .mdi {
+    font-size: var(--font-size-xl);
+  }
+
+  // Not colour alone: the current item is also bold and marked by a bar.
+  &[aria-current="page"] {
+    color: var(--color-primary-strong);
+    font-weight: var(--font-weight-bold);
+    box-shadow: inset 0 var(--focus-ring-width) 0 var(--color-primary);
+  }
+}

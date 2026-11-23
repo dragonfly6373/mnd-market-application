@@ -1,7 +1,5 @@
-// buyer-web's single style entry (ADR-001 D12, Storefront SAD §11): the shared package once, then the
-// app's partials. Partials use tokens only and take mixins from "@mnd-market/styles/mixins".
+// buyer-web's single style entry (ADR-001 D12, ADR-002 D4, Storefront SAD §11): the shared tokens and base
+// once, the shared component styles, then the app's partials (tokens only; mixins from "@mnd-market/styles/mixins").
 @use "@mnd-market/styles";
+@use "@mnd-market/ui/styles" as ui-styles;
 @use "layout";
-@use "components/button";
-@use "components/states";
-@use "components/dialog";

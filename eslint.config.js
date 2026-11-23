@@ -5,7 +5,7 @@ import globals from 'globals';
 // Shared lint config for every workspace (E01-T01). The React Hooks rules cover the apps and the
 // packages' React code (E01-T05); the dependency-direction rules from the Storefront SAD §2 come in E01-T07.
 export default [
-  { ignores: ['**/dist/', '**/node_modules/', '**/coverage/', '**/test-results/', '**/playwright-report/', '.rules/'] },
+  { ignores: ['**/dist/', '**/www/', '**/node_modules/', '**/coverage/', '**/test-results/', '**/playwright-report/', '.rules/'] },
 
   js.configs.recommended,
 

@@ -9,10 +9,14 @@ import { fileURLToPath } from 'node:url';
 
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
-/** Lists workspaces in pattern order, then by name. Only `dir/*` globs are supported. */
+/**
+ * Lists workspaces in pattern order, then by name. Only `dir/*` globs are supported. `workspaces` may be
+ * an array or Yarn 1's object form `{ packages, nohoist }` (E01-T06).
+ */
 export function findWorkspaces(rootDir) {
   const { workspaces = [] } = readJson(join(rootDir, 'package.json'));
-  return workspaces.flatMap((pattern) => {
+  const patterns = Array.isArray(workspaces) ? workspaces : (workspaces.packages ?? []);
+  return patterns.flatMap((pattern) => {
     if (!pattern.endsWith('/*') || pattern.slice(0, -2).includes('*')) {
       throw new Error(`Unsupported workspace pattern "${pattern}"; use "<dir>/*".`);
     }

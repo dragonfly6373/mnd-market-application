@@ -17,3 +17,8 @@ local.env
 # Playwright output (apps/*/test-results, playwright-report)
 test-results/
 playwright-report/
+
+# ZMP CLI settings: APP_ID and, after `zmp login`, the ZMP_TOKEN credential (E01-T06)
+.env
+# Zalo Mini App build output
+www/

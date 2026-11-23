@@ -1,18 +1,10 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { parseEnv } from 'node:util';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
+import { loadLocalEnv } from '../../scripts/local-env.js';
 
-// Local settings live in the repository root's local.env (see local.env.example), shared by both apps.
-// Real environment variables win. Only VITE_* values reach the bundle, and every one of them is public
-// (ADR-001 D13); API_PROXY_TARGET is dev-server config only.
-const ROOT_ENV = fileURLToPath(new URL('../../local.env', import.meta.url));
-if (existsSync(ROOT_ENV)) {
-  for (const [key, value] of Object.entries(parseEnv(readFileSync(ROOT_ENV, 'utf8')))) {
-    process.env[key] ??= value;
-  }
-}
+// Local settings come from the repository root's local.env (scripts/local-env.js); real environment
+// variables win. Only VITE_* values reach the bundle; API_PROXY_TARGET is dev-server config only.
+loadLocalEnv();
 
 // Vendor code is split from page chunks (ADR-001 D14), so a page change does not invalidate it.
 const VENDOR_GROUPS = [

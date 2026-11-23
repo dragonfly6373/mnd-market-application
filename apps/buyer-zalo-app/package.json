@@ -1,0 +1,37 @@
+{
+  "name": "@mnd-market/buyer-zalo-app",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Buyer storefront Zalo Mini App: React 18 + ZMP CLI + zmp-sdk (ADR-001 D3).",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test:e2e": "playwright test",
+    "zmp:login": "zmp login",
+    "deploy:dev": "zmp deploy --existing",
+    "deploy:testing": "zmp deploy --existing --testing"
+  },
+  "dependencies": {
+    "@mnd-market/shared-logic": "0.0.0",
+    "@mnd-market/styles": "0.0.0",
+    "@mnd-market/ui": "0.0.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-router": "7.18.5",
+    "zmp-sdk": "2.53.4"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@vitejs/plugin-react": "6.2.1",
+    "axe-core": "4.14.0",
+    "jsdom": "31.0.0",
+    "sass": "1.106.1",
+    "vite": "8.3.5",
+    "zmp-cli": "4.0.7",
+    "zmp-vite-plugin": "1.1.6"
+  }
+}

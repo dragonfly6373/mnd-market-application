@@ -1,6 +1,6 @@
 // Router error boundary: a render error or a page chunk that failed to load (for example after a deploy).
 import { useRouteError } from 'react-router';
-import { ErrorState } from '../components/states.jsx';
+import { ErrorState } from '@mnd-market/ui';
 
 export function RouteError() {
   const error = useRouteError();

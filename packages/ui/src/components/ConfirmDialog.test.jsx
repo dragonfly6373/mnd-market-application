@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode, useEffect, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { axeViolations } from '../test/a11y.js';
+import { axeViolations } from '../testing/a11y.js';
 import { ConfirmDialog, useConfirm } from './ConfirmDialog.jsx';
 
 // The D6 stall-switch wording (Storefront SAD §6).

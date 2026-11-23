@@ -2,7 +2,7 @@ import { ApiRequestError, ErrorKind } from '@mnd-market/shared-logic';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { axeViolations } from '../test/a11y.js';
+import { axeViolations } from '../testing/a11y.js';
 import { EmptyState, ErrorState, LoadingState, errorCopy } from './states.jsx';
 
 const apiError = (kind, status, requestId = 'req-42') => new ApiRequestError({ status, kind, errors: [], requestId });

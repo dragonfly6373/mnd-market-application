@@ -4,7 +4,8 @@
 
 | Topic | What | How | Why | ADR |
 |---|---|---|---|---|
-| Layout | One Yarn 1 monorepo | `apps/buyer-web`, `apps/buyer-zalo-app`, `packages/api-client`, `packages/shared-logic`, `packages/styles` | One source for data, state, and design on both platforms | 001 D2 (APPROVED) |
+| Layout | One Yarn 1 monorepo | `apps/buyer-web`, `apps/buyer-zalo-app`, `packages/api-client`, `packages/shared-logic`, `packages/styles`, `packages/ui` (ADR-002) | One source for data, state, and design on both platforms | 001 D2, 002 D1 (APPROVED) |
+| Shared UI | One copy of shared components | `packages/ui`: `Icon`, states, `ConfirmDialog`/`useConfirm`, and their SCSS; no SDK, router, or data access | Both apps behave the same, including the D6 dialog | 002 D1–D5 (APPROVED) |
 | Language | JavaScript, React 18 | Vite for web, ZMP CLI and `zmp-sdk` for Zalo; ESLint and Vitest | Low entry cost, fast builds | 001 D3 (APPROVED) |
 | API | Backend contracts only | `api-client`; `{data, meta, errors}`; cluster `X-API-Key`; provisional mocks marked `*.mock.js` | The backend owns the market (backend ADR-047) | 001 D4 (APPROVED) |
 | Cart | Backend owns lines and prices | One cart per stall; switching stall asks first (Keep / Start new) | No silent loss of a buyer's cart | 001 D5, D6 (APPROVED) |

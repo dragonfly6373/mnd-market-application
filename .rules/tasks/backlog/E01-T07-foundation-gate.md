@@ -4,13 +4,13 @@
 - **Owner:** not assigned, and Claude Code
 - **Branch:** not assigned
 - **Parent Epic:** [Epic 01](../01-monorepo-foundation.md); master index [tasks/README.md](../README.md)
-- **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D2, D14; [SAD](../../specs/02-1_SAD_Storefront.md) §2, §13; [Plan](../../plans/storefront-plan.md) Phase A exit
+- **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D2, D14; [ADR-002](../../adr/002-shared-ui-package.md) D3; [SAD](../../specs/02-1_SAD_Storefront.md) §2, §13; [Plan](../../plans/storefront-plan.md) Phase A exit
 - **Backend Contracts:** none
 - **Prerequisites:** E01-T01 … E01-T06 approved
 - **Status:** backlog
 
 ## Objective
-Close Phase A: add an architecture test that enforces the SAD §2 dependency direction (apps never import each other; `api-client` imports no other package; `shared-logic` imports only `api-client`; no React DOM or Zalo SDK in packages), run every root gate, and record the bundle baseline for both apps. Fix only what the gate exposes.
+Close Phase A: add an architecture test that enforces the SAD §2 dependency direction as amended by [ADR-002](../../adr/002-shared-ui-package.md) D3. Apps never import each other, and apps import neither `@mnd-market/api-client` nor `@tanstack/react-query` directly. `api-client` imports no other package, and `shared-logic` imports only `api-client`. `ui` imports only `shared-logic` (constants and helpers) and `styles` (Sass mixins), with no router. No package imports `zmp-sdk`, and only `ui` contains React DOM components, run every root gate, and record the bundle baseline for both apps. Fix only what the gate exposes.
 
 ## Acceptance Criteria
 - [ ] The dependency-direction test fails on a deliberate bad import and passes on the real tree

@@ -1,14 +1,21 @@
 // Home (Storefront SAD §4 J1–J2). Without a selected cluster it opens the picker. Zalo draws the top bar,
-// so the cluster and its "Đổi chợ" link sit at the top of the page. Listings come in E02-T02.
-import { useClusterStore } from '@mnd-market/shared-logic';
-import { EmptyState, Icon } from '@mnd-market/ui';
-import { Link, Navigate } from 'react-router';
+// so the cluster and its "Đổi chợ" link sit at the top of the page. Then the time-slot heading, search,
+// category and fulfillment filters (kept in the URL), and the cluster's listings (E02-T02).
+import { useClusterStore, useHomeDiscovery } from '@mnd-market/shared-logic';
+import { CategoryChips, FulfillmentFilter, Icon, ListingResults, SearchBox, TimeSlotHeading } from '@mnd-market/ui';
+import { Link, Navigate, useSearchParams } from 'react-router';
 
 export function HomePage() {
   const cluster = useClusterStore((state) => state.cluster);
   if (!cluster) return <Navigate to="/clusters" replace />;
+  return <Discovery cluster={cluster} />;
+}
+
+function Discovery({ cluster }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const discovery = useHomeDiscovery({ cluster, searchParams, setSearchParams });
   return (
-    <section className="page" aria-labelledby="home-title">
+    <section className="page home" aria-labelledby="home-title">
       <div className="page__header">
         <div>
           <p className="page__eyebrow">Chợ của bạn</p>
@@ -21,11 +28,11 @@ export function HomePage() {
           Đổi chợ
         </Link>
       </div>
-      <EmptyState
-        icon="storefront-outline"
-        title="Chưa có gian hàng để hiển thị"
-        description="Món ăn và gian hàng trong khu chợ của bạn sẽ hiện ở đây."
-      />
+      <TimeSlotHeading slot={discovery.slot} />
+      <SearchBox {...discovery.search} />
+      {discovery.categories.items.length > 0 && <CategoryChips categories={discovery.categories.items} selectedId={discovery.categories.selectedId} onSelect={discovery.categories.onSelect} />}
+      <FulfillmentFilter {...discovery.fulfillment} />
+      <ListingResults {...discovery.results} />
     </section>
   );
 }

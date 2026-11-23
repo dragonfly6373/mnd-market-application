@@ -1,0 +1,113 @@
+// Home discovery (Storefront SAD §4 J2, §5.2, §5.3; ADR-001 D11).
+// - Listings: `GET /local-market/clusters/{clusterId}/listings?q=&categoryId=&at=&fulfillment=&page=&limit=`
+//   (Local Market SAD §8, §9; backend E19-T04, approved, not built). PROVISIONAL item fields: see
+//   toListingCard(), the only code that reads them.
+// - Categories: `GET /categories?channelId=&page=&limit=` (Product SAD §3.3; built). Items are
+//   `{ id, name, description, handle, parentCategoryId, rank }`.
+// - Paging: the backend `meta` is `{ total, page, limit }` with a zero-based page (PaginationMetadata).
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useApiClient } from '../api/storefront-api.js';
+import { createQueryKeys } from '../query/query-keys.js';
+import { toMarketTime } from '../utils/time-slot.js';
+
+export const listingKeys = createQueryKeys('listing');
+export const categoryKeys = createQueryKeys('category');
+
+/** The backend's fulfillment filter values. */
+export const Fulfillment = Object.freeze({ ALL: 'ALL', SELF_DELIVERY: 'SELF_DELIVERY', PICKUP: 'PICKUP' });
+
+export const LISTING_PAGE_SIZE = 20;
+const CATEGORY_LIMIT = 100;
+const WHOLE_NUMBER = /^\d+$/;
+const text = (value) => (typeof value === 'string' ? value.trim() : '');
+
+export function toCategory(raw) {
+  if (raw === null || typeof raw !== 'object' || !text(raw.id) || !text(raw.name)) return null;
+  return { id: raw.id, name: text(raw.name), handle: text(raw.handle) };
+}
+
+/**
+ * PROVISIONAL until backend E19-T04: one listing → the card's fields, or null when it cannot be shown.
+ * Assumed fields: `productId`, `title`, `thumbnail`, `price` `{ amount, currencyCode }` (region currency,
+ * a whole number), `stall` `{ id, name, operatingNow }`, `fulfillmentModes`.
+ */
+export function toListingCard(raw) {
+  if (raw === null || typeof raw !== 'object' || !text(raw.productId) || !text(raw.title) || !text(raw.stall?.id)) return null;
+  const amount = raw.price?.amount;
+  const wholeAmount = (typeof amount === 'number' && Number.isSafeInteger(amount) && amount >= 0) || (typeof amount === 'string' && WHOLE_NUMBER.test(amount));
+  return {
+    id: raw.productId,
+    title: text(raw.title),
+    imageUrl: /^https:\/\//.test(text(raw.thumbnail)) ? text(raw.thumbnail) : null,
+    // Only VND is shown in phase 1 (formatVnd); another currency is left unpriced rather than misread.
+    price: wholeAmount && raw.price?.currencyCode === 'VND' ? amount : null,
+    stallId: raw.stall.id,
+    stallName: text(raw.stall.name),
+    operatingNow: raw.stall.operatingNow === true,
+    fulfillmentModes: Array.isArray(raw.fulfillmentModes) ? raw.fulfillmentModes.filter((m) => m === Fulfillment.SELF_DELIVERY || m === Fulfillment.PICKUP) : [],
+  };
+}
+
+/** Whether another page exists after this one. */
+export function hasNextPage(meta, page, received) {
+  if (meta && Number.isFinite(meta.total) && Number.isFinite(meta.limit)) return (page + 1) * meta.limit < meta.total;
+  return received >= LISTING_PAGE_SIZE;
+}
+
+/** Filters as the backend expects them: a trimmed `q`, a category id or nothing, a fulfillment value. */
+export function toListingFilters({ q, categoryId, fulfillment } = {}) {
+  return {
+    q: text(q),
+    categoryId: text(categoryId) || null,
+    fulfillment: Object.values(Fulfillment).includes(fulfillment) ? fulfillment : Fulfillment.ALL,
+  };
+}
+
+export async function fetchCategories(apiClient, channelId, { signal } = {}) {
+  const { data } = await apiClient.get('/categories', { query: { channelId, page: 0, limit: CATEGORY_LIMIT }, signal });
+  return (Array.isArray(data) ? data : []).map(toCategory).filter(Boolean);
+}
+
+/**
+ * One page of listings. `at` is the market time (`HH:mm`, Asia/Ho_Chi_Minh) the whole list was asked for.
+ * @returns {Promise<{ items: object[], page: number, at: string, hasMore: boolean }>}
+ */
+export async function fetchListingsPage(apiClient, { clusterId, filters, at, page = 0, limit = LISTING_PAGE_SIZE, signal }) {
+  const { q, categoryId, fulfillment } = toListingFilters(filters);
+  const { data, meta } = await apiClient.get(`/local-market/clusters/${encodeURIComponent(clusterId)}/listings`, {
+    query: { q: q || undefined, categoryId: categoryId ?? undefined, at, fulfillment, page, limit },
+    signal,
+  });
+  const raw = Array.isArray(data) ? data : [];
+  return { items: raw.map(toListingCard).filter(Boolean), page, at, hasMore: hasNextPage(meta, page, raw.length) };
+}
+
+/** Categories that have published products on the cluster's sales channel. */
+export function useCategories(channelId) {
+  const apiClient = useApiClient();
+  return useQuery({
+    queryKey: categoryKeys.list({ channelId }),
+    queryFn: ({ signal }) => fetchCategories(apiClient, channelId, { signal }),
+    enabled: Boolean(channelId),
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+/**
+ * Listings for a cluster, a page at a time ("load more"). The market time is taken when the first page is
+ * requested (including each refetch), and the next pages reuse it, so one list never mixes two times.
+ * @param {{ clusterId: string|null, filters: { q?: string, categoryId?: string|null, fulfillment?: string },
+ *   enabled?: boolean, now?: () => Date }} options `now` is for tests
+ */
+export function useListings({ clusterId, filters, enabled = true, now = () => new Date() }) {
+  const apiClient = useApiClient();
+  const normalized = toListingFilters(filters);
+  return useInfiniteQuery({
+    queryKey: listingKeys.list({ clusterId, ...normalized }),
+    queryFn: ({ pageParam, signal }) =>
+      fetchListingsPage(apiClient, { clusterId, filters: normalized, at: pageParam.at ?? toMarketTime(now()), page: pageParam.page, signal }),
+    initialPageParam: { page: 0, at: null },
+    getNextPageParam: (last) => (last.hasMore ? { page: last.page + 1, at: last.at } : undefined),
+    enabled: enabled && Boolean(clusterId),
+  });
+}

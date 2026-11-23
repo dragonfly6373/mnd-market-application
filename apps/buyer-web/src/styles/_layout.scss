@@ -83,6 +83,16 @@
   @include mx.truncate;
 }
 
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+
+  .page__title {
+    margin-bottom: 0;
+  }
+}
+
 .page__eyebrow {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);

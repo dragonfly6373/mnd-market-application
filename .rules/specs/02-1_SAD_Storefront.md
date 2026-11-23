@@ -140,7 +140,7 @@ Packages contain no Zalo SDK or router code. Only `ui` contains React DOM compon
 | # | Journey | Screens | Backend contract |
 |---|---|---|---|
 | J1 | Choose a cluster | Cluster picker at `/clusters`, which home opens when no cluster is selected (E02-T01). Web: by name, or nearest first after the buyer taps "Dùng vị trí của tôi". Mini App: by name until R7 (`zmp-sdk` location is a token only the backend can convert). Changed from the web header or the Mini App home. | `GET /local-market/clusters?lat=&lng=` with the storefront key; each cluster has `salesChannelId`, `regionId` (backend ADR-048 D2; ADR-003 D2). `GET /local-market/clusters/{clusterId}` re-reads the selection. Provisional mock until backend E19-T04 |
-| J2 | Discover | Home: time-slot heading, category chips, search, listings | `GET /local-market/clusters/{clusterId}/listings?q=&categoryId=&at=&fulfillment=&page=&limit=` |
+| J2 | Discover | Home (E02-T02): cluster name, time-slot heading, search (`role="search"`, committed after a pause or on Enter), category chips ("Tất cả" first; the slot's default when none is chosen), delivery/pickup filter, listing cards with "Xem thêm". Filters live in the URL: `?q=&category=<id or all>&fulfillment=delivery\|pickup`. | `GET /local-market/clusters/{clusterId}/listings?q=&categoryId=&at=&fulfillment=&page=&limit=` (provisional mock until backend E19-T04); `GET /categories?channelId=` with the cluster's `salesChannelId` (built) |
 | J3 | Stall detail | Stall name, location label, today's hours, operating now, fulfillment modes, products, Contact via Zalo (§8) | `GET /local-market/stalls/{stallId}`; `contact` from backend ADR-048 D10 (E19-T11) |
 | J4 | Cart | Cart per stall, lines and backend totals, stall-switch dialog (§6) | `/carts…` routes |
 | J5 | Checkout | Sign-in if needed (J8), then fulfillment (self-delivery address in the cluster, or pickup at the stall), payment method (`cod`, `vietqr_direct`), note | `/carts/{cartId}/checkout`, `/checkout/authorize`, then the completion route that returns the order ID (backend ADR-048 D7, D11; E07-T20; ADR-003 D5) |
@@ -177,6 +177,17 @@ Keys come from one factory per domain (`cluster`, `listing`, `stall`, `cart`, `o
 
 The slot picks only the heading and the default category chip. Listing requests send `at=HH:mm` in `Asia/Ho_Chi_Minh`, computed from the device clock converted to that zone.
 
+**Default chip per slot (user decision 2026-11-23, E02-T02; provisional):** `SLOT_CATEGORY_HANDLES` in `shared-logic/src/listings/slot-categories.js` lists category handles in priority order.
+
+| Slot | Handles, in order |
+|---|---|
+| `MORNING` | `an-sang`, `ca-phe`, `banh-mi`, `xoi` |
+| `LUNCH` | `com`, `bun-pho`, `mi`, `com-van-phong` |
+| `AFTERNOON_EVENING` | `an-vat`, `tra-sua`, `com`, `lau` |
+| `NIGHT` | `an-dem`, `chao`, `mi`, `an-vat` |
+
+The first handle that `GET /categories` returns for the cluster's channel becomes the default chip; if none matches, or the categories fail to load, the default is "Tất cả". Handles are catalog data, derived from Vietnamese names, so they are not subject to the English naming rule in §4. Adjust the table once the platform defines the market's categories.
+
 ### 5.4 Using `@mnd-market/shared-logic` (E01-T04)
 
 - Call `await initSharedLogic({ storage })` once before rendering. `storage` is any `getItem`/`setItem`/`removeItem` backend (the Mini App passes its own); the default is the browser's `localStorage`. Persisted stores use `skipHydration`, so nothing is loaded before this call. Storage failures never throw; the app keeps working in memory.
@@ -199,8 +210,16 @@ The slot picks only the heading and the default category chip. Listing requests 
     - a changed name, channel or region is stored;
     - other failures keep the selection.
   - `clusterKeys` holds the cluster query keys. `formatDistance(m)` shows `350 m` or `1,2 km`.
+- **Discovery (E02-T02):**
+  - `useHomeDiscovery({ cluster, searchParams, setSearchParams })` holds the whole home state for both apps. The app passes its router's search params in, because `shared-logic` never imports the router. The hook returns props for `TimeSlotHeading`, `SearchBox`, `CategoryChips`, `FulfillmentFilter` and `ListingResults` from `@mnd-market/ui`. `readDiscoveryParams()` and `writeDiscoveryParams()` read and write the URL.
+  - When no category is chosen, listings wait for the categories, so the default chip never costs a second request.
+  - `useListings({ clusterId, filters })` is an infinite query, 20 items per page. `at` is taken when the first page is requested (each refetch included), and the next pages reuse it.
+  - `useCategories(channelId)` asks for `page=0&limit=100` and is cached for 5 minutes.
+  - `toListingCard()` is the only reader of the provisional listing fields (`productId`, `title`, `thumbnail`, `price {amount, currencyCode}`, `stall {id, name, operatingNow}`, `fulfillmentModes`). A price shows only if it is a whole VND amount, and an image only if it is `https`.
+  - `Fulfillment` (`ALL`, `SELF_DELIVERY`, `PICKUP`) holds the backend values. Paging follows the backend `meta` `{ total, page, limit }`, with a zero-based page.
 - **Mocks (E02-T01):**
   - `@mnd-market/shared-logic/mocks` exports `createStorefrontMockFetch({ baseUrl, clusters })`, plus `MOCK_CLUSTERS` and `clusterRoutes`. It is built on `@mnd-market/api-client/mock-fetch`, and route modules are `src/mocks/*.mock.js`.
+  - Route modules: `clusters.mock.js` (E02-T01); `listings.mock.js` (E02-T02), which covers listings with the phase 1 accent-folded search, stalls operating now first and at most 50 per page, plus `/categories` by channel.
   - Apps load it only in `main.jsx`, behind `import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === 'true'`, as a dynamic import, so production bundles never contain it.
   - Tests and the browser checks (`e2e/checks.js` `serveMockApi`) use the same module.
 - `formatVnd(amount)` for every price (numbers, bigints, or whole-number strings). `getTimeSlot()` and `toMarketTime()` always use `Asia/Ho_Chi_Minh`.
@@ -237,6 +256,7 @@ The slot picks only the heading and the default category chip. Listing requests 
 | Contract | Backend source | Status (2026-11-23) |
 |---|---|---|
 | Cluster, listing, and stall reads, plus the storefront key rule and the stall lookup by `storeId` | [Local Market SAD §8](../backend-api/specs/02-14_SAD_Local_Market.md); E19-T02, E19-T04; backend ADR-048 D2, D9 | Approved, not built |
+| Storefront categories `GET /categories?channelId=` | [Product SAD](../backend-api/specs/02-3_SAD_Product_Management.md) §3.3 | Built (used by E02-T02) |
 | Guest and customer carts | `/carts` routes in `mnd-store-api` (cart module); stall rules E07-T19 (with `403 signInRequired`, ADR-048 D7) | Routes built; stall rules not built |
 | Checkout completion into an order | backend ADR-048 D11, E07-T20 | Approved, not built |
 | VietQR payment instructions | backend ADR-047 D7, E07-T18, E08-T15 | Approved, not built |

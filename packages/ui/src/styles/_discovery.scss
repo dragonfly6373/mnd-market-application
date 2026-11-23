@@ -1,0 +1,190 @@
+// Home discovery (src/components/Discovery.jsx). Tokens only.
+@use "@mnd-market/styles/mixins" as mx;
+
+.slot-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-lg);
+}
+
+.slot-heading__icon {
+  color: var(--color-primary);
+}
+
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  padding-inline: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+
+  &:focus-within {
+    border-color: var(--color-primary-strong);
+  }
+}
+
+.search-box__icon {
+  color: var(--color-text-muted);
+}
+
+.search-box__input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--touch-target);
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+
+  &:focus {
+    outline: none;
+  }
+
+  &::-webkit-search-cancel-button {
+    display: none;
+  }
+}
+
+.search-box__clear {
+  @include mx.flex-center;
+
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+.chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+// Category chips scroll sideways inside their own box, so the page itself never scrolls sideways.
+.chip-group--scroll {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: var(--space-1);
+  scrollbar-width: thin;
+}
+
+.chip {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch-target);
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  white-space: nowrap;
+
+  &[aria-pressed="true"] {
+    border-color: var(--color-primary-strong);
+    background: var(--color-primary-strong);
+    color: var(--color-on-primary);
+  }
+}
+
+.listing-grid {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @include mx.from(tablet) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @include mx.from(desktop) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.listing-card {
+  display: flex;
+  gap: var(--space-3);
+  height: 100%;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.listing-card__image {
+  flex-shrink: 0;
+  width: 96px;
+  height: 96px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.listing-card__image--empty {
+  @include mx.flex-center;
+
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-2xl);
+}
+
+.listing-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.listing-card__title {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.listing-card__stall {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.listing-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: auto;
+}
+
+.listing-card__price {
+  font-weight: var(--font-weight-bold);
+}
+
+.badge {
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.badge--open {
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+.listing-results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.listing-results__more {
+  display: flex;
+  justify-content: center;
+}

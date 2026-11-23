@@ -7,7 +7,7 @@
 - **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D4; [ADR-003](../../adr/003-backend-storefront-contracts.md) D2; [SAD](../../specs/02-1_SAD_Storefront.md) §4 J1, §5.1, §10
 - **Backend Contracts:** R7 `MARKET-REQ-2026-11-23-zalo-location-token.md` (pending; Mini App nearest-first); `GET /local-market/clusters?lat=&lng=` ([Local Market SAD §8](../../backend-api/specs/02-14_SAD_Local_Market.md); backend E19-T02, E19-T04; [backend ADR-048](../../backend-api/adr/048-market-buyer-storefront-client.md) D2), approved, not built: provisional `clusters.mock.js`
 - **Prerequisites:** E02-T13 (approved 2026-11-23, `b73ed07`)
-- **Status:** ready for review
+- **Status:** approved (2026-11-23)
 
 ## Objective
 Both apps: a cluster picker shown when no cluster is selected, listing clusters nearest first on the web when the buyer allows browser geolocation, alphabetical otherwise. The Mini App lists clusters alphabetically: `zmp-sdk` location is a token that only the backend can convert, so its nearest-first ordering waits for R7 (user decision 2026-11-23); selecting one persists `{id, name, salesChannelId, regionId}` and opens home; the current cluster can be changed from the shell. Query keys from `createQueryKeys('cluster')`. Excludes listings (E02-T02).
@@ -131,3 +131,11 @@ Both apps: a cluster picker shown when no cluster is selected, listing clusters 
 - **Recorded:** SAD §4 (the naming rule and the route list) and RULES §9 ("Conventions that apply to every task"). Backend paths (`/local-market/clusters`) and R7 were already in English.
 - **Verified:** `yarn lint` clean; `yarn test` 215/215; `yarn check:deps` OK; `yarn build` both apps; `yarn test:e2e` 22/22 web and 10/10 Mini App; `git diff --check` clean. A search of the app code finds no `chon-cho`, `khong-co` or `gian-hang`.
 - **Next:** user review.
+
+### 2026-11-23 (Session 1, close)
+- **Approved:** by the user on 2026-11-23 ("Approved"). Commits `32bd4a4` (picker) and `8d21a45` (English route names).
+- **Open after close:**
+  - R7 (Mini App nearest-first) is pending.
+  - The cluster routes stay provisional until backend E19-T04: when it lands, check `toClusterSummary()` against the real response.
+  - The R6 device check is due with the first Mini App task that calls a built route.
+- **Next:** none; the user selects the next task.

@@ -1,0 +1,112 @@
+// PROVISIONAL mock of cluster listings (backend Local Market SAD §8, §9 phase 1; E19-T04, not built) and of
+// the built catalog route `GET /categories?channelId=` (Product SAD §3.3), for development without a
+// backend. Item fields follow listings/listings.js toListingCard(). Fictional stalls and dishes.
+
+/** Categories as the catalog returns them; handles match listings/slot-categories.js. */
+export const MOCK_CATEGORIES = Object.freeze([
+  { id: 'cat_mock_breakfast', name: 'Ăn sáng', description: '', handle: 'an-sang', parentCategoryId: null, rank: 0 },
+  { id: 'cat_mock_coffee', name: 'Cà phê', description: '', handle: 'ca-phe', parentCategoryId: null, rank: 1 },
+  { id: 'cat_mock_rice', name: 'Cơm', description: '', handle: 'com', parentCategoryId: null, rank: 2 },
+  { id: 'cat_mock_noodles', name: 'Bún, phở', description: '', handle: 'bun-pho', parentCategoryId: null, rank: 3 },
+  { id: 'cat_mock_snacks', name: 'Ăn vặt', description: '', handle: 'an-vat', parentCategoryId: null, rank: 4 },
+  { id: 'cat_mock_late_night', name: 'Ăn khuya', description: '', handle: 'an-dem', parentCategoryId: null, rank: 5 },
+]);
+
+const STALLS = [
+  { id: 'stl_mock_morning', clusterId: 'cl_mock_ehome3', name: 'Bếp Cô Ba', opens: '05:30', closes: '10:30', modes: ['PICKUP', 'SELF_DELIVERY'] },
+  { id: 'stl_mock_lunch', clusterId: 'cl_mock_ehome3', name: 'Cơm Nhà Lan', opens: '10:00', closes: '14:00', modes: ['SELF_DELIVERY'] },
+  { id: 'stl_mock_evening', clusterId: 'cl_mock_ehome3', name: 'Ăn Vặt Bé Na', opens: '14:00', closes: '23:30', modes: ['PICKUP'] },
+  { id: 'stl_mock_sunview', clusterId: 'cl_mock_sunview', name: 'Phở Đêm Tâm', opens: '18:00', closes: '02:00', modes: ['PICKUP', 'SELF_DELIVERY'] },
+];
+
+const PRODUCTS = [
+  ['p_mock_01', 'stl_mock_morning', 'Bánh mì ốp la', 25000, 'cat_mock_breakfast'],
+  ['p_mock_02', 'stl_mock_morning', 'Xôi gà xé', 30000, 'cat_mock_breakfast'],
+  ['p_mock_03', 'stl_mock_morning', 'Cà phê sữa đá', 20000, 'cat_mock_coffee'],
+  ['p_mock_04', 'stl_mock_morning', 'Bạc xỉu', 22000, 'cat_mock_coffee'],
+  ['p_mock_05', 'stl_mock_morning', 'Bún riêu cua', 40000, 'cat_mock_noodles'],
+  ['p_mock_06', 'stl_mock_lunch', 'Cơm tấm sườn bì chả', 45000, 'cat_mock_rice'],
+  ['p_mock_07', 'stl_mock_lunch', 'Cơm gà xối mỡ', 45000, 'cat_mock_rice'],
+  ['p_mock_08', 'stl_mock_lunch', 'Cơm chiên dương châu', 40000, 'cat_mock_rice'],
+  ['p_mock_09', 'stl_mock_lunch', 'Canh chua cá lóc', 50000, 'cat_mock_rice'],
+  ['p_mock_10', 'stl_mock_lunch', 'Phở bò tái', 50000, 'cat_mock_noodles'],
+  ['p_mock_11', 'stl_mock_evening', 'Bánh tráng trộn', 20000, 'cat_mock_snacks'],
+  ['p_mock_12', 'stl_mock_evening', 'Gỏi cuốn tôm thịt', 30000, 'cat_mock_snacks'],
+  ['p_mock_13', 'stl_mock_evening', 'Bột chiên trứng', 30000, 'cat_mock_snacks'],
+  ['p_mock_14', 'stl_mock_evening', 'Chè khúc bạch', 25000, 'cat_mock_snacks'],
+  ['p_mock_15', 'stl_mock_evening', 'Trà tắc', 15000, 'cat_mock_snacks'],
+  ['p_mock_16', 'stl_mock_evening', 'Ốc len xào dừa', 60000, 'cat_mock_late_night'],
+  ['p_mock_17', 'stl_mock_evening', 'Cháo lòng', 35000, 'cat_mock_late_night'],
+  ['p_mock_18', 'stl_mock_evening', 'Mì xào bò', 45000, 'cat_mock_late_night'],
+  ['p_mock_19', 'stl_mock_evening', 'Hủ tiếu gõ', 30000, 'cat_mock_late_night'],
+  ['p_mock_20', 'stl_mock_evening', 'Bánh flan', 12000, 'cat_mock_snacks'],
+  ['p_mock_21', 'stl_mock_evening', 'Sữa chua nếp cẩm', 18000, 'cat_mock_snacks'],
+  ['p_mock_22', 'stl_mock_evening', 'Khoai lang kén', 20000, 'cat_mock_snacks'],
+  ['p_mock_23', 'stl_mock_sunview', 'Phở gà', 45000, 'cat_mock_noodles'],
+  ['p_mock_24', 'stl_mock_sunview', 'Bún bò Huế', 50000, 'cat_mock_noodles'],
+].map(([productId, stallId, title, amount, categoryId], index) => ({ productId, stallId, title, amount, categoryId, createdOrder: index }));
+
+const envelope = (data, meta = null) => ({ data, meta, errors: [] });
+const failure = (status, code, message) => ({ status, body: { data: null, meta: null, errors: [{ code, message }] } });
+const withKey = (handler) => (request) =>
+  /^pk_\S+$/.test(request.headers.get('X-API-Key') ?? '') ? handler(request) : failure(401, 'UNAUTHORIZED', 'A publishable key is required');
+
+/** Case- and accent-folded text, `đ` → `d` (Local Market SAD §9 phase 1). */
+export const fold = (value) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+
+const minutes = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+function isOpen(stall, at) {
+  const now = minutes(at);
+  const [open, close] = [minutes(stall.opens), minutes(stall.closes)];
+  return open <= close ? now >= open && now < close : now >= open || now < close;
+}
+
+const AT = /^([01]\d|2[0-3]):[0-5]\d$/;
+const FULFILLMENT = ['ALL', 'SELF_DELIVERY', 'PICKUP'];
+
+/**
+ * @param {{ clusters?: readonly object[], categories?: readonly object[] }} [options] clusters give each
+ *   cluster's channel, for `/categories?channelId=`
+ */
+export function listingRoutes({ clusters = [], categories = MOCK_CATEGORIES } = {}) {
+  return {
+    'GET /local-market/clusters/:clusterId/listings': withKey(({ params, query }) => {
+      const at = query.get('at') ?? '12:00';
+      const fulfillment = query.get('fulfillment') ?? 'ALL';
+      const page = Number(query.get('page') ?? 0);
+      const limit = Number(query.get('limit') ?? 20);
+      if (!AT.test(at) || !FULFILLMENT.includes(fulfillment) || !Number.isInteger(page) || page < 0 || !Number.isInteger(limit) || limit < 1 || limit > 50) {
+        return failure(400, 'VALIDATION', 'Invalid listing query');
+      }
+      if (clusters.length && !clusters.some((c) => c.id === params.clusterId)) return failure(404, 'NOT_FOUND', 'Cluster not found');
+      const q = fold((query.get('q') ?? '').trim());
+      const categoryId = query.get('categoryId');
+      const stalls = new Map(STALLS.filter((s) => s.clusterId === params.clusterId).map((s) => [s.id, s]));
+      const matching = PRODUCTS.filter((p) => stalls.has(p.stallId))
+        .filter((p) => !categoryId || p.categoryId === categoryId)
+        .filter((p) => fulfillment === 'ALL' || stalls.get(p.stallId).modes.includes(fulfillment))
+        .filter((p) => !q || fold(p.title).includes(q) || fold(stalls.get(p.stallId).name).includes(q))
+        .map((p) => ({ product: p, stall: stalls.get(p.stallId), open: isOpen(stalls.get(p.stallId), at) }))
+        // Operating now first, then the newest product (no text score in the mock).
+        .sort((a, b) => Number(b.open) - Number(a.open) || b.product.createdOrder - a.product.createdOrder);
+      const items = matching.slice(page * limit, page * limit + limit).map(({ product, stall, open }) => ({
+        productId: product.productId,
+        title: product.title,
+        thumbnail: null,
+        price: { amount: product.amount, currencyCode: 'VND' },
+        categoryIds: [product.categoryId],
+        stall: { id: stall.id, name: stall.name, operatingNow: open },
+        fulfillmentModes: stall.modes,
+      }));
+      return { body: envelope(items, { total: matching.length, page, limit }) };
+    }),
+    'GET /categories': withKey(({ query }) => {
+      const channelId = query.get('channelId');
+      if (!channelId) return failure(400, 'VALIDATION', 'channelId is required');
+      const clusterIds = clusters.filter((c) => c.salesChannelId === channelId).map((c) => c.id);
+      const used = new Set(PRODUCTS.filter((p) => clusterIds.includes(STALLS.find((s) => s.id === p.stallId)?.clusterId)).map((p) => p.categoryId));
+      const visible = categories.filter((c) => used.has(c.id));
+      return { body: envelope(visible, { total: visible.length, page: 0, limit: 100 }) };
+    }),
+  };
+}

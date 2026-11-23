@@ -7,7 +7,7 @@
 | # | Epic | Status | Phase | Depends on |
 |---|---|---|---|---|
 | 01 | [Monorepo Foundation](completed/01-monorepo-foundation.md) | COMPLETE (2026-11-23) | A | ADR-001 (approved) |
-| 02 | [Buyer Journey](02-buyer-journey.md) | APPROVED (2026-11-23); revised for ADR-003 (approved 2026-11-23) | B, C | Epic 01 (complete); backend E19-T02, E19-T04, E07-T18..T20, E08-T15, E06-T13 (Phase B); E02-T25, E08-T06-B, E19-T11, E15-T04/T08, E08-T16 (Phase C); R6, R7 |
+| 02 | [Buyer Journey](02-buyer-journey.md) | APPROVED (2026-11-23); revised for ADR-003 (approved 2026-11-23) | B, C | Epic 01 (complete); backend E19-T02, E19-T04, E07-T18..T20, E08-T15, E06-T13 (Phase B); E02-T25, E08-T06-B, E19-T11, E15-T04/T08, E08-T16 (Phase C); R6, R7, R8 |
 
 Plan: [storefront-plan.md](../plans/storefront-plan.md).
 
@@ -22,6 +22,7 @@ Plan: [storefront-plan.md](../plans/storefront-plan.md).
 | R5 | `MARKET-REQ-2026-11-23-stall-zalo-contact.md` | E02-T11 | Accepted: backend ADR-048 D10 (2026-11-23); file deleted |
 | R6 | `MARKET-REQ-2026-11-23-mini-app-origin.md` | the first Mini App task that calls a built backend route (E02-T01 uses the provisional mock) | Pending (ADR-003 D3) |
 | R7 | `MARKET-REQ-2026-11-23-zalo-location-token.md` | E02-T01 follow-up: Mini App clusters nearest first (alphabetical until accepted) | Pending (E02-T01, user decision 2026-11-23) |
+| R8 | `MARKET-REQ-2026-11-23-stall-products.md` | E02-T03 real contract: one stall's products (listings `stallId` filter) and `clusterId` on the stall profile (provisional mock until accepted); E02-T08 | Pending (E02-T03, user decision 2026-11-23) |
 
 Check each outcome in the backend `adr/INDEX.md` at session start when a dependent task is next. The R1–R5 outcomes are adopted by [ADR-003](../adr/003-backend-storefront-contracts.md) (approved 2026-11-23); each Epic 02 task then names its backend tasks.
 

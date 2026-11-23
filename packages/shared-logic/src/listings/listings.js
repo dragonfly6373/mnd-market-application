@@ -1,7 +1,8 @@
 // Home discovery (Storefront SAD §4 J2, §5.2, §5.3; ADR-001 D11).
 // - Listings: `GET /local-market/clusters/{clusterId}/listings?q=&categoryId=&at=&fulfillment=&page=&limit=`
 //   (Local Market SAD §8, §9; backend E19-T04, approved, not built). PROVISIONAL item fields: see
-//   toListingCard(), the only code that reads them.
+//   toListingCard(), the only code that reads them. The `stallId` filter (stall detail, E02-T03) is
+//   requested in MARKET-REQ-2026-11-23-stall-products (R8) and is PROVISIONAL until accepted.
 // - Categories: `GET /categories?channelId=&page=&limit=` (Product SAD §3.3; built). Items are
 //   `{ id, name, description, handle, parentCategoryId, rank }`.
 // - Paging: the backend `meta` is `{ total, page, limit }` with a zero-based page (PaginationMetadata).
@@ -72,10 +73,10 @@ export async function fetchCategories(apiClient, channelId, { signal } = {}) {
  * One page of listings. `at` is the market time (`HH:mm`, Asia/Ho_Chi_Minh) the whole list was asked for.
  * @returns {Promise<{ items: object[], page: number, at: string, hasMore: boolean }>}
  */
-export async function fetchListingsPage(apiClient, { clusterId, filters, at, page = 0, limit = LISTING_PAGE_SIZE, signal }) {
+export async function fetchListingsPage(apiClient, { clusterId, stallId = null, filters, at, page = 0, limit = LISTING_PAGE_SIZE, signal }) {
   const { q, categoryId, fulfillment } = toListingFilters(filters);
   const { data, meta } = await apiClient.get(`/local-market/clusters/${encodeURIComponent(clusterId)}/listings`, {
-    query: { q: q || undefined, categoryId: categoryId ?? undefined, at, fulfillment, page, limit },
+    query: { stallId: stallId ?? undefined, q: q || undefined, categoryId: categoryId ?? undefined, at, fulfillment, page, limit },
     signal,
   });
   const raw = Array.isArray(data) ? data : [];
@@ -96,16 +97,17 @@ export function useCategories(channelId) {
 /**
  * Listings for a cluster, a page at a time ("load more"). The market time is taken when the first page is
  * requested (including each refetch), and the next pages reuse it, so one list never mixes two times.
- * @param {{ clusterId: string|null, filters: { q?: string, categoryId?: string|null, fulfillment?: string },
- *   enabled?: boolean, now?: () => Date }} options `now` is for tests
+ * @param {{ clusterId: string|null, stallId?: string|null, filters?: { q?: string, categoryId?: string|null,
+ *   fulfillment?: string }, enabled?: boolean, now?: () => Date }} options `stallId` limits the list to one
+ *   stall (PROVISIONAL, R8); `now` is for tests
  */
-export function useListings({ clusterId, filters, enabled = true, now = () => new Date() }) {
+export function useListings({ clusterId, stallId = null, filters, enabled = true, now = () => new Date() }) {
   const apiClient = useApiClient();
   const normalized = toListingFilters(filters);
   return useInfiniteQuery({
-    queryKey: listingKeys.list({ clusterId, ...normalized }),
+    queryKey: listingKeys.list({ clusterId, ...(stallId ? { stallId } : {}), ...normalized }),
     queryFn: ({ pageParam, signal }) =>
-      fetchListingsPage(apiClient, { clusterId, filters: normalized, at: pageParam.at ?? toMarketTime(now()), page: pageParam.page, signal }),
+      fetchListingsPage(apiClient, { clusterId, stallId, filters: normalized, at: pageParam.at ?? toMarketTime(now()), page: pageParam.page, signal }),
     initialPageParam: { page: 0, at: null },
     getNextPageParam: (last) => (last.hasMore ? { page: last.page + 1, at: last.at } : undefined),
     enabled: enabled && Boolean(clusterId),

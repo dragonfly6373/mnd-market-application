@@ -188,3 +188,10 @@
   display: flex;
   justify-content: center;
 }
+
+// The stall name links to the stall page (E02-T03); the padding gives a larger tap area.
+.listing-card__stall a {
+  display: inline-block;
+  padding-block: var(--space-1);
+  color: var(--color-primary-strong);
+}

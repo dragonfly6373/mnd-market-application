@@ -84,8 +84,12 @@ export function FulfillmentFilter({ value, onChange }) {
   return <ChipGroup label="Cách nhận món" options={FULFILLMENT_OPTIONS} selected={value} onSelect={onChange} />;
 }
 
-/** One listing. The image is decorative: the title next to it names the dish. */
-export function ListingCard({ listing }) {
+/**
+ * One listing. The image is decorative: the title next to it names the dish. `renderStallName(listing)`
+ * lets the app turn the stall name into its router link (E02-T03). On a stall's own page (`inStall`) the
+ * stall name and its open badge are left out: the page header shows them once.
+ */
+export function ListingCard({ listing, renderStallName, inStall = false }) {
   const price = listing.price === null ? '' : formatVnd(listing.price);
   return (
     <article className="listing-card">
@@ -98,10 +102,10 @@ export function ListingCard({ listing }) {
       )}
       <div className="listing-card__body">
         <h3 className="listing-card__title">{listing.title}</h3>
-        <p className="listing-card__stall">{listing.stallName}</p>
+        {!inStall && <p className="listing-card__stall">{renderStallName ? renderStallName(listing) : listing.stallName}</p>}
         <p className="listing-card__meta">
           {price && <span className="listing-card__price">{price}</span>}
-          <span className={listing.operatingNow ? 'badge badge--open' : 'badge'}>{listing.operatingNow ? 'Đang bán' : 'Chưa mở bán'}</span>
+          {!inStall && <span className={listing.operatingNow ? 'badge badge--open' : 'badge'}>{listing.operatingNow ? 'Đang bán' : 'Chưa mở bán'}</span>}
         </p>
       </div>
     </article>
@@ -110,12 +114,14 @@ export function ListingCard({ listing }) {
 
 /**
  * The listing area: loading, error (offline included, by error kind), empty, or the cards with "Xem
- * thêm". A polite status line announces the result count after each change.
+ * thêm". A polite status line announces the result count after each change. `renderStallName` and
+ * `inStall` go to each ListingCard; `inStall` also words the empty state for one stall.
  */
-export function ListingResults({ listings, isLoading, error, onRetry, hasMore, isLoadingMore, onLoadMore, filtered, onClearFilters }) {
+export function ListingResults({ listings, isLoading, error, onRetry, hasMore, isLoadingMore, onLoadMore, filtered, onClearFilters, renderStallName, inStall = false }) {
   if (isLoading) return <LoadingState label="Đang tải món…" />;
   if (error && !listings?.length) return <ErrorState error={error} onRetry={onRetry} />;
   if (!listings?.length) {
+    if (inStall) return <EmptyState icon="silverware-fork-knife" title="Gian hàng chưa có món nào" description="Vui lòng quay lại sau." />;
     return filtered ? (
       <EmptyState
         icon="magnify"
@@ -139,7 +145,7 @@ export function ListingResults({ listings, isLoading, error, onRetry, hasMore, i
       <ul className="listing-grid" aria-label="Món ăn">
         {listings.map((listing) => (
           <li key={listing.id}>
-            <ListingCard listing={listing} />
+            <ListingCard listing={listing} renderStallName={renderStallName} inStall={inStall} />
           </li>
         ))}
       </ul>

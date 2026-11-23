@@ -23,9 +23,10 @@ export const storedKeys = (page) => page.evaluate(() => Object.keys(localStorage
  * since the cluster routes are not built yet. Records each request's method, path with query, and
  * X-API-Key in `log`.
  */
-export async function serveMockApi(page, log = [], { clusters } = {}) {
+export async function serveMockApi(page, log = [], { clusters, now } = {}) {
   const { createStorefrontMockFetch } = await import('@mnd-market/shared-logic/mocks');
-  const mockFetch = createStorefrontMockFetch({ clusters });
+  // `now` is the mock server's clock; pass the page's fixed time, since the mock runs outside the page.
+  const mockFetch = createStorefrontMockFetch({ clusters, now });
   await page.route(/\/api\//, async (route) => {
     const request = route.request();
     const url = new URL(request.url());

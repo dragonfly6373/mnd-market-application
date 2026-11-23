@@ -51,7 +51,7 @@ Phase C (each waits for its backend tasks): E02-T09 (E02-T25), E02-T10 (E08-T06-
 ### Phase B: Buyer journey, phase 1 (mocks first, real contracts at the gate)
 - [x] E02-T13: Single storefront key and API base configuration (ADR-003 D2, D3).
 - [x] E02-T01: Cluster picker (J1).
-- [ ] E02-T02: Home discovery and listings (J2).
+- [x] E02-T02: Home discovery and listings (J2).
 - [ ] E02-T03: Stall detail (J3, without contact).
 - [ ] E02-T04: Cart and stall-switch dialog (J4).
 - [ ] E02-T05: Web Google sign-in at checkout (J8 web; ADR-003 D4).

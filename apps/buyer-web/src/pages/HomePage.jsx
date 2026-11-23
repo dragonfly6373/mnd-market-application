@@ -1,9 +1,12 @@
 // Home (Storefront SAD §4 J1–J2). Without a selected cluster it opens the picker. Otherwise: the time-slot
 // heading, search, category and fulfillment filters (kept in the URL), and the cluster's listings (E02-T02).
-import { useClusterStore, useHomeDiscovery } from '@mnd-market/shared-logic';
+import { stallPath, useClusterStore, useHomeDiscovery } from '@mnd-market/shared-logic';
 import { CategoryChips, FulfillmentFilter, ListingResults, SearchBox, TimeSlotHeading } from '@mnd-market/ui';
-import { Navigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useSearchParams } from 'react-router';
 import { usePageTitle } from '../app/use-page-title.js';
+
+/** The stall name on each card opens the stall page (E02-T03). */
+const stallLink = (listing) => <Link to={stallPath(listing.stallId)}>{listing.stallName}</Link>;
 
 export function HomePage() {
   usePageTitle('Trang chủ');
@@ -27,7 +30,7 @@ function Discovery({ cluster }) {
       <SearchBox {...discovery.search} />
       {discovery.categories.items.length > 0 && <CategoryChips categories={discovery.categories.items} selectedId={discovery.categories.selectedId} onSelect={discovery.categories.onSelect} />}
       <FulfillmentFilter {...discovery.fulfillment} />
-      <ListingResults {...discovery.results} />
+      <ListingResults {...discovery.results} renderStallName={stallLink} />
     </section>
   );
 }

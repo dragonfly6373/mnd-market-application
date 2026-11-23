@@ -135,13 +135,13 @@ Packages contain no Zalo SDK or router code. Only `ui` contains React DOM compon
 
 ## 4. User Journeys and Screens
 
-**Naming (user decision, 2026-11-23):** every path is in English. This covers client routes (`/clusters`, `/stalls/:stallId`), query parameters, and the requests we write to the backend. Only the text buyers read is in Vietnamese. Existing routes: `/` (home), `/clusters` (picker, E02-T01), and `*` (not found).
+**Naming (user decision, 2026-11-23):** every path is in English. This covers client routes (`/clusters`, `/stalls/:stallId`), query parameters, and the requests we write to the backend. Only the text buyers read is in Vietnamese. Existing routes: `/` (home), `/clusters` (picker, E02-T01), `/stalls/:stallId` (stall detail, E02-T03), and `*` (not found).
 
 | # | Journey | Screens | Backend contract |
 |---|---|---|---|
 | J1 | Choose a cluster | Cluster picker at `/clusters`, which home opens when no cluster is selected (E02-T01). Web: by name, or nearest first after the buyer taps "Dùng vị trí của tôi". Mini App: by name until R7 (`zmp-sdk` location is a token only the backend can convert). Changed from the web header or the Mini App home. | `GET /local-market/clusters?lat=&lng=` with the storefront key; each cluster has `salesChannelId`, `regionId` (backend ADR-048 D2; ADR-003 D2). `GET /local-market/clusters/{clusterId}` re-reads the selection. Provisional mock until backend E19-T04 |
 | J2 | Discover | Home (E02-T02): cluster name, time-slot heading, search (`role="search"`, committed after a pause or on Enter), category chips ("Tất cả" first; the slot's default when none is chosen), delivery/pickup filter, listing cards with "Xem thêm". Filters live in the URL: `?q=&category=<id or all>&fulfillment=delivery\|pickup`. | `GET /local-market/clusters/{clusterId}/listings?q=&categoryId=&at=&fulfillment=&page=&limit=` (provisional mock until backend E19-T04); `GET /categories?channelId=` with the cluster's `salesChannelId` (built) |
-| J3 | Stall detail | Stall name, location label, today's hours, operating now, fulfillment modes, products, Contact via Zalo (§8) | `GET /local-market/stalls/{stallId}`; `contact` from backend ADR-048 D10 (E19-T11) |
+| J3 | Stall detail | `/stalls/:stallId`, opened from the stall name on a listing card (E02-T03). Stall name, location label, today's hours, selling now ("Đang bán" / "Chưa mở bán"), fulfillment modes; a stall that is not selling says when it opens, and still shows its menu. Products ("Thực đơn") paged like the home listings, without the stall name and badge on each card. Contact via Zalo (§8) comes in E02-T11. | `GET /local-market/stalls/{stallId}` (provisional mock until backend E19-T04); products from the cluster listings with `stallId`, and `clusterId` on the profile, both requested in R8 (`MARKET-REQ-2026-11-23-stall-products`); `contact` from backend ADR-048 D10 (E19-T11) |
 | J4 | Cart | Cart per stall, lines and backend totals, stall-switch dialog (§6) | `/carts…` routes |
 | J5 | Checkout | Sign-in if needed (J8), then fulfillment (self-delivery address in the cluster, or pickup at the stall), payment method (`cod`, `vietqr_direct`), note | `/carts/{cartId}/checkout`, `/checkout/authorize`, then the completion route that returns the order ID (backend ADR-048 D7, D11; E07-T20; ADR-003 D5) |
 | J6 | Pay | VietQR image, amount, transfer reference, "the stall will confirm" message; cash instructions for COD | `GET /orders/{orderId}/payment-instructions` |
@@ -217,9 +217,15 @@ The first handle that `GET /categories` returns for the cluster's channel become
   - `useCategories(channelId)` asks for `page=0&limit=100` and is cached for 5 minutes.
   - `toListingCard()` is the only reader of the provisional listing fields (`productId`, `title`, `thumbnail`, `price {amount, currencyCode}`, `stall {id, name, operatingNow}`, `fulfillmentModes`). A price shows only if it is a whole VND amount, and an image only if it is `https`.
   - `Fulfillment` (`ALL`, `SELF_DELIVERY`, `PICKUP`) holds the backend values. Paging follows the backend `meta` `{ total, page, limit }`, with a zero-based page.
+- **Stalls (E02-T03):**
+  - `useStallDetail({ stallId, fallbackClusterId })` holds the whole stall screen for both apps. It returns `stall` (`data`, `isLoading`, `notFound`, `error`, `onRetry`) for `StallHeader`, and `products` for `ListingResults` with `inStall`. The products wait for the profile, and use its `clusterId`, or else the selected cluster.
+  - `toStallProfile()` is the only reader of the provisional profile fields (backend columns in camelCase: `id`, `storeId`, `clusterId`, `displayName`, `buildingBlock`, `unitLabel`, `fulfillmentModes`, plus `todayHours {opening, closing}` and `operatingNow`). It keeps only those fields, so `contact` and anything else never reach the query cache (§8, §12). E02-T11 adds the contact reader.
+  - `useListings({ clusterId, stallId })` sends `stallId` (R8). `stallPath(stallId)` builds the client route; apps pass `renderStallName` to `ListingResults` so the card's stall name is their router link (`@mnd-market/ui` imports no router).
+  - Ordering on the stall page starts in E02-T04, which disables it from `stall.operatingNow`; the header's notice already gives the reason and the hours.
 - **Mocks (E02-T01):**
   - `@mnd-market/shared-logic/mocks` exports `createStorefrontMockFetch({ baseUrl, clusters })`, plus `MOCK_CLUSTERS` and `clusterRoutes`. It is built on `@mnd-market/api-client/mock-fetch`, and route modules are `src/mocks/*.mock.js`.
-  - Route modules: `clusters.mock.js` (E02-T01); `listings.mock.js` (E02-T02), which covers listings with the phase 1 accent-folded search, stalls operating now first and at most 50 per page, plus `/categories` by channel.
+  - Route modules: `clusters.mock.js` (E02-T01); `listings.mock.js` (E02-T02), which covers listings with the phase 1 accent-folded search, stalls operating now first and at most 50 per page, plus `/categories` by channel, and (E02-T03) the R8 `stallId` filter, which returns a stall's products whether or not it is operating; `stalls.mock.js` (E02-T03), the stall profile, with `contact` for the one opted-in mock stall.
+  - `createStorefrontMockFetch({ now })` takes the mock server's clock for a stall's "operating now". Browser checks pass the page's fixed time to `serveMockApi(page, log, { now })`, since the mock runs outside the page.
   - Apps load it only in `main.jsx`, behind `import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === 'true'`, as a dynamic import, so production bundles never contain it.
   - Tests and the browser checks (`e2e/checks.js` `serveMockApi`) use the same module.
 - `formatVnd(amount)` for every price (numbers, bigints, or whole-number strings). `getTimeSlot()` and `toMarketTime()` always use `Asia/Ho_Chi_Minh`.
@@ -269,6 +275,7 @@ The first handle that `GET /categories` returns for the cluster's channel become
 | Stall Zalo contact | backend ADR-048 D10, E19-T11 | Approved, not built |
 | Mini App origin allow-listed | backend ADR-048 D3; our `MARKET-REQ-2026-11-23-mini-app-origin` | Requested |
 | Mini App clusters nearest first, from a Zalo location token | our `MARKET-REQ-2026-11-23-zalo-location-token` (R7) | Requested (E02-T01) |
+| One stall's products (listings `stallId` filter) and `clusterId` on the stall profile | our `MARKET-REQ-2026-11-23-stall-products` (R8) | Requested (E02-T03) |
 
 R1–R5 were answered by backend ADR-048–050 (ADR-003 D1; mapping in [the backend outcomes summary](BACKEND_OUTCOMES_PROCESSING_SUMMARY.md)). Until a row is built, the code uses a provisional mock, named `*.mock.js` and switched on only by an explicit development flag. Route modules live in `shared-logic/src/mocks/`, which owns the domain data, on top of the `api-client` mock transport (E02-T01, §5.4).
 

@@ -4,11 +4,16 @@
 import { createMockFetch } from '@mnd-market/api-client/mock-fetch';
 import { MOCK_CLUSTERS, clusterRoutes } from './clusters.mock.js';
 import { listingRoutes } from './listings.mock.js';
+import { stallRoutes } from './stalls.mock.js';
 
 export { MOCK_CLUSTERS, clusterRoutes } from './clusters.mock.js';
-export { MOCK_CATEGORIES, listingRoutes, fold } from './listings.mock.js';
+export { MOCK_CATEGORIES, MOCK_STALLS, listingRoutes, fold } from './listings.mock.js';
+export { stallRoutes, toMockStallProfile } from './stalls.mock.js';
 
-/** A fetch that answers the provisional routes, for createStorefrontApiClient({ fetchImpl }). */
-export function createStorefrontMockFetch({ baseUrl = '/api', clusters = MOCK_CLUSTERS, categories } = {}) {
-  return createMockFetch({ baseUrl, routes: { ...clusterRoutes({ clusters }), ...listingRoutes({ clusters, categories }) } });
+/**
+ * A fetch that answers the provisional routes, for createStorefrontApiClient({ fetchImpl }). `now` is the
+ * mock server's clock (stall profiles' "operating now").
+ */
+export function createStorefrontMockFetch({ baseUrl = '/api', clusters = MOCK_CLUSTERS, categories, now } = {}) {
+  return createMockFetch({ baseUrl, routes: { ...clusterRoutes({ clusters }), ...listingRoutes({ clusters, categories }), ...stallRoutes({ now }) } });
 }

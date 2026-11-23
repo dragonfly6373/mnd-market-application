@@ -7,7 +7,7 @@
 - **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D11; [SAD](../../specs/02-1_SAD_Storefront.md) §4 J2, §5.2, §5.3
 - **Backend Contracts:** `GET /local-market/clusters/{clusterId}/listings` ([Local Market SAD §8](../../backend-api/specs/02-14_SAD_Local_Market.md); backend E19-T04), approved, not built: provisional mock; categories from `GET /categories?channelId=` ([Product SAD](../../backend-api/specs/02-3_SAD_Product_Management.md) storefront routes; built, per backend E04-T08)
 - **Prerequisites:** E02-T01 (approved 2026-11-23, `32bd4a4`, `8d21a45`)
-- **Status:** ready for review
+- **Status:** approved (2026-11-23)
 
 ## Objective
 Home for the selected cluster: the time-slot heading and default chip (`getTimeSlot`, Asia/Ho_Chi_Minh), category chips, search `q`, `at=HH:mm`, fulfillment filter, and paginated listing cards with VND prices (`formatVnd`). Excludes stall detail.
@@ -100,3 +100,11 @@ Home for the selected cluster: the time-slot heading and default chip (`getTimeS
   - Provisional: the listing fields wait for E19-T04, and the slot-to-handle table for the market's real categories.
   - Risk to check when E19-T04 lands: catalog categories belong to stores. If each stall creates its own "Cơm", `GET /categories` may return several chips with the same name. The listings `categoryId` filter would then match one stall's category only.
 - **Next:** user review.
+
+### 2026-11-23 (Session 1, close)
+- **Approved:** by the user on 2026-11-23 ("I approve E02-T02"). Commit `4403795`.
+- **Open after close:**
+  - Listings and categories-by-slot stay provisional until backend E19-T04: when it lands, check `toListingCard()` against the real response, and the slot-to-handle table against the market's real categories.
+  - The per-store category risk recorded above (several chips named "Cơm") is checked with E19-T04.
+  - The FCP measurement belongs to E02-T14; the real Zalo client check to E02-T08.
+- **Next:** none; the user selects the next task.

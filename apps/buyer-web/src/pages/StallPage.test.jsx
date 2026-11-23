@@ -1,0 +1,127 @@
+import { createQueryClient, createStorefrontApiClient, toClusterSummary, useClusterStore } from '@mnd-market/shared-logic';
+import { MOCK_CLUSTERS, MOCK_STALLS, createStorefrontMockFetch } from '@mnd-market/shared-logic/mocks';
+import { axeViolations } from '@mnd-market/ui/testing';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../app/App.jsx';
+import { routes } from '../app/routes.jsx';
+
+// Stall detail (E02-T03) against the provisional mock (E19-T04, R8), at 12:30 market time: the lunch stall
+// is selling, the morning stall is not.
+const LUNCH = new Date('2026-11-23T12:30:00+07:00');
+
+function renderAt(path, { fetchImpl = vi.fn(createStorefrontMockFetch()) } = {}) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  const queryClient = createQueryClient({ queries: { retryDelay: 0 } });
+  const view = render(<App router={router} queryClient={queryClient} apiClient={createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl })} />);
+  const calls = (suffix) => fetchImpl.mock.calls.map(([url]) => new URL(String(url), 'http://x')).filter((u) => u.pathname.includes(suffix));
+  return { ...view, router, queryClient, fetchImpl, calls };
+}
+
+const titles = () => within(screen.getByRole('list', { name: 'Món ăn' })).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(LUNCH);
+  localStorage.clear();
+  useClusterStore.setState(useClusterStore.getInitialState(), true);
+  useClusterStore.getState().selectCluster(toClusterSummary(MOCK_CLUSTERS[0]));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('buyer-web stall detail', () => {
+  it('opens from a listing card’s stall name and shows the profile and its products in one request', async () => {
+    const user = userEvent.setup();
+    const { container, router, calls } = renderAt('/');
+    await waitFor(() => expect(titles()).toHaveLength(4));
+    await user.click(screen.getAllByRole('link', { name: 'Cơm Nhà Lan' })[0]);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cơm Nhà Lan' })).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/stalls/stl_mock_lunch');
+    expect(screen.getByText('Block B, Kiot 03')).toBeTruthy();
+    expect(screen.getByText('Hôm nay mở cửa 10:00 – 14:00')).toBeTruthy();
+    expect(screen.getByText('Đang bán')).toBeTruthy();
+    expect(within(screen.getByRole('list', { name: 'Cách nhận món' })).getByText('Giao tận nơi')).toBeTruthy();
+    await waitFor(() => expect(titles()).toEqual(['Phở bò tái', 'Canh chua cá lóc', 'Cơm chiên dương châu', 'Cơm gà xối mỡ', 'Cơm tấm sườn bì chả']));
+    expect(document.title).toBe('Cơm Nhà Lan · MND Market');
+
+    const stallListings = calls('/listings').filter((u) => u.searchParams.has('stallId'));
+    expect(stallListings.map((u) => Object.fromEntries(u.searchParams))).toEqual([{ stallId: 'stl_mock_lunch', at: '12:30', fulfillment: 'ALL', page: '0', limit: '20' }]);
+    expect(calls('/local-market/stalls/')).toHaveLength(1);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('shows a closed stall’s hours and menu, and says when ordering opens', async () => {
+    const { container } = renderAt('/stalls/stl_mock_morning');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bếp Cô Ba' })).toBeTruthy();
+    expect(screen.getByText('Chưa mở bán')).toBeTruthy();
+    expect(screen.getByText('Gian hàng chưa mở bán lúc này. Bạn có thể đặt món trong giờ mở cửa 05:30 – 10:30.')).toBeTruthy();
+    await waitFor(() => expect(titles()).toHaveLength(5));
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('shows not found for an unknown stall, without a retry or a products request', async () => {
+    const { calls } = renderAt('/stalls/stl_missing');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Không tìm thấy gian hàng' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Về trang chủ' }).getAttribute('href')).toBe('/');
+    expect(calls('/local-market/stalls/')).toHaveLength(1);
+    expect(calls('/listings')).toHaveLength(0);
+    expect(document.title).toBe('Không tìm thấy gian hàng · MND Market');
+  });
+
+  it('shows an offline error with a retry, then the stall', async () => {
+    const mock = createStorefrontMockFetch();
+    let offline = true;
+    const fetchImpl = vi.fn(async (url, init) => {
+      if (offline) throw new TypeError('Failed to fetch');
+      return mock(url, init);
+    });
+    const user = userEvent.setup();
+    renderAt('/stalls/stl_mock_lunch', { fetchImpl });
+    expect(await screen.findByText('Không có kết nối mạng', {}, { timeout: 3000 })).toBeTruthy();
+    offline = false;
+    await user.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cơm Nhà Lan' })).toBeTruthy();
+  });
+
+  it('loads the products from the stall’s own cluster when opened from a link with no cluster selected', async () => {
+    useClusterStore.setState(useClusterStore.getInitialState(), true);
+    const { calls } = renderAt('/stalls/stl_mock_sunview');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Phở Đêm Tâm' })).toBeTruthy();
+    await waitFor(() => expect(titles()).toEqual(['Bún bò Huế', 'Phở gà']));
+    expect(calls('/listings')[0].pathname).toBe('/api/local-market/clusters/cl_mock_sunview/listings');
+  });
+
+  it('never renders, logs, caches, or stores a phone or the stall’s Zalo user ID (ADR-001 D9, ADR-003 D6)', async () => {
+    const PHONE = '0901234567';
+    const zaloUserId = MOCK_STALLS.find((s) => s.id === 'stl_mock_evening').zaloUserId;
+    const mock = createStorefrontMockFetch();
+    // A response carrying more than the contract allows: the opted-in contact plus a phone.
+    const fetchImpl = vi.fn(async (url, init) => {
+      const response = await mock(url, init);
+      if (!String(url).includes('/local-market/stalls/')) return response;
+      const body = await response.json();
+      body.data = { ...body.data, phone: PHONE, ownerPhone: `+84${PHONE.slice(1)}` };
+      return new Response(JSON.stringify(body), { status: response.status, headers: { 'Content-Type': 'application/json' } });
+    });
+    const logged = [];
+    for (const level of ['log', 'info', 'warn', 'error', 'debug']) vi.spyOn(console, level).mockImplementation((...args) => logged.push(args));
+
+    const { queryClient, container } = renderAt('/stalls/stl_mock_evening', { fetchImpl });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ăn Vặt Bé Na' })).toBeTruthy();
+    await waitFor(() => expect(titles().length).toBeGreaterThan(0));
+
+    const leaks = new RegExp([zaloUserId, PHONE, PHONE.slice(1)].join('|'));
+    expect(container.innerHTML).not.toMatch(leaks);
+    expect(document.title).not.toMatch(leaks);
+    expect(JSON.stringify(logged)).not.toMatch(leaks);
+    expect(JSON.stringify(queryClient.getQueryCache().getAll().map((q) => q.state.data))).not.toMatch(leaks);
+    expect(JSON.stringify({ ...localStorage })).not.toMatch(leaks);
+  });
+});

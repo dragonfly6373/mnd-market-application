@@ -14,6 +14,7 @@ export const routes = [
     children: [
       { index: true, lazy: page(() => import('../pages/HomePage.jsx'), 'HomePage') },
       { path: 'clusters', lazy: page(() => import('../pages/ClusterPickerPage.jsx'), 'ClusterPickerPage') },
+      { path: 'stalls/:stallId', lazy: page(() => import('../pages/StallPage.jsx'), 'StallPage') },
       { path: '*', lazy: page(() => import('../pages/NotFoundPage.jsx'), 'NotFoundPage') },
     ],
   },

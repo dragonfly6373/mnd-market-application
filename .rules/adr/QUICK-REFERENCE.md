@@ -13,7 +13,8 @@
 | Payment | `cod`, `vietqr_direct` | QR from `GET /orders/{id}/payment-instructions`; merchant confirms | The platform never moves money | 001 D8 (APPROVED) |
 | Contact | Contact via Zalo | Backend contact handle; never show the phone number | Seller privacy | 001 D9 (APPROVED) |
 | Styling | Sass modules and tokens | `@use` only; tokens in `packages/styles`; self-hosted MDI subset; no Tailwind or CDN | Consistency and bundle size | 001 D12 (APPROVED) |
-| Secrets | None in clients | Zalo secret dev/test only, outside bundles; rotate before production | Bundles are public | 001 D13 (APPROVED) |
+| Backend answers | R1–R5 accepted, not built | One storefront key in config; Google sign-in at checkout; Zalo sign-in with optional phone; `buyerStatus` wording; Mini App `openChat`, web hint; Web Push on the web only | Backend ADR-048–050 | 003 D1–D8 (APPROVED) |
+| Secrets | None in clients | The Zalo secret belongs to the backend (`ZALO_MINI_APP_SECRET_KEY`); our dev copy redacted, still in commit `1d175eb`, so clean history before any shared push; rotate before production | Bundles are public | 001 D13, 003 D8 (APPROVED) |
 
 ## Current Input Boundary
 

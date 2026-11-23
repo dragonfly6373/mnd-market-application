@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned, and Claude Code
 - **Branch:** `main` (the user ran `git init` and made the first commit `1d175eb` during Session 1)
-- **Parent Epic:** [Epic 01](../01-monorepo-foundation.md); master index [tasks/README.md](../README.md)
+- **Parent Epic:** [Epic 01](01-monorepo-foundation.md); master index [tasks/README.md](../README.md)
 - **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D2, D3, D13; [SAD](../../specs/02-1_SAD_Storefront.md) §2
 - **Backend Contracts:** none
 - **Prerequisites:** none

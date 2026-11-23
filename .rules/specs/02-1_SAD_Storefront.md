@@ -111,14 +111,14 @@ Packages contain no Zalo SDK or router code. Only `ui` contains React DOM compon
 
 | # | Journey | Screens | Backend contract |
 |---|---|---|---|
-| J1 | Choose a cluster | Cluster picker (nearest first when the user allows location) | `GET /local-market/clusters?lat=&lng=` |
+| J1 | Choose a cluster | Cluster picker (nearest first when the user allows location) | `GET /local-market/clusters?lat=&lng=` with the storefront key; each cluster has `salesChannelId`, `regionId` (backend ADR-048 D2; ADR-003 D2) |
 | J2 | Discover | Home: time-slot heading, category chips, search, listings | `GET /local-market/clusters/{clusterId}/listings?q=&categoryId=&at=&fulfillment=&page=&limit=` |
-| J3 | Stall detail | Stall name, location label, today's hours, operating now, fulfillment modes, products, Contact via Zalo | `GET /local-market/stalls/{stallId}`; contact: request 5 |
+| J3 | Stall detail | Stall name, location label, today's hours, operating now, fulfillment modes, products, Contact via Zalo (§8) | `GET /local-market/stalls/{stallId}`; `contact` from backend ADR-048 D10 (E19-T11) |
 | J4 | Cart | Cart per stall, lines and backend totals, stall-switch dialog (§6) | `/carts…` routes |
-| J5 | Checkout | Fulfillment (self-delivery address in the cluster, or pickup at the stall), payment method (`cod`, `vietqr_direct`), note | `/carts/{cartId}/checkout`, `/checkout/authorize` |
+| J5 | Checkout | Sign-in if needed (J8), then fulfillment (self-delivery address in the cluster, or pickup at the stall), payment method (`cod`, `vietqr_direct`), note | `/carts/{cartId}/checkout`, `/checkout/authorize`, then the completion route that returns the order ID (backend ADR-048 D7, D11; E07-T20; ADR-003 D5) |
 | J6 | Pay | VietQR image, amount, transfer reference, "the stall will confirm" message; cash instructions for COD | `GET /orders/{orderId}/payment-instructions` |
-| J7 | My orders | Order list and detail with buyer status wording (§7) | request 3 |
-| J8 | Sign in | Web: Google. Mini App: Zalo | backend OIDC; request 2 |
+| J7 | My orders | Order list and detail with buyer status wording (§7); stall name from the stall lookup; no cancel, contact instead | `GET /me/orders[/{orderId}]`, `GET /local-market/stalls?storeId=` (backend ADR-048 D5, D6, D9; E08-T06-B) |
+| J8 | Sign in | Web: Google, asked at checkout or from the header. Mini App: Zalo with an optional phone token. Then the customer profile. | backend OIDC (self-registration, backend E02-T24); `POST /auth/zalo-mini-app` (E02-T25); `POST /me/customer` (E06-T13) (backend ADR-049; ADR-003 D4) |
 
 Every screen has loading, empty, error, and offline states. A stall that stops operating while a cart is open is reported from the backend's cart refusal, not predicted by the client.
 
@@ -128,7 +128,7 @@ Every screen has loading, empty, error, and offline states. A stall that stops o
 
 | Store | Holds | Persisted |
 |---|---|---|
-| `useClusterStore` | Selected cluster ID, name, and publishable key | Yes, browser or Mini App storage, wrapped so a failed read falls back to the picker |
+| `useClusterStore` | Selected cluster ID, name, `salesChannelId`, `regionId`; no key. The storefront key is app configuration, `VITE_STOREFRONT_PUBLISHABLE_KEY` (ADR-003 D2; E01-T04's per-cluster key is replaced). | Yes, browser or Mini App storage, wrapped so a failed read falls back to the picker |
 | `useCartStore` | Map of stall ID → backend cart ID; the current stall | Yes, IDs only |
 | `useSessionStore` | Signed-in state and the in-memory access token | No |
 
@@ -153,7 +153,7 @@ The slot picks only the heading and the default category chip. Listing requests 
 
 - Call `await initSharedLogic({ storage })` once before rendering. `storage` is any `getItem`/`setItem`/`removeItem` backend (the Mini App passes its own); the default is the browser's `localStorage`. Persisted stores use `skipHydration`, so nothing is loaded before this call. Storage failures never throw; the app keeps working in memory.
 - Persisted keys: `mnd-market.cluster` and `mnd-market.cart`, version 1. Another version or malformed data is dropped, not migrated.
-- Create the app's API client with `createStorefrontApiClient({ baseUrl, fetchImpl })`, which wires `getApiKey: getSelectedApiKey`, `getAccessToken`, and `onUnauthorized` (expire the session for that token). Render `<StorefrontProvider apiClient queryClient>` once around the router; it provides TanStack Query and the API client, which code reads with `useApiClient()`. Apps import neither `@tanstack/react-query` nor `@mnd-market/api-client` directly; `ErrorKind` and `ApiRequestError` are re-exported for error screens (E01-T05).
+- Create the app's API client with `createStorefrontApiClient({ baseUrl, fetchImpl })`, which wires `getApiKey: getSelectedApiKey`, `getAccessToken`, and `onUnauthorized` (expire the session for that token). Under ADR-003 D2, `getApiKey` becomes the configured storefront key instead of the cluster's key. Render `<StorefrontProvider apiClient queryClient>` once around the router; it provides TanStack Query and the API client, which code reads with `useApiClient()`. Apps import neither `@tanstack/react-query` nor `@mnd-market/api-client` directly; `ErrorKind` and `ApiRequestError` are re-exported for error screens (E01-T05).
 - `useCartStore`: `setCart(stallId, cartId)`, `startNewCart(stallId)` (the D6 "Start a new cart"), `forgetCart(stallId)`, `cartIdFor(stallId)`. Decide whether to show the D6 dialog with `needsStallSwitchConfirmation({ currentStallId, targetStallId, currentLineCount })`, using the line count from the backend cart.
 - `createQueryClient()` for the app's single query client; pass `{ queries: { retryDelay: 0 } }` only in tests. Mutations never retry, even if an override asks.
 - `createQueryKeys(domain)` per domain; export each domain's keys so other code can invalidate them.
@@ -174,29 +174,36 @@ The slot picks only the heading and the default category chip. Listing requests 
 
 - Payment methods are what the backend offers the stall's cart: `cod` and `vietqr_direct`.
 - The VietQR screen shows the backend's QR, amount, and transfer reference exactly as received, with a copy action for the reference. It says that the stall confirms receipt. There is no "I have paid" button that changes state.
-- Buyer status wording is one table in `shared-logic`, mapping the backend order and fulfillment statuses to Vietnamese labels. It is written when request 3 defines the buyer read model; unknown values display as a neutral "Đang xử lý" and are logged as a warning in development.
+- Buyer status wording is one table in `shared-logic`, keyed by the backend's seven `buyerStatus` values: `awaiting_payment_confirmation`, `preparing`, `ready_for_pickup`, `out_for_delivery`, `completed`, `canceled` and `on_hold` (backend ADR-048 D6; ADR-003 D5). An unknown value displays as a neutral "Đang xử lý" and is logged as a warning in development.
+- An order is created by the cart completion route after authorization (backend E07-T20). Payment instructions load by that order ID. There is no buyer cancellation (backend ADR-048 D8).
 
 ## 8. Buyer–Seller Contact (ADR-001 D9)
 
 - The merchant's phone number is never displayed, stored, or logged by the client.
-- **Contact via Zalo** appears on the stall screen and the order detail only when the backend returns a contact handle (request 5). Inside the Mini App it opens a Zalo chat through `zmp-sdk`; on the web it opens the backend-provided Zalo link in a new tab.
+- **Contact via Zalo** appears on the stall screen and the order detail only when the backend returns `contact: {channel: "zalo", zaloUserId, url: null}` (backend ADR-048 D10; ADR-003 D6).
+  - **Inside the Mini App:** a "Liên hệ qua Zalo" button calls `openChat({type: "user", id: zaloUserId, message})`. The pre-filled message holds only the order display ID, when there is one.
+  - **On the web:** a hint and no button: "Liên hệ gian hàng qua Zalo trong ứng dụng MND Market trên Zalo".
+- `zaloUserId` is personal data: never logged, and never stored outside the query cache.
 - Without a handle, the screens show only the public location label (block and unit).
 
 ## 9. Backend Contracts
 
-| Contract | Backend source | Status (2026-11-22) |
+| Contract | Backend source | Status (2026-11-23) |
 |---|---|---|
-| Cluster, listing, and stall reads | [Local Market SAD §8](../backend-api/specs/02-14_SAD_Local_Market.md), E19-T02, E19-T04 | Approved, not built |
-| Guest and customer carts | `/carts` routes in `mnd-store-api` (cart module); stall rules E07-T19 | Routes built; stall rules not built |
-| VietQR payment instructions | backend ADR-047 D7, E07-T18 | Approved, not built |
+| Cluster, listing, and stall reads, plus the storefront key rule and the stall lookup by `storeId` | [Local Market SAD §8](../backend-api/specs/02-14_SAD_Local_Market.md); E19-T02, E19-T04; backend ADR-048 D2, D9 | Approved, not built |
+| Guest and customer carts | `/carts` routes in `mnd-store-api` (cart module); stall rules E07-T19 (with `403 signInRequired`, ADR-048 D7) | Routes built; stall rules not built |
+| Checkout completion into an order | backend ADR-048 D11, E07-T20 | Approved, not built |
+| VietQR payment instructions | backend ADR-047 D7, E07-T18, E08-T15 | Approved, not built |
 | Response envelope `{ data, meta, errors }` | `common/api/ApiResponse.java` | Built |
-| Storefront client registration and keys | request 1 | Requested |
-| Zalo Mini App sign-in | request 2 | Requested |
-| Buyer order list and detail | request 3 | Requested |
-| Order-status notifications | request 4 | Requested |
-| Stall Zalo contact handle | request 5 | Requested |
+| Buyer self-registration (Google) | backend ADR-049 D1, E02-T24 | Approved and built (E02-T24 approved 2026-11-23) |
+| Customer profile `POST /me/customer` | backend ADR-049 D5, E06-T13 | Approved, in progress |
+| Zalo Mini App sign-in | backend ADR-049 D2, D3, E02-T25; identity link E02-T26 | Approved, not built |
+| Buyer order list and detail | backend ADR-048 D5, D6, E08-T06-B | Approved, not built |
+| Order-status Web Push | backend ADR-050, E15-T04, E15-T08, E08-T16 | Approved, not built |
+| Stall Zalo contact | backend ADR-048 D10, E19-T11 | Approved, not built |
+| Mini App origin allow-listed | backend ADR-048 D3; our `MARKET-REQ-2026-11-23-mini-app-origin` | Requested |
 
-Requests are the `MARKET-REQ-2026-11-23-*` files in `.rules/backend-api/input/`, listed in ADR-001 §4. Until a row is accepted and built, the code uses a provisional mock in `api-client`, named `*.mock.js` and switched on only by an explicit development flag.
+R1–R5 were answered by backend ADR-048–050 (ADR-003 D1; mapping in [the backend outcomes summary](BACKEND_OUTCOMES_PROCESSING_SUMMARY.md)). Until a row is built, the code uses a provisional mock in `api-client`, named `*.mock.js` and switched on only by an explicit development flag.
 
 ### 9.1 Using `@mnd-market/api-client` (E01-T03)
 
@@ -225,7 +232,7 @@ Requests are the `MARKET-REQ-2026-11-23-*` files in `.rules/backend-api/input/`,
 - No secret in any app, package, bundle, or `VITE_*` variable (ADR-001 D13). The Zalo app ID is public config.
 - Tokens are kept in memory only. Browser storage holds only the cluster selection and cart IDs.
 - Delivery addresses (block and unit) and notes are sent to the backend and not cached outside the query cache.
-- No personal data in client logs or error reports.
+- No personal data in client logs or error reports. This includes a stall's `zaloUserId` (ADR-003 D6).
 
 ## 13. Performance (ADR-001 D14)
 
@@ -260,5 +267,7 @@ Each phase gate records: the `buyer-web` production bundle sizes and FCP from a 
 
 ## 14. Open Questions
 
-- The buyer status table (§7) depends on the read model in request 3.
-- The Zalo contact form (Zalo user ID, Official Account, or a phone-based link) depends on request 5. A `zalo.me/<phone>` link still carries the number in its URL; the request asks the backend to prefer a form that does not.
+- The buyer status table (§7): answered by backend ADR-048 D6 (seven `buyerStatus` values).
+- The Zalo contact form: answered by backend ADR-048 D10 (app-scoped Zalo user ID, never a phone).
+- The Mini App's real `Origin` header must be confirmed on a device (`MARKET-REQ-2026-11-23-mini-app-origin`).
+- Which login states the clients support besides a completed sign-in (`phoneVerificationRequired`, a second factor): decided in E02-T05 and E02-T09 (ADR-003 D4).

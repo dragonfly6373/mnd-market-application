@@ -1,37 +1,69 @@
 # Epic 02: Buyer Journey
 
-**Status:** APPROVED (2026-11-23).
+**Status:** APPROVED (2026-11-23); revision for ADR-003 approved 2026-11-23.
 **Goal:** the ADR-001 D1 success criteria: the phase 1 buyer journey on web and Zalo against accepted backend contracts (Phase B), then the request-dependent features (Phase C).
 **Ownership:** `apps/buyer-web`, `apps/buyer-zalo-app`, and feature code in `packages/api-client` and `packages/shared-logic`.
 
 ## Reading List
 - [ADR-001](../adr/001-storefront-architecture.md) D4–D11, D14
-- [Storefront SAD](../specs/02-1_SAD_Storefront.md) §4–§10
+- [ADR-002](../adr/002-shared-ui-package.md) (shared UI)
+- [ADR-003](../adr/003-backend-storefront-contracts.md) (backend contracts; supersedes parts of ADR-001)
+- [Storefront SAD](../specs/02-1_SAD_Storefront.md) §2–§13
 - [Plan](../plans/storefront-plan.md) Phases B and C
-- Backend: [Local Market SAD §8](../backend-api/specs/02-14_SAD_Local_Market.md), [backend ADR-047](../backend-api/adr/047-local-market-residential-mvp.md)
+- Backend:
+  - [Local Market SAD §8](../backend-api/specs/02-14_SAD_Local_Market.md);
+  - [backend ADR-047](../backend-api/adr/047-local-market-residential-mvp.md), [ADR-048](../backend-api/adr/048-market-buyer-storefront-client.md), [ADR-049](../backend-api/adr/049-buyer-self-registration-zalo-mini-app-sign-in.md), [ADR-050](../backend-api/adr/050-buyer-order-status-notifications.md);
+  - [backend storefront plan](../backend-api/plans/market-buyer-storefront-plan.md).
 
 ## Prerequisites and Boundaries
-- Prerequisite: Epic 01 complete.
-- Until a backend contract is accepted and built, a task uses a provisional `*.mock.js` adapter and can reach `ready for review` only with the dependency recorded. E02-T08 requires the real contracts.
-- Phase C task briefs are written only when their request is accepted.
+- Prerequisite: Epic 01 complete (2026-11-23).
+- **Before a backend task is built:** a task uses a provisional `*.mock.js` adapter, shaped exactly like the backend's approved contract. It can reach `ready for review` only with the backend dependency recorded. E02-T08 requires the real contracts.
+- **Phase C briefs** are written when Phase C opens, after E02-T08, or earlier if the user selects a Phase C task whose backend tasks are built.
 
 ## Tasks
 
 ### Phase B
-- [ ] **E02-T01: Cluster picker (J1).** List clusters nearest first, optional location permission, persist the selection and its publishable key. Backend: E19-T02, E19-T04, R1.
-- [ ] **E02-T02: Home discovery and listings (J2).** Time-slot heading and default chip, category chips, search `q`, `at=HH:mm`, fulfillment filter, paginated listings. Backend: E19-T04.
-- [ ] **E02-T03: Stall detail (J3).** Name, location label, today's hours, operating now, fulfillment modes, products; no phone and no contact button yet. Backend: E19-T04.
-- [ ] **E02-T04: Cart and stall-switch dialog (J4).** Guest and customer carts per stall, add, change quantity, remove, backend totals, the D6 dialog. Backend: `/carts` (built), E07-T19.
-- [ ] **E02-T05: Web Google sign-in (J8 web).** OIDC sign-in, in-memory session, guest cart claim after sign-in. Backend: OIDC provider configuration.
-- [ ] **E02-T06: Checkout (J5).** Fulfillment mode, cluster delivery address (block and unit) or pickup, payment method `cod` or `vietqr_direct`, note, checkout and authorize. Backend: E07-T18, E07-T19.
-- [ ] **E02-T07: Payment instructions (J6).** Backend QR, amount, reference with copy, "the stall confirms" message; cash instructions. Backend: E07-T18.
-- [ ] **E02-T08: Phase 1 acceptance gate.** J1–J6 on both platforms against the real backend with mocks off; D6 dialog; D14 budgets measured.
+Order: E02-T13 first, then T01 → T07. E02-T14 can run at any point before T08.
 
-### Phase C (blocked on backend requests)
-- [ ] **E02-T09: Zalo Mini App sign-in.** Blocked on R2.
-- [ ] **E02-T10: My orders and buyer status wording (J7).** Blocked on R3.
-- [ ] **E02-T11: Contact via Zalo.** Blocked on R5.
-- [ ] **E02-T12: Order notifications by web push and Zalo.** Blocked on R4.
+- [ ] **E02-T13: Single storefront key (ADR-003 D2, D3).** [Brief](backlog/E02-T13-storefront-key.md).
+  - The `shared-logic` cluster store becomes `{id, name, salesChannelId, regionId}`, persisted as version 2.
+  - The API client sends the configured `VITE_STOREFRONT_PUBLISHABLE_KEY` (`pk_` only); a missing or invalid key shows a configuration error screen in both apps.
+  - `local.env.example` lists the key and the Mini App's absolute API URL.
+  - Backend: none (the key value is per-environment configuration from the backend team).
+- [ ] **E02-T01: Cluster picker (J1).** [Brief](backlog/E02-T01-cluster-picker.md). Clusters nearest first, with optional location permission; persists the selected cluster with its `salesChannelId` and `regionId`. Backend: E19-T02, E19-T04 (backend ADR-048 D2).
+- [ ] **E02-T02: Home discovery and listings (J2).** [Brief](backlog/E02-T02-home-discovery.md). Time-slot heading and default chip, category chips, search `q`, `at=HH:mm`, fulfillment filter, paginated listings. Backend: E19-T04.
+- [ ] **E02-T03: Stall detail (J3).** [Brief](backlog/E02-T03-stall-detail.md). Name, location label, today's hours, operating now, fulfillment modes, products. No phone; contact comes in E02-T11. Backend: E19-T04.
+- [ ] **E02-T04: Cart and stall-switch dialog (J4).** [Brief](backlog/E02-T04-cart.md). Guest and customer carts per stall, created in the cluster's `salesChannelId`; add, change quantity, remove; backend totals; the D6 dialog. Backend: `/carts` (built), E07-T19.
+- [ ] **E02-T05: Web Google sign-in (J8 web).** [Brief](backlog/E02-T05-web-sign-in.md).
+  - Asked for at checkout, and available from the header (ADR-003 D4); the session is kept in memory.
+  - Calls `POST /me/customer` and claims the guest cart.
+  - Handles the login states that IAM SAD §16 defines.
+  - Backend: OIDC configuration, E02-T24 (built), E06-T13.
+- [ ] **E02-T06: Checkout (J5).** [Brief](backlog/E02-T06-checkout.md).
+  - Fulfillment mode; a cluster delivery address (block and unit) or pickup; payment method `cod` or `vietqr_direct`; a note.
+  - `403 signInRequired` leads to sign-in, then a retry.
+  - Checkout, authorize, then the completion route returns the order ID (ADR-003 D5).
+  - Backend: E07-T18, E07-T19, E07-T20.
+- [ ] **E02-T07: Payment instructions (J6).** [Brief](backlog/E02-T07-payment-instructions.md). For the order ID: the backend's QR, amount and reference with a copy action, and the "the stall confirms" message; cash instructions for COD. Backend: E07-T18, E08-T15.
+- [ ] **E02-T14: First paint from the HTML (ADR-001 D14).** [Brief](backlog/E02-T14-fcp-app-shell.md).
+  - `buyer-web` paints an app-shell skeleton from `index.html`, with critical CSS generated at build time from the `packages/styles` tokens (ADR-001 D12).
+  - Target: `measure:fcp` median under 1,000 ms (baseline 1,784 ms, SAD §13).
+  - Backend: none.
+- [ ] **E02-T08: Phase 1 acceptance gate.** [Brief](backlog/E02-T08-phase-1-gate.md).
+  - J1–J6 on the web and J1–J4 in the Mini App, against the real backend with mocks off. Mini App checkout comes with E02-T09 (ADR-001 §5 default 5).
+  - Verify the D6 dialog.
+  - Measure the D14 budgets: FCP, and the Zalo package and cold start on a device.
+  - Confirm the Mini App origin (R6) on a device.
+
+### Phase C (each waits for its backend tasks)
+- [ ] **E02-T09: Zalo Mini App sign-in and checkout (J8, J5–J6 in Zalo).**
+  - Sign-in: `getAccessToken()` plus an optional `getPhoneNumber()`, then `POST /auth/zalo-mini-app`, then `POST /me/customer`.
+  - An `accountLinkAvailable` notice.
+  - Turns on checkout and payment in the Mini App.
+  - Backend: E02-T25, E06-T13; R6.
+- [ ] **E02-T10: My orders and buyer status wording (J7).** `GET /me/orders[/{orderId}]`, with the `buyerStatus` wording table and the stall from `GET /local-market/stalls?storeId=`; no cancel. Backend: E08-T06-B, E19-T04, E07-T20.
+- [ ] **E02-T11: Contact via Zalo.** Mini App: `openChat` with the stall's `zaloUserId`. Web: a hint (ADR-003 D6). Backend: E19-T11.
+- [ ] **E02-T12: Order notifications by Web Push (`buyer-web`).** A service worker, a subscription after an explicit buyer action, and preferences. The Mini App has none (ADR-003 D7). Backend: E15-T04, E15-T08, E08-T16.
 
 ## Verification Gates
 - Each task: lint, test, build; UI checked at phone width; Mini App checked in the Zalo simulator or a device when it changes.
@@ -39,3 +71,8 @@
 
 ## Notes
 - 2026-11-23: epic proposed with the plan and approved by the user. Phase B briefs are written when Phase B opens (after E01-T07).
+- 2026-11-23: revised after [ADR-003](../adr/003-backend-storefront-contracts.md) (backend ADR-048–050 adopted).
+  - Added E02-T13 (storefront key) and E02-T14 (FCP app shell, which the user requested at the E01-T07 close).
+  - Rescoped E02-T01 and T04–T12.
+  - Phase B opened with Epic 01 complete, and its briefs are staged in `backlog/`.
+  - Revision approved by the user 2026-11-23.

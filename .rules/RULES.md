@@ -28,9 +28,9 @@ Approved by [ADR-001](adr/001-storefront-architecture.md) D1 on 2026-11-23.
 * **Invariants:**
   - `.rules/backend-api/` is read-only backend documentation. The only writable location is `.rules/backend-api/input/`, and only for new request files (§3).
   - API contracts come from the backend. Do not build against an endpoint, field, or status value that the backend has not accepted (§3).
-  - No secrets in client code, bundles, `VITE_*` values, or commits to a shared remote. App secret keys, OAuth client secrets, and payment credentials belong to the backend. The one exception is the development Zalo secret kept in `input/SAD_Storefront_Application.md` by user decision; it never leaves that file for client code and is rotated before production (ADR-001 D13).
+  - No secrets in client code, bundles, `VITE_*` values, or commits to a shared remote. App secret keys, OAuth client secrets, and payment credentials belong to the backend. The Zalo app secret is the backend's `ZALO_MINI_APP_SECRET_KEY`. A former dev copy was redacted, but it remains in local commit `1d175eb`: clean that history before any push to a shared remote, and rotate the key before production (ADR-001 D13, ADR-003 D8).
   - The backend owns cart contents, prices, and totals; the client never sends a price (ADR-001 D5).
-  - Never display, store, or log a merchant's phone number (ADR-001 D9). Never log or persist tokens or other personal data on the client beyond what an approved ADR allows.
+  - Never display, store, or log a merchant's phone number (ADR-001 D9), and never log or persist a stall's Zalo user ID outside the query cache (ADR-003 D6). Never log or persist tokens or other personal data on the client beyond what an approved ADR allows.
   - Styling goes through `packages/styles` tokens with Sass `@use`; no Tailwind, UI component library, or CDN (ADR-001 D12).
 * **Non-goals:** merchant and platform screens (`mnd-admin-webapp`), holding or moving money, server-side rendering, TypeScript, multi-stall carts (ADR-001 D1).
 * **Success criteria:** the phase 1 buyer journey (choose a cluster → browse listings → open a stall → cart → checkout with VietQR or cash → see payment instructions) works on both platforms against accepted backend contracts, within the ADR-001 D14 budgets.

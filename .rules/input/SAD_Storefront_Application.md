@@ -8,7 +8,7 @@ The technical design prioritizes zero-friction onboarding, minimal client bundle
 
 The monorepo architecture decouples shared core packages from target application runtimes, establishing clear boundaries between presentational layers and shared business state.
 
-- **Target Application Layer**: Contains platform-specific React applications (`apps/buyer-web` for browser environments and `apps/buyer-zalo-app` for Zalo's native container). Zalo app ID: `2694676610710719418` secrete key: `REDACTED`.
+- **Target Application Layer**: Contains platform-specific React applications (`apps/buyer-web` for browser environments and `apps/buyer-zalo-app` for Zalo's native container). Zalo app ID: `2694676610710719418` secret key: redacted 2026-11-23 (ADR-003 D8); the backend holds it as `ZALO_MINI_APP_SECRET_KEY` (backend ADR-049 D2).
 - **Shared Logic Layer**: Encapsulates state management, caching, and business utilities (`packages/shared-logic`).
 - **Shared Infrastructure Layer**: Standardizes HTTP communications and backend REST endpoints (`packages/api-client`).
 - **Backend Core Service**: Serves marketplace data through isolated `/api/v1/market/*` endpoints.

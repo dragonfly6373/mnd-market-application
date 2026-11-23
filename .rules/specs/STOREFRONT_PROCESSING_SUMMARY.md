@@ -13,7 +13,7 @@
 - [ADR-001](../adr/001-storefront-architecture.md) (APPROVED 2026-11-23);
 - the [Storefront SAD](02-1_SAD_Storefront.md) (APPROVED 2026-11-23);
 - the [implementation plan](../plans/storefront-plan.md) (APPROVED 2026-11-23);
-- [Epic 01](../tasks/01-monorepo-foundation.md) (APPROVED 2026-11-23), E01-T01..T07, briefs in `tasks/backlog/`; [Epic 02](../tasks/02-buyer-journey.md) (APPROVED 2026-11-23), E02-T01..T12;
+- [Epic 01](../tasks/completed/01-monorepo-foundation.md) (COMPLETE 2026-11-23), E01-T01..T07, briefs in `tasks/completed/`; [Epic 02](../tasks/02-buyer-journey.md) (APPROVED 2026-11-23), E02-T01..T12;
 - backend requests: the five `MARKET-REQ-2026-11-23-*` files listed in ADR-001 §4, all pending.
 
 **Input file status:** kept in `.rules/input/`. Its ADR, spec, plan, and epics are approved (RULES §12 a, b); removal still needs a local commit of the file (E01-T01) and the user's confirmation (§12 c). It contains the development Zalo secret key by user decision; it must not be committed to a shared remote, and the key must be rotated before production.

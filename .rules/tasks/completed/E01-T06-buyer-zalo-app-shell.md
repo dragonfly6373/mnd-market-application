@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned, and Claude Code
 - **Branch:** `main`
-- **Parent Epic:** [Epic 01](../01-monorepo-foundation.md); master index [tasks/README.md](../README.md)
+- **Parent Epic:** [Epic 01](01-monorepo-foundation.md); master index [tasks/README.md](../README.md)
 - **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D3, D6, D12, D13, D14; [ADR-002](../../adr/002-shared-ui-package.md) D1–D5; [SAD](../../specs/02-1_SAD_Storefront.md) §2, §3, §11
 - **Backend Contracts:** none
 - **Prerequisites:** E01-T02, E01-T03, E01-T04

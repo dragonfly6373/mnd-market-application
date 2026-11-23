@@ -1,0 +1,20 @@
+// Route table (Storefront SAD §4). Every page is its own lazily loaded chunk; vendor code is split out
+// in vite.config.js (ADR-001 D14). Add E02 pages here the same way.
+import { LoadingState } from '../components/states.jsx';
+import { AppLayout } from './AppLayout.jsx';
+import { RouteError } from './RouteError.jsx';
+
+const page = (load, name) => async () => ({ Component: (await load())[name] });
+
+export const routes = [
+  {
+    path: '/',
+    element: <AppLayout />,
+    errorElement: <RouteError />,
+    hydrateFallbackElement: <LoadingState />,
+    children: [
+      { index: true, lazy: page(() => import('../pages/HomePage.jsx'), 'HomePage') },
+      { path: '*', lazy: page(() => import('../pages/NotFoundPage.jsx'), 'NotFoundPage') },
+    ],
+  },
+];

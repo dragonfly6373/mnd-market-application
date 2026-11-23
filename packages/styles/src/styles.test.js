@@ -95,6 +95,29 @@ describe('@mnd-market/styles', () => {
     expect(component).toContain('@media (min-width: 1024px)');
   });
 
+  it('keeps text colours at WCAG AA contrast (4.5:1) on the page and surface backgrounds', () => {
+    const tokens = new Map([...compile().css.matchAll(/--(color-[a-z-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1], m[2]]));
+    const luminance = (hex) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a, b) => {
+      const [hi, lo] = [luminance(tokens.get(a)), luminance(tokens.get(b))].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const pairs = [
+      ...['color-text', 'color-text-muted', 'color-primary-strong', 'color-danger', 'color-success', 'color-warning', 'color-info']
+        .flatMap((text) => ['color-bg', 'color-surface'].map((bg) => [text, bg])),
+      ['color-on-primary', 'color-primary-strong'],
+      ['color-on-primary', 'color-primary-strong-hover'],
+      ['color-on-secondary', 'color-secondary'],
+    ];
+    const failing = pairs.filter(([text, bg]) => !(contrast(text, bg) >= 4.5)).map(([text, bg]) => `${text} on ${bg}: ${contrast(text, bg).toFixed(2)}`);
+    expect(failing).toEqual([]);
+    // Non-text brand colour (icons, borders) needs 3:1 on the surface.
+    expect(contrast('color-primary', 'color-surface')).toBeGreaterThanOrEqual(3);
+  });
+
   it('keeps the focus ring and honours reduced motion', () => {
     const { css } = compile();
     expect(css).toMatch(/:focus-visible\s*{\s*outline: var\(--focus-ring-width\) solid var\(--color-focus\)/);

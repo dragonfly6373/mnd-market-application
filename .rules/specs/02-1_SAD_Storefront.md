@@ -27,7 +27,8 @@ packages/
 ### Root scripts (E01-T01)
 
 - `yarn lint` runs ESLint over the whole tree with the root `eslint.config.js`; workspaces extend it, not replace it.
-- `yarn test` runs Vitest from the root `vitest.config.js`; tests are co-located as `src/**/*.test.{js,jsx}`. A workspace that needs its own environment (jsdom, setup files) adds a Vitest project for it.
+- `yarn test` runs Vitest from the root `vitest.config.js`; tests are co-located as `src/**/*.test.{js,jsx}`. Scripts and packages run in the `node` project; each app is its own project, read from `apps/*/vite.config.js` (its `test` block sets jsdom and setup files) (E01-T05).
+- `yarn test:e2e` runs each workspace's `test:e2e` script (Playwright in Chromium against the production build) (E01-T05).
 - `yarn build` runs each workspace's own `build` script through `scripts/run-workspaces.js`, in the root `workspaces` order (`packages/*` before `apps/*`), then by name. A workspace without a `build` script is skipped.
 - Tool versions are pinned exactly in the root `package.json`; Node 22 (`.nvmrc`, `engines`), Yarn 1.22.22 (`packageManager`).
 
@@ -41,6 +42,14 @@ packages/
 | `styles` | ❌ | ❌ | — | ❌ |
 
 Packages contain no React DOM or Zalo SDK code. Platform bindings (navigation, sign-in, opening a Zalo chat, the dialog component) live in each app and are passed into shared logic where needed.
+
+### `buyer-web` shell (E01-T05)
+
+- `src/main.jsx` awaits `initSharedLogic()`, then renders `<App router queryClient apiClient>`; it is the only file that imports the style entry `src/styles/main.scss`. Tests render `App` with `createMemoryRouter(routes)` and their own clients.
+- `src/app/routes.jsx`: every page is a lazily loaded route (`lazy`), so each page is its own chunk. `AppLayout` holds the header, `<main id="main">`, a skip link, and the main navigation (`NAV_ITEMS`), which is a bottom bar below the tablet breakpoint and sits in the header from it. `RouteError` is the router's error element. Pages set their title with `usePageTitle()`.
+- `src/components/`: `Icon` (decorative, `aria-hidden`), `LoadingState`, `EmptyState`, `ErrorState` (copy chosen by error `kind`, a retry only where retrying helps, the request ID for support; never the backend message), and `ConfirmDialog` with `useConfirm()` for the §6 stall-switch dialog.
+- `vite.config.js` reads the root `local.env` (real environment variables win), proxies `^/api(/|$)` to `API_PROXY_TARGET`, and splits vendor code into `vendor-react` (React, React DOM, React Router) and `vendor-data` (TanStack Query, Zustand) (ADR-001 D14).
+- Tests: Vitest with jsdom and Testing Library (`user-event` for keyboard), with `src/test/a11y.js` running axe-core (WCAG 2.1 A/AA, colour contrast off in jsdom). `e2e/` runs Playwright at 360 × 740 and desktop width: no horizontal scroll, axe with colour contrast, self-hosted font only, and no request to another origin.
 
 ## 3. Platform Differences
 
@@ -99,7 +108,7 @@ The slot picks only the heading and the default category chip. Listing requests 
 
 - Call `await initSharedLogic({ storage })` once before rendering. `storage` is any `getItem`/`setItem`/`removeItem` backend (the Mini App passes its own); the default is the browser's `localStorage`. Persisted stores use `skipHydration`, so nothing is loaded before this call. Storage failures never throw; the app keeps working in memory.
 - Persisted keys: `mnd-market.cluster` and `mnd-market.cart`, version 1. Another version or malformed data is dropped, not migrated.
-- Wire the API client with `getApiKey: getSelectedApiKey`, `getAccessToken`, and `onUnauthorized: ({ accessToken }) => useSessionStore.getState().expireSession(accessToken)`.
+- Create the app's API client with `createStorefrontApiClient({ baseUrl, fetchImpl })`, which wires `getApiKey: getSelectedApiKey`, `getAccessToken`, and `onUnauthorized` (expire the session for that token). Render `<StorefrontProvider apiClient queryClient>` once around the router; it provides TanStack Query and the API client, which code reads with `useApiClient()`. Apps import neither `@tanstack/react-query` nor `@mnd-market/api-client` directly; `ErrorKind` and `ApiRequestError` are re-exported for error screens (E01-T05).
 - `useCartStore`: `setCart(stallId, cartId)`, `startNewCart(stallId)` (the D6 "Start a new cart"), `forgetCart(stallId)`, `cartIdFor(stallId)`. Decide whether to show the D6 dialog with `needsStallSwitchConfirmation({ currentStallId, targetStallId, currentLineCount })`, using the line count from the backend cart.
 - `createQueryClient()` for the app's single query client; pass `{ queries: { retryDelay: 0 } }` only in tests. Mutations never retry, even if an override asks.
 - `createQueryKeys(domain)` per domain; export each domain's keys so other code can invalidate them.
@@ -162,6 +171,7 @@ Requests are the `MARKET-REQ-2026-11-23-*` files in `.rules/backend-api/input/`,
 - Imports: each app's single style entry does `@use "@mnd-market/styles";` exactly once, which emits the tokens, base, font, and icon CSS. Component styles use `@use "@mnd-market/styles/mixins" as mx;` (and `/breakpoints` if they need the variables), which never repeats the tokens. The package resolves through its `exports` with the `sass` condition.
 - Text uses the system font stack (`--font-family-base`); no text font is downloaded.
 - Starting palette from the proposal: primary `#ff5722` (hover `#e64a19`), secondary `#2e7d32`, text `#212121`, muted `#757575`, background `#f5f5f5`, surface `#ffffff`, border `#e0e0e0`. They are defined only as tokens.
+- Contrast (E01-T05): text colours meet WCAG AA 4.5:1 on `--color-bg` and `--color-surface`, and `styles.test.js` enforces it. The brand orange `#ff5722` (3.16:1 on white) is for icons, borders, and accents only. Text, links, and filled buttons use `--color-primary-strong` `#bf360c` (hover `--color-primary-strong-hover` `#a52e0a`). To pass, muted text moved from `#757575` to `#6b6b6b` and warning from `#b26a00` to `#975a00`.
 - Each app has one style entry that `@use`s the package, plus app-level component styles that use tokens only.
 - MDI: the font files are vendored in `packages/styles/fonts/` with their licence. `icons.scss` emits only the icons listed in its `$used` list; an unknown name fails the build.
 

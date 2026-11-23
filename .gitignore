@@ -13,3 +13,7 @@ local.env
 .DS_Store
 .idea/
 .vscode/
+
+# Playwright output (apps/*/test-results, playwright-report)
+test-results/
+playwright-report/

@@ -1,9 +1,17 @@
 import { defineConfig } from 'vitest/config';
 
-// Root test run (E01-T01). Each workspace adds its own project config (environment, setup files)
-// as it is created; root scripts are tested here directly.
+// Root test run (E01-T01). Scripts and packages run in Node; each app is its own project with the
+// environment and setup files from its vite.config.js (E01-T05).
 export default defineConfig({
   test: {
-    include: ['scripts/**/*.test.js', 'apps/*/src/**/*.test.{js,jsx}', 'packages/*/src/**/*.test.{js,jsx}'],
+    projects: [
+      {
+        test: {
+          name: 'node',
+          include: ['scripts/**/*.test.js', 'packages/*/src/**/*.test.{js,jsx}'],
+        },
+      },
+      'apps/*/vite.config.js',
+    ],
   },
 });

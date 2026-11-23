@@ -1,6 +1,6 @@
 # ADR Index
 
-**Last Updated:** 2026-11-23 (ADR-001 approved; E01-T01, E01-T03, E01-T04 complete).
+**Last Updated:** 2026-11-23 (ADR-001 approved; E01-T01 to E01-T04 complete).
 
 Market ADR numbers are local to this repository. Backend records are cited as "backend ADR-NNN" and live in [`../backend-api/adr/INDEX.md`](../backend-api/adr/INDEX.md).
 
@@ -8,7 +8,7 @@ Market ADR numbers are local to this repository. Backend records are cited as "b
 
 | ADR | Status | Scope | Key decisions | Implementation status |
 |---|---|---|---|---|
-| [001](001-storefront-architecture.md) Storefront architecture | APPROVED (2026-11-23) | Whole repository | D1 charter; D2 Yarn 1 monorepo with `apps/buyer-web`, `apps/buyer-zalo-app`, `packages/{api-client,shared-logic,styles}`; D4 backend contracts only, `{data, meta, errors}`, `X-API-Key`; D5 backend owns cart and prices; D6 stall-switch confirmation dialog; D7 Google on web, Zalo sign-in requested; D8 `cod` and `vietqr_direct`, QR from backend; D9 Contact via Zalo, no phone number; D10 backend statuses, buyer orders and notifications requested; D11 `at=HH:mm`; D12 Sass modules, self-hosted MDI subset; D13 Zalo secret dev/test only, never in bundles; D14 performance budgets | In progress: E01-T01 (workspace root), E01-T03 (api-client, D4 transport and D13 key guard), and E01-T04 (shared-logic, D5 state, D6 switch rule, D11 market time) complete 2026-11-23 |
+| [001](001-storefront-architecture.md) Storefront architecture | APPROVED (2026-11-23) | Whole repository | D1 charter; D2 Yarn 1 monorepo with `apps/buyer-web`, `apps/buyer-zalo-app`, `packages/{api-client,shared-logic,styles}`; D4 backend contracts only, `{data, meta, errors}`, `X-API-Key`; D5 backend owns cart and prices; D6 stall-switch confirmation dialog; D7 Google on web, Zalo sign-in requested; D8 `cod` and `vietqr_direct`, QR from backend; D9 Contact via Zalo, no phone number; D10 backend statuses, buyer orders and notifications requested; D11 `at=HH:mm`; D12 Sass modules, self-hosted MDI subset; D13 Zalo secret dev/test only, never in bundles; D14 performance budgets | In progress: E01-T01 (workspace root), E01-T02 (styles, D12 tokens and self-hosted MDI), E01-T03 (api-client, D4 transport and D13 key guard), and E01-T04 (shared-logic, D5 state, D6 switch rule, D11 market time) complete 2026-11-23 |
 
 ## Backend Contracts Relied On
 

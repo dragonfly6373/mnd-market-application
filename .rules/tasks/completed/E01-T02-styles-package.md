@@ -7,7 +7,7 @@
 - **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D12; [SAD](../../specs/02-1_SAD_Storefront.md) §11
 - **Backend Contracts:** none
 - **Prerequisites:** E01-T01
-- **Status:** ready for review
+- **Status:** approved (2026-11-23)
 
 ## Objective
 Create `packages/styles`: `_tokens.scss` (CSS custom properties for the SAD §11 palette, type, spacing, radii, shadows, layers, motion; Sass breakpoint variables), `_mixins.scss` (flex, responsive grid, media queries via breakpoints), `_base.scss` (reset, typography, `:focus-visible`, reduced motion), `fonts.scss` (`@font-face` for the vendored MDI font), `icons.scss` (`.mdi` base plus one class per name in `$used`; unknown names fail the build), and `index.scss` forwarding them. MDI font files and licence are vendored into `packages/styles/fonts/`. Sass modules only. Excludes component styles.
@@ -48,3 +48,8 @@ Create `packages/styles`: `_tokens.scss` (CSS custom properties for the SAD §11
   - Added tokens the proposal lacked (state colours, focus colour, overlay, layers, motion, touch target) so components never need literals.
   - The `@font-face` URL is relative to `fonts.scss`; E01-T05 and E01-T06 confirm that each bundler rewrites it and ships the font.
 - **Next:** local commit (with the E01-T04 closing doc changes), then user review.
+
+### 2026-11-23 (Session 1, close)
+- **Verified:** user approved E01-T02 on 2026-11-23 after review of commit `9e3cf27`.
+- **Changes:** brief moved to `tasks/completed/`; Epic 01 checkbox ticked; ADR-001 implementation status updated.
+- **Next:** user selects the next task (E01-T05 or E01-T06; both prerequisites are now met).

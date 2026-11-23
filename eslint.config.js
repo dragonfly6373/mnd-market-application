@@ -1,10 +1,11 @@
 import js from '@eslint/js';
+import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 
-// Shared lint config for every workspace (E01-T01). Later tasks add React rules for the apps and
-// the dependency-direction rules from the Storefront SAD §2 (E01-T07).
+// Shared lint config for every workspace (E01-T01). The React Hooks rules cover the apps and the
+// packages' React code (E01-T05); the dependency-direction rules from the Storefront SAD §2 come in E01-T07.
 export default [
-  { ignores: ['**/dist/', '**/node_modules/', '**/coverage/', '.rules/'] },
+  { ignores: ['**/dist/', '**/node_modules/', '**/coverage/', '**/test-results/', '**/playwright-report/', '.rules/'] },
 
   js.configs.recommended,
 
@@ -19,7 +20,12 @@ export default [
   },
 
   {
-    files: ['*.config.js', 'scripts/**/*.js'],
+    files: ['**/*.config.js', 'scripts/**/*.js', 'apps/*/e2e/**/*.js'],
     languageOptions: { globals: globals.node },
+  },
+
+  {
+    files: ['apps/*/src/**/*.{js,jsx}', 'packages/*/src/**/*.{js,jsx}'],
+    ...reactHooks.configs.flat.recommended,
   },
 ];

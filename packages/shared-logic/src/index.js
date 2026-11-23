@@ -11,6 +11,14 @@ export { createQueryClient, shouldRetryQuery, MAX_QUERY_RETRIES } from './query/
 export { createQueryKeys } from './query/query-keys.js';
 export { formatVnd } from './utils/format.js';
 export { getTimeSlot, toMarketTime, TimeSlotCode, MARKET_TIME_ZONE } from './utils/time-slot.js';
+export {
+  createStorefrontApiClient,
+  StorefrontProvider,
+  ApiClientProvider,
+  useApiClient,
+  ApiRequestError,
+  ErrorKind,
+} from './api/storefront-api.js';
 
 /**
  * Call once at app start, before rendering. Sets the storage backend (default: the browser's

@@ -1,0 +1,37 @@
+// LoadingState, EmptyState, ErrorState (components/states.jsx).
+@use "@mnd-market/styles/mixins" as mx;
+
+.state {
+  @include mx.flex-center(column);
+
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.state__icon {
+  font-size: var(--font-size-2xl);
+}
+
+.state--error .state__icon {
+  color: var(--color-danger);
+}
+
+.state__title {
+  color: var(--color-text);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-medium);
+}
+
+.state__description {
+  max-width: 32rem;
+}
+
+.state__action {
+  margin-top: var(--space-2);
+}
+
+.state__meta {
+  font-size: var(--font-size-xs);
+}

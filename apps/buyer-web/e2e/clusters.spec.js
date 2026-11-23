@@ -26,7 +26,7 @@ const clusterNames = (page) => page.getByRole('list', { name: 'Danh sách chợ'
 
 test('first visit: picker by name; choosing a cluster stores it, survives a reload, and can be changed', async ({ page }, testInfo) => {
   await page.goto('/');
-  await expect(page).toHaveURL(/\/chon-cho$/);
+  await expect(page).toHaveURL(/\/clusters$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Chọn chợ của bạn' })).toBeVisible();
   await expect.poll(() => clusterNames(page)).toEqual(ALPHABETICAL);
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
@@ -53,7 +53,7 @@ test.describe('with location allowed', () => {
   test.use({ geolocation: NEAR_EHOME3, permissions: ['geolocation'] });
 
   test('lists only the clusters covering the buyer, nearest first, and back to all', async ({ page }, testInfo) => {
-    await page.goto('/chon-cho');
+    await page.goto('/clusters');
     await expect.poll(() => clusterNames(page)).toEqual(ALPHABETICAL);
     await page.getByRole('button', { name: 'Dùng vị trí của tôi' }).click();
     await expect.poll(() => clusterNames(page)).toEqual(['Ehome 3']);
@@ -71,7 +71,7 @@ test.describe('with location allowed', () => {
 });
 
 test('location refused: the list stays by name, with an explanation', async ({ page }) => {
-  await page.goto('/chon-cho');
+  await page.goto('/clusters');
   await expect.poll(() => clusterNames(page)).toEqual(ALPHABETICAL);
   await page.getByRole('button', { name: 'Dùng vị trí của tôi' }).click();
   await expect(page.getByText('Bạn chưa cho phép dùng vị trí. Danh sách được xếp theo tên.')).toBeVisible();
@@ -81,7 +81,7 @@ test('location refused: the list stays by name, with an explanation', async ({ p
 test('a stored cluster the backend no longer returns is cleared, with a notice', async ({ page }, testInfo) => {
   // Chrome logs the deliberate 404 response itself; that line, and only that, is expected.
   testInfo.expectedConsoleErrors = [/^Failed to load resource: the server responded with a status of 404 \(Not Found\)$/];
-  await page.goto('/chon-cho');
+  await page.goto('/clusters');
   await page.getByRole('button', { name: /^Ehome 3/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Ehome 3' })).toBeVisible();
   await page.route(/\/api\/local-market\/clusters\/cl_mock_ehome3$/, (route) =>
@@ -89,6 +89,6 @@ test('a stored cluster the backend no longer returns is cleared, with a notice',
   );
   await page.reload();
   await expect(page.getByText('Chợ Ehome 3 không còn hoạt động. Vui lòng chọn chợ khác.')).toBeVisible();
-  await expect(page).toHaveURL(/\/chon-cho$/);
+  await expect(page).toHaveURL(/\/clusters$/);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mnd-market.cluster')).state.cluster)).toBeNull();
 });

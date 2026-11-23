@@ -47,7 +47,7 @@ describe('buyer-web shell', () => {
   it('opens the cluster picker when no cluster is selected, listing clusters by name (J1)', async () => {
     const { container, router } = renderApp('/');
     expect(await screen.findByRole('heading', { level: 1, name: 'Chọn chợ của bạn' })).toBeTruthy();
-    expect(router.state.location.pathname).toBe('/chon-cho');
+    expect(router.state.location.pathname).toBe('/clusters');
     await waitFor(() => expect(clusterNames()).toEqual(ALPHABETICAL));
     expect(screen.getByRole('banner').querySelector('.app-cluster')).toBeNull();
     await waitFor(() => expect(document.title).toBe('Chọn chợ · MND Market'));
@@ -80,7 +80,7 @@ describe('buyer-web shell', () => {
     const getCurrentPosition = vi.fn((resolve) => resolve({ coords: { latitude: 10.74461234, longitude: 106.61398765 } }));
     stubGeolocation(getCurrentPosition);
     const user = userEvent.setup();
-    const { fetchImpl } = renderApp('/chon-cho');
+    const { fetchImpl } = renderApp('/clusters');
     await waitFor(() => expect(clusterNames()).toEqual(ALPHABETICAL));
     expect(getCurrentPosition).not.toHaveBeenCalled();
 
@@ -98,7 +98,7 @@ describe('buyer-web shell', () => {
   it('keeps the list by name when the buyer refuses location', async () => {
     stubGeolocation((_resolve, reject) => reject({ code: 1 }));
     const user = userEvent.setup();
-    renderApp('/chon-cho');
+    renderApp('/clusters');
     await waitFor(() => expect(clusterNames()).toEqual(ALPHABETICAL));
     await user.click(screen.getByRole('button', { name: 'Dùng vị trí của tôi' }));
     expect(await screen.findByText('Bạn chưa cho phép dùng vị trí. Danh sách được xếp theo tên.')).toBeTruthy();
@@ -110,13 +110,13 @@ describe('buyer-web shell', () => {
     useClusterStore.getState().selectCluster({ id: 'cl_gone', name: 'Khu cũ', salesChannelId: 'sc_gone', regionId: 'reg_vn' });
     const { router } = renderApp('/');
     expect(await screen.findByText('Chợ Khu cũ không còn hoạt động. Vui lòng chọn chợ khác.')).toBeTruthy();
-    expect(router.state.location.pathname).toBe('/chon-cho');
+    expect(router.state.location.pathname).toBe('/clusters');
     expect(useClusterStore.getState().cluster).toBeNull();
   });
 
   it('shows the not-found page for an unknown path, with a way home', async () => {
     useClusterStore.getState().selectCluster(EHOME3);
-    const { router, container } = renderApp('/khong-co');
+    const { router, container } = renderApp('/does-not-exist');
     expect(await screen.findByRole('heading', { level: 1, name: 'Không tìm thấy trang' })).toBeTruthy();
     expect(screen.getByRole('navigation').querySelector('[aria-current="page"]')).toBeNull();
     expect(await axeViolations(container)).toEqual([]);

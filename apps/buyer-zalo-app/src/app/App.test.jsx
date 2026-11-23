@@ -34,7 +34,7 @@ describe('buyer-zalo-app shell', () => {
   it('opens the picker under the Mini App basename, by name and without location controls (until R7)', async () => {
     const { container, router } = renderApp('/');
     expect(await screen.findByRole('heading', { level: 1, name: 'Chọn chợ của bạn' })).toBeTruthy();
-    expect(router.state.location.pathname).toBe('/zapps/42/chon-cho');
+    expect(router.state.location.pathname).toBe('/zapps/42/clusters');
     await waitFor(() => expect(clusterNames()).toEqual(['Cityland Park Hills', 'Ehome 3', 'Ehome 5', 'Sunview Town']));
     expect(screen.queryByRole('button', { name: 'Dùng vị trí của tôi' })).toBeNull();
     expect(screen.queryByRole('banner')).toBeNull();
@@ -60,7 +60,7 @@ describe('buyer-zalo-app shell', () => {
     expect(await axeViolations(container)).toEqual([]);
 
     const change = screen.getByRole('link', { name: 'Đổi chợ' });
-    expect(change.getAttribute('href')).toBe('/zapps/42/chon-cho');
+    expect(change.getAttribute('href')).toBe('/zapps/42/clusters');
     await user.click(change);
     await waitFor(() => expect(screen.getByRole('button', { name: /^Ehome 3/ }).getAttribute('aria-current')).toBe('true'));
   });
@@ -82,7 +82,7 @@ describe('buyer-zalo-app shell', () => {
 
   it('shows the not-found page for an unknown path and links home within the basename', async () => {
     useClusterStore.getState().selectCluster(EHOME3);
-    const { router, container } = renderApp('/khong-co');
+    const { router, container } = renderApp('/does-not-exist');
     expect(await screen.findByRole('heading', { level: 1, name: 'Không tìm thấy trang' })).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
     screen.getByRole('link', { name: 'Về trang chủ' }).click();

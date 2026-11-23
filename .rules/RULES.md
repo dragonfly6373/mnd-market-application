@@ -221,6 +221,9 @@ Run the "Process an input proposal" kick-off prompt (§5).
 
 When a task adds a convention that later tasks must follow (a shared package API, a styling rule, a state or caching pattern, an error-handling rule, a test helper), record it as an ADR or in the owning spec, and add a one-line pointer in this file only if it applies to every task.
 
+Conventions that apply to every task:
+- Every route, URL path, query parameter, and API request is named in English. Only buyer-facing text is in Vietnamese (user decision 2026-11-23; Storefront SAD §4).
+
 ## 10. Stage 7: Record Decisions (`adr/`) for Later Lookup
 
 An ADR is how a later session finds out why the code is the way it is, without re-reading the input or the ledgers.

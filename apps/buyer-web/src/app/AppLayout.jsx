@@ -23,7 +23,7 @@ export function AppLayout() {
             <span>MND Market</span>
           </Link>
           {clusterName && (
-            <Link to="/chon-cho" className="app-cluster" aria-label={`Chợ: ${clusterName}. Đổi chợ`}>
+            <Link to="/clusters" className="app-cluster" aria-label={`Chợ: ${clusterName}. Đổi chợ`}>
               <Icon name="map-marker-outline" />
               <span className="app-cluster__name">{clusterName}</span>
               <Icon name="chevron-down" />

@@ -135,9 +135,11 @@ Packages contain no Zalo SDK or router code. Only `ui` contains React DOM compon
 
 ## 4. User Journeys and Screens
 
+**Naming (user decision, 2026-11-23):** every path is in English. This covers client routes (`/clusters`, `/stalls/:stallId`), query parameters, and the requests we write to the backend. Only the text buyers read is in Vietnamese. Existing routes: `/` (home), `/clusters` (picker, E02-T01), and `*` (not found).
+
 | # | Journey | Screens | Backend contract |
 |---|---|---|---|
-| J1 | Choose a cluster | Cluster picker at `/chon-cho`, which home opens when no cluster is selected (E02-T01). Web: by name, or nearest first after the buyer taps "Dùng vị trí của tôi". Mini App: by name until R7 (`zmp-sdk` location is a token only the backend can convert). Changed from the web header or the Mini App home. | `GET /local-market/clusters?lat=&lng=` with the storefront key; each cluster has `salesChannelId`, `regionId` (backend ADR-048 D2; ADR-003 D2). `GET /local-market/clusters/{clusterId}` re-reads the selection. Provisional mock until backend E19-T04 |
+| J1 | Choose a cluster | Cluster picker at `/clusters`, which home opens when no cluster is selected (E02-T01). Web: by name, or nearest first after the buyer taps "Dùng vị trí của tôi". Mini App: by name until R7 (`zmp-sdk` location is a token only the backend can convert). Changed from the web header or the Mini App home. | `GET /local-market/clusters?lat=&lng=` with the storefront key; each cluster has `salesChannelId`, `regionId` (backend ADR-048 D2; ADR-003 D2). `GET /local-market/clusters/{clusterId}` re-reads the selection. Provisional mock until backend E19-T04 |
 | J2 | Discover | Home: time-slot heading, category chips, search, listings | `GET /local-market/clusters/{clusterId}/listings?q=&categoryId=&at=&fulfillment=&page=&limit=` |
 | J3 | Stall detail | Stall name, location label, today's hours, operating now, fulfillment modes, products, Contact via Zalo (§8) | `GET /local-market/stalls/{stallId}`; `contact` from backend ADR-048 D10 (E19-T11) |
 | J4 | Cart | Cart per stall, lines and backend totals, stall-switch dialog (§6) | `/carts…` routes |

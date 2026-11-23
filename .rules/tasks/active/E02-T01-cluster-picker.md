@@ -121,3 +121,13 @@ Both apps: a cluster picker shown when no cluster is selected, listing clusters 
   - Provisional: the cluster response field names wait for backend E19-T04.
   - R7 is pending.
 - **Next:** user review.
+
+### 2026-11-23 (Session 1, review change)
+- **User direction (review):** "all request api must named in English". This was applied to every path:
+  - the picker route `/chon-cho` became `/clusters`;
+  - the made-up paths in tests became `/does-not-exist` (was `/khong-co`) and `/stalls/unknown` (was `/gian-hang/bat-ky`).
+  - Buyer-facing Vietnamese text is unchanged.
+  - The earlier ledger entries keep the old paths, as a record of what was run then.
+- **Recorded:** SAD §4 (the naming rule and the route list) and RULES §9 ("Conventions that apply to every task"). Backend paths (`/local-market/clusters`) and R7 were already in English.
+- **Verified:** `yarn lint` clean; `yarn test` 215/215; `yarn check:deps` OK; `yarn build` both apps; `yarn test:e2e` 22/22 web and 10/10 Mini App; `git diff --check` clean. A search of the app code finds no `chon-cho`, `khong-co` or `gian-hang`.
+- **Next:** user review.

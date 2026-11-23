@@ -22,7 +22,7 @@ test.afterEach(async ({}, testInfo) => {
 
 for (const [path, heading, shot] of [
   ['/', 'Chọn chợ của bạn', 'picker'],
-  ['/khong-co', 'Không tìm thấy trang', 'not-found'],
+  ['/does-not-exist', 'Không tìm thấy trang', 'not-found'],
 ]) {
   test(`${path} loads from app-config.json under /zapps/<APP_ID>, without horizontal scroll, and passes axe`, async ({ page }, testInfo) => {
     await page.goto(`${BASE}${path}`);
@@ -34,11 +34,11 @@ for (const [path, heading, shot] of [
 }
 
 test('navigates inside the basename and loads the self-hosted MDI font', async ({ page }) => {
-  await page.goto(`${BASE}/khong-co`);
+  await page.goto(`${BASE}/does-not-exist`);
   await page.getByRole('link', { name: 'Về trang chủ' }).click();
   // No cluster yet, so home opens the picker, still inside the basename.
   await expect(page.getByRole('heading', { level: 1, name: 'Chọn chợ của bạn' })).toBeVisible();
-  expect(new URL(page.url()).pathname).toBe(`/zapps/${APP_ID}/chon-cho`);
+  expect(new URL(page.url()).pathname).toBe(`/zapps/${APP_ID}/clusters`);
   await page.getByRole('button', { name: /^Ehome 3/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Ehome 3' })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(`/zapps/${APP_ID}`);

@@ -29,7 +29,7 @@ const clusterNames = (page) => page.getByRole('list', { name: 'Danh sách chợ'
 test('picker by name; the choice survives a restart through the storage fallback, and can be changed', async ({ page }, testInfo) => {
   await page.goto(`${BASE}/`);
   await expect(page.getByRole('heading', { level: 1, name: 'Chọn chợ của bạn' })).toBeVisible();
-  expect(new URL(page.url()).pathname).toBe(`/zapps/${APP_ID}/chon-cho`);
+  expect(new URL(page.url()).pathname).toBe(`/zapps/${APP_ID}/clusters`);
   await expect.poll(() => clusterNames(page)).toEqual(['Cityland Park Hills', 'Ehome 3', 'Ehome 5', 'Sunview Town']);
   await expect(page.getByRole('button', { name: 'Dùng vị trí của tôi' })).toHaveCount(0);
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
@@ -47,13 +47,13 @@ test('picker by name; the choice survives a restart through the storage fallback
 
   await page.getByRole('link', { name: 'Đổi chợ' }).click();
   await expect(page.getByRole('button', { name: /^Sunview Town/ })).toHaveAttribute('aria-current', 'true');
-  expect(new URL(page.url()).pathname).toBe(`/zapps/${APP_ID}/chon-cho`);
+  expect(new URL(page.url()).pathname).toBe(`/zapps/${APP_ID}/clusters`);
 });
 
 test('a stored cluster the backend no longer returns is cleared, with a notice', async ({ page }, testInfo) => {
   // Chrome logs the deliberate 404 response itself; that line, and only that, is expected.
   testInfo.expectedConsoleErrors = [/^Failed to load resource: the server responded with a status of 404 \(Not Found\)$/];
-  await page.goto(`${BASE}/chon-cho`);
+  await page.goto(`${BASE}/clusters`);
   await page.getByRole('button', { name: /^Ehome 5/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Ehome 5' })).toBeVisible();
   await page.route(/\/api\/local-market\/clusters\/cl_mock_ehome5$/, (route) =>

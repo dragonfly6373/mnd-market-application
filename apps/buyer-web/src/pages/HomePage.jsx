@@ -7,7 +7,7 @@ import { usePageTitle } from '../app/use-page-title.js';
 export function HomePage() {
   usePageTitle('Trang chủ');
   const cluster = useClusterStore((state) => state.cluster);
-  if (!cluster) return <Navigate to="/chon-cho" replace />;
+  if (!cluster) return <Navigate to="/clusters" replace />;
   return (
     <section className="page" aria-labelledby="home-title">
       <p className="page__eyebrow">Chợ của bạn</p>

@@ -20,7 +20,7 @@ test.afterEach(async ({ baseURL }, testInfo) => {
 
 for (const [path, heading] of [
   ['/', 'Chọn chợ của bạn'],
-  ['/khong-co', 'Không tìm thấy trang'],
+  ['/does-not-exist', 'Không tìm thấy trang'],
 ]) {
   test(`${path} renders the shell without horizontal scroll and passes axe`, async ({ page }, testInfo) => {
     await page.goto(path);
@@ -46,7 +46,7 @@ test('loads the self-hosted MDI font and shows icons', async ({ page }, testInfo
 
 test('puts the navigation at the bottom on a phone and in the header on a desktop', async ({ page }, testInfo) => {
   // Home needs a cluster (E02-T01); choose one so the home item is the current page.
-  await page.goto('/chon-cho');
+  await page.goto('/clusters');
   await page.getByRole('button', { name: /^Ehome 3/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Ehome 3' })).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });

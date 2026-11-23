@@ -18,7 +18,7 @@ test.afterEach(async ({ baseURL }, testInfo) => {
   expect(testInfo.consoleErrors).toEqual([]);
 });
 
-for (const path of ['/', '/gian-hang/bat-ky']) {
+for (const path of ['/', '/stalls/unknown']) {
   test(`${path} shows only the configuration error, at 360 px, and passes axe`, async ({ page }, testInfo) => {
     const { problem, key } = testInfo.project.metadata;
     await page.goto(path);

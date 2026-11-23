@@ -6,7 +6,7 @@ import { Link, Navigate } from 'react-router';
 
 export function HomePage() {
   const cluster = useClusterStore((state) => state.cluster);
-  if (!cluster) return <Navigate to="/chon-cho" replace />;
+  if (!cluster) return <Navigate to="/clusters" replace />;
   return (
     <section className="page" aria-labelledby="home-title">
       <div className="page__header">
@@ -16,7 +16,7 @@ export function HomePage() {
             {cluster.name}
           </h1>
         </div>
-        <Link to="/chon-cho" className="button button--secondary">
+        <Link to="/clusters" className="button button--secondary">
           <Icon name="map-marker-outline" />
           Đổi chợ
         </Link>

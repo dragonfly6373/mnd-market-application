@@ -6,10 +6,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { App } from './App.jsx';
 import { routes } from './routes.jsx';
 
+const TEST_KEY = 'pk_test_storefront';
+
 function renderApp(path, basename = '/zapps/42') {
   const router = createMemoryRouter(routes, { initialEntries: [`${basename}${path}`], basename });
   const fetchImpl = vi.fn();
-  const view = render(<App router={router} queryClient={createQueryClient()} apiClient={createStorefrontApiClient({ fetchImpl })} />);
+  const view = render(<App router={router} queryClient={createQueryClient()} apiClient={createStorefrontApiClient({ publishableKey: TEST_KEY, fetchImpl })} />);
   return { ...view, router, fetchImpl };
 }
 

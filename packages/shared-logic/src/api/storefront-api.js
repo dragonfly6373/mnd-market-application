@@ -4,23 +4,26 @@
 import { createContext, createElement, useContext } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createApiClient } from '@mnd-market/api-client';
-import { getSelectedApiKey } from '../stores/cluster-store.js';
+import { isPublishableKey } from '../config/storefront-config.js';
 import { getAccessToken, useSessionStore } from '../stores/session-store.js';
 
 export { ApiRequestError, ErrorKind } from '@mnd-market/api-client';
 
 /**
- * The app's single API client: the selected cluster's publishable key, the in-memory session token, and
- * session expiry on a 401 for that token.
- * @param {object} [options]
+ * The app's single API client: the storefront publishable key on every request (ADR-003 D2), the
+ * in-memory session token when signed in, and session expiry on a 401 for that token.
+ * @param {object} options
+ * @param {string} options.publishableKey the configured `pk_` key, from resolveStorefrontConfig()
  * @param {string} [options.baseUrl] defaults to '/api' (the dev proxy and the hosting rewrite)
  * @param {typeof fetch} [options.fetchImpl] for tests and provisional mocks
  */
-export function createStorefrontApiClient({ baseUrl = '/api', fetchImpl } = {}) {
+export function createStorefrontApiClient({ baseUrl = '/api', publishableKey, fetchImpl } = {}) {
+  // The message never includes the value: a wrong value may be a secret pasted into the wrong variable.
+  if (!isPublishableKey(publishableKey)) throw new TypeError('createStorefrontApiClient needs the storefront publishable key (pk_…)');
   return createApiClient({
     baseUrl,
     fetchImpl,
-    getApiKey: getSelectedApiKey,
+    getApiKey: () => publishableKey,
     getAccessToken,
     onUnauthorized: ({ accessToken }) => useSessionStore.getState().expireSession(accessToken),
   });

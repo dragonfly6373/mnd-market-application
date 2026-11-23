@@ -4,7 +4,8 @@ import { useClusterStore } from './stores/cluster-store.js';
 import { setStorageBackend } from './storage.js';
 
 export { setStorageBackend } from './storage.js';
-export { useClusterStore, getSelectedApiKey, isValidCluster } from './stores/cluster-store.js';
+export { useClusterStore, isValidCluster } from './stores/cluster-store.js';
+export { resolveStorefrontConfig, isPublishableKey, ConfigProblem } from './config/storefront-config.js';
 export { useCartStore, needsStallSwitchConfirmation } from './stores/cart-store.js';
 export { useSessionStore, SessionStatus, getAccessToken } from './stores/session-store.js';
 export { createQueryClient, shouldRetryQuery, MAX_QUERY_RETRIES } from './query/query-client.js';

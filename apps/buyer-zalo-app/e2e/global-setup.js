@@ -1,12 +1,14 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { BUILDS } from './builds.js';
 
-// Builds www/ with the same `vite build` that `zmp deploy` runs. VITE_API_BASE_URL is forced so local.env
-// never changes what the checks see.
+// Builds each Mini App in BUILDS with the same `vite build` that `zmp deploy` runs.
 export default function globalSetup() {
-  execFileSync('npx', ['vite', 'build'], {
-    cwd: fileURLToPath(new URL('..', import.meta.url)),
-    stdio: 'inherit',
-    env: { ...process.env, VITE_API_BASE_URL: '/api' },
-  });
+  for (const { www, key } of Object.values(BUILDS)) {
+    execFileSync('npx', ['vite', 'build', '--outDir', www], {
+      cwd: fileURLToPath(new URL('..', import.meta.url)),
+      stdio: 'inherit',
+      env: { ...process.env, VITE_API_BASE_URL: '/api', VITE_STOREFRONT_PUBLISHABLE_KEY: key },
+    });
+  }
 }

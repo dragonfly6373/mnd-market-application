@@ -1,33 +1,37 @@
 // The buyer's selected residential cluster (Storefront SAD §5.1, J1). Persisted: id, name, and the
-// cluster channel's publishable key, which the API client sends as X-API-Key (ADR-001 D4).
+// cluster's salesChannelId and regionId (backend ADR-048 D2). No key: the storefront key is app
+// configuration (ADR-003 D2, config/storefront-config.js).
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { safeJsonStorage } from '../storage.js';
 
 export const CLUSTER_STORAGE_KEY = 'mnd-market.cluster';
+// Version 1 (E01-T04) held a per-cluster publishable key. It is dropped, not migrated: the buyer picks
+// the cluster again (ADR-003 D2).
+export const CLUSTER_STORAGE_VERSION = 2;
 
 const isNonEmptyString = (value) => typeof value === 'string' && value.trim() !== '';
 
-/** A cluster is usable only with an id, a name, and a publishable key. */
+/** A cluster is usable only with an id, a name, a salesChannelId, and a regionId. */
 export function isValidCluster(cluster) {
   return (
     cluster !== null &&
     typeof cluster === 'object' &&
     isNonEmptyString(cluster.id) &&
     isNonEmptyString(cluster.name) &&
-    isNonEmptyString(cluster.publishableKey) &&
-    cluster.publishableKey.startsWith('pk_')
+    isNonEmptyString(cluster.salesChannelId) &&
+    isNonEmptyString(cluster.regionId)
   );
 }
 
-const pick = ({ id, name, publishableKey }) => ({ id, name, publishableKey });
+const pick = ({ id, name, salesChannelId, regionId }) => ({ id, name, salesChannelId, regionId });
 
 export const useClusterStore = create(
   persist(
     (set) => ({
       cluster: null,
       selectCluster(cluster) {
-        if (!isValidCluster(cluster)) throw new TypeError('A cluster needs an id, a name, and a pk_ publishable key');
+        if (!isValidCluster(cluster)) throw new TypeError('A cluster needs an id, a name, a salesChannelId, and a regionId');
         set({ cluster: pick(cluster) });
       },
       clearCluster() {
@@ -36,7 +40,7 @@ export const useClusterStore = create(
     }),
     {
       name: CLUSTER_STORAGE_KEY,
-      version: 1,
+      version: CLUSTER_STORAGE_VERSION,
       storage: safeJsonStorage,
       skipHydration: true,
       partialize: ({ cluster }) => ({ cluster }),
@@ -47,6 +51,3 @@ export const useClusterStore = create(
     },
   ),
 );
-
-/** For the API client's `getApiKey`. */
-export const getSelectedApiKey = () => useClusterStore.getState().cluster?.publishableKey ?? null;

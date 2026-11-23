@@ -49,7 +49,7 @@ describe('safeJsonStorage', () => {
 
   it('lets the stores keep working in memory when storage fails', async () => {
     await expect(initSharedLogic({ storage: throwing })).resolves.toBeUndefined();
-    useClusterStore.getState().selectCluster({ id: 'cl_1', name: 'Cluster', publishableKey: 'pk_x' });
+    useClusterStore.getState().selectCluster({ id: 'cl_1', name: 'Cluster', salesChannelId: 'sc_1', regionId: 'reg_1' });
     expect(useClusterStore.getState().cluster?.id).toBe('cl_1');
   });
 });

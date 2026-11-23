@@ -1,8 +1,7 @@
-import { createRequire } from 'node:module';
 import { expect, test } from '@playwright/test';
+import { axeViolations, horizontalOverflow, storedKeys } from './checks.js';
 import { APP_ID, ORIGIN, serveMiniApp } from './zalo-host.js';
 
-const AXE_PATH = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 const BASE = `${ORIGIN}/zapps/${APP_ID}`;
 
 test.beforeEach(async ({ page }, testInfo) => {
@@ -19,17 +18,6 @@ test.afterEach(async ({}, testInfo) => {
   expect(testInfo.offOrigin).toEqual([]);
   expect(testInfo.consoleErrors).toEqual([]);
 });
-
-async function axeViolations(page) {
-  await page.addScriptTag({ path: AXE_PATH });
-  return page.evaluate(async () => {
-    const { violations } = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } });
-    return violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')} (${v.help})`));
-  });
-}
-
-const horizontalOverflow = (page) =>
-  page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth);
 
 for (const [path, heading, shot] of [
   ['/', 'Chợ gần bạn', 'home'],
@@ -60,5 +48,5 @@ test('starts cleanly in zmp-sdk web mode: no errors, and nothing stored before a
   await page.goto(`${BASE}/`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   // initSharedLogic rehydrated without errors (afterEach checks the console); nothing is written until a selection.
-  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('mnd-market.')))).toEqual([]);
+  expect(await storedKeys(page)).toEqual([]);
 });

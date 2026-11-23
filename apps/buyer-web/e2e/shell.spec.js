@@ -1,7 +1,5 @@
-import { createRequire } from 'node:module';
 import { expect, test } from '@playwright/test';
-
-const AXE_PATH = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+import { axeViolations, horizontalOverflow } from './checks.js';
 
 // Records every request's origin and every console error, so each test can assert there are none
 // from elsewhere (ADR-001 D12: self-hosted only).
@@ -18,18 +16,6 @@ test.afterEach(async ({ baseURL }, testInfo) => {
   expect(testInfo.requests.filter((url) => new URL(url).origin !== origin)).toEqual([]);
   expect(testInfo.consoleErrors).toEqual([]);
 });
-
-/** WCAG 2.1 A/AA in a real browser, colour contrast included. */
-async function axeViolations(page) {
-  await page.addScriptTag({ path: AXE_PATH });
-  return page.evaluate(async () => {
-    const { violations } = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } });
-    return violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')} (${v.help})`));
-  });
-}
-
-const horizontalOverflow = (page) =>
-  page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth);
 
 for (const [path, heading] of [
   ['/', 'Chợ gần bạn'],

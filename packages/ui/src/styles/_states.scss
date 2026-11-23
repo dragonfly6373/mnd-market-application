@@ -1,4 +1,4 @@
-// LoadingState, EmptyState, ErrorState (src/components/states.jsx).
+// LoadingState, EmptyState, ErrorState (src/components/states.jsx), and ConfigurationError.
 @use "@mnd-market/styles/mixins" as mx;
 
 .state {
@@ -34,4 +34,14 @@
 
 .state__meta {
   font-size: var(--font-size-xs);
+}
+
+// ConfigurationError (src/components/ConfigurationError.jsx): the whole screen, centred.
+.config-error {
+  @include mx.flex-center(column);
+
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: var(--space-4);
+  background: var(--color-bg);
 }

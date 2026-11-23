@@ -6,11 +6,13 @@ import { axeViolations } from '@mnd-market/ui/testing';
 import { App } from './App.jsx';
 import { routes } from './routes.jsx';
 
+const TEST_KEY = 'pk_test_storefront';
+
 function renderApp(path) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const fetchImpl = vi.fn();
   const view = render(
-    <App router={router} queryClient={createQueryClient()} apiClient={createStorefrontApiClient({ fetchImpl })} />,
+    <App router={router} queryClient={createQueryClient()} apiClient={createStorefrontApiClient({ publishableKey: TEST_KEY, fetchImpl })} />,
   );
   return { ...view, router, fetchImpl };
 }

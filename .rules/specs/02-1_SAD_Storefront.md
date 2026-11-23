@@ -61,19 +61,22 @@ Packages contain no Zalo SDK or router code. Only `ui` contains React DOM compon
 
 ### `buyer-web` shell (E01-T05)
 
-- `src/main.jsx` awaits `initSharedLogic()`, then renders `<App router queryClient apiClient>`; it is the only file that imports the style entry `src/styles/main.scss`. Tests render `App` with `createMemoryRouter(routes)` and their own clients.
+- `src/main.jsx` first checks the configuration with `resolveStorefrontConfig()` (§5.4, E02-T13). If it is unusable, it renders only `ConfigurationError` and does nothing else. Otherwise it awaits `initSharedLogic()`, then renders `<App router queryClient apiClient>`. It is the only file that imports the style entry `src/styles/main.scss`. Tests render `App` with `createMemoryRouter(routes)` and their own clients, with a test `pk_` key.
 - `src/app/routes.jsx`: every page is a lazily loaded route (`lazy`), so each page is its own chunk. `AppLayout` holds the header, `<main id="main">`, a skip link, and the main navigation (`NAV_ITEMS`), which is a bottom bar below the tablet breakpoint and sits in the header from it. `RouteError` is the router's error element. Pages set their title with `usePageTitle()`.
 - Shared components come from `@mnd-market/ui` (ADR-002, moved there in E01-T06):
   - `Icon` (decorative, `aria-hidden`);
   - `LoadingState` and `EmptyState`;
   - `ErrorState`, which picks its copy by error `kind`, offers a retry only where retrying helps, and shows the request ID for support but never the backend message;
-  - `ConfirmDialog` with `useConfirm()` for the §6 stall-switch dialog.
+  - `ConfirmDialog` with `useConfirm()` for the §6 stall-switch dialog;
+  - `ConfigurationError` (E02-T13), the whole screen when the storefront key is missing or invalid.
 - `vite.config.js` reads the root `local.env` (real environment variables win), proxies `^/api(/|$)` to `API_PROXY_TARGET`, and splits vendor code into `vendor-react` (React, React DOM, React Router) and `vendor-data` (TanStack Query, Zustand) (ADR-001 D14).
 - Tests: Vitest with jsdom and Testing Library (`user-event` for keyboard), with `@mnd-market/ui/testing` running axe-core (WCAG 2.1 A/AA, colour contrast off in jsdom). `e2e/` runs Playwright at 360 × 740 and desktop width: no horizontal scroll, axe with colour contrast, self-hosted font only, and no request to another origin.
+- `e2e/` builds three times (`playwright.config.js`), each with its own key, so `local.env` never changes what the checks see. The storefront build gets a placeholder `pk_` key. Two more builds, one with no key and one with a non-`pk_` key, go to `node_modules/.cache/` and must show only `ConfigurationError`: no API request, nothing stored, and the value never shown (E02-T13). Shared helpers are in `e2e/checks.js`.
 
 ### `@mnd-market/ui` (ADR-002, E01-T06)
 
-- `import { Icon, LoadingState, EmptyState, ErrorState, errorCopy, ConfirmDialog, useConfirm } from '@mnd-market/ui'`.
+- `import { Icon, LoadingState, EmptyState, ErrorState, errorCopy, ConfirmDialog, useConfirm, ConfigurationError } from '@mnd-market/ui'`.
+- `ConfigurationError({ problem })` renders its own `<main>` with an `h1`. It shows the problem code only when it is a `ConfigProblem` value, so it never prints a configured value.
 - Styles: an app's style entry does `@use "@mnd-market/styles";` and then `@use "@mnd-market/ui/styles" as ui-styles;`. Both modules are named `styles`, so the second needs a namespace. The partials use tokens only; a test fails on a literal colour or a `:root` block.
 - `@mnd-market/ui/testing` exports `axeViolations(container)`, for tests only.
 - Tests run in the `ui` jsdom project (`packages/ui/vitest.config.js`).
@@ -95,6 +98,8 @@ Packages contain no Zalo SDK or router code. Only `ui` contains React DOM compon
 - **Tests:**
   - jsdom: basename, storage fallback, and shell rendering under the basename.
   - `e2e/`: builds `www/`, then serves it as the Zalo host does (`e2e/zalo-host.js`: a host page under `/zapps/test-app/` loading the `app-config.json` files). At 360 × 740 it checks for horizontal scroll, axe with colour contrast, navigation inside the basename, the font, other origins and console errors.
+  - Configuration (E02-T13): `src/main.jsx` checks the configuration as buyer-web does. `e2e/builds.js` lists three builds: `www/` with a placeholder `pk_` key, and a no-key and a non-`pk_` build in `node_modules/.cache/`. `e2e/config.spec.js` checks that the last two show only `ConfigurationError`.
+  - A deployed build needs `VITE_STOREFRONT_PUBLISHABLE_KEY` and the absolute `VITE_API_BASE_URL` of its environment (ADR-003 D2, D3), from the root `local.env` or the environment.
 
 ## 3. Platform Differences
 
@@ -152,8 +157,12 @@ The slot picks only the heading and the default category chip. Listing requests 
 ### 5.4 Using `@mnd-market/shared-logic` (E01-T04)
 
 - Call `await initSharedLogic({ storage })` once before rendering. `storage` is any `getItem`/`setItem`/`removeItem` backend (the Mini App passes its own); the default is the browser's `localStorage`. Persisted stores use `skipHydration`, so nothing is loaded before this call. Storage failures never throw; the app keeps working in memory.
-- Persisted keys: `mnd-market.cluster` and `mnd-market.cart`, version 1. Another version or malformed data is dropped, not migrated.
-- Create the app's API client with `createStorefrontApiClient({ baseUrl, fetchImpl })`, which wires `getApiKey: getSelectedApiKey`, `getAccessToken`, and `onUnauthorized` (expire the session for that token). Under ADR-003 D2, `getApiKey` becomes the configured storefront key instead of the cluster's key. Render `<StorefrontProvider apiClient queryClient>` once around the router; it provides TanStack Query and the API client, which code reads with `useApiClient()`. Apps import neither `@tanstack/react-query` nor `@mnd-market/api-client` directly; `ErrorKind` and `ApiRequestError` are re-exported for error screens (E01-T05).
+- Persisted keys: `mnd-market.cluster`, version 2 (E02-T13), which holds `{ id, name, salesChannelId, regionId }`, and `mnd-market.cart`, version 1. Another version or malformed data is dropped, not migrated. The version 1 cluster with its per-cluster key is dropped and overwritten, so the buyer picks the cluster again (ADR-003 D2). `selectCluster()` refuses a cluster without all four fields.
+- **Configuration (E02-T13, ADR-003 D2, D3).** Each app calls `resolveStorefrontConfig({ publishableKey: import.meta.env.VITE_STOREFRONT_PUBLISHABLE_KEY, baseUrl: import.meta.env.VITE_API_BASE_URL })` before anything else. It reads each value by name, so no other `VITE_*` value reaches the bundle.
+  - The result is `{ ok: true, publishableKey, baseUrl }`, where `baseUrl` defaults to `/api`.
+  - Otherwise it is `{ ok: false, problem }`, where `problem` is a `ConfigProblem` (`missing-key`, `invalid-key`). The app then renders only `ConfigurationError` from `@mnd-market/ui`: no picker and no request.
+  - A key is valid when it is `pk_` followed by at least one non-space character (`isPublishableKey`).
+- Create the app's API client with `createStorefrontApiClient({ baseUrl, publishableKey, fetchImpl })`. It sends the configured key as `X-API-Key` on every request, alone or with the in-memory session token. It wires `getAccessToken` and `onUnauthorized` (expire the session for that token). It throws a `TypeError` for a key that is not `pk_`, without the value in the message. Render `<StorefrontProvider apiClient queryClient>` once around the router; it provides TanStack Query and the API client, which code reads with `useApiClient()`. Apps import neither `@tanstack/react-query` nor `@mnd-market/api-client` directly; `ErrorKind` and `ApiRequestError` are re-exported for error screens (E01-T05).
 - `useCartStore`: `setCart(stallId, cartId)`, `startNewCart(stallId)` (the D6 "Start a new cart"), `forgetCart(stallId)`, `cartIdFor(stallId)`. Decide whether to show the D6 dialog with `needsStallSwitchConfirmation({ currentStallId, targetStallId, currentLineCount })`, using the line count from the backend cart.
 - `createQueryClient()` for the app's single query client; pass `{ queries: { retryDelay: 0 } }` only in tests. Mutations never retry, even if an override asks.
 - `createQueryKeys(domain)` per domain; export each domain's keys so other code can invalidate them.
@@ -209,7 +218,7 @@ R1–R5 were answered by backend ADR-048–050 (ADR-003 D1; mapping in [the back
 
 - Workspace packages are named `@mnd-market/<folder>`.
 - `createApiClient({ baseUrl, fetchImpl, getApiKey, getAccessToken, onUnauthorized })` returns `get`, `delete` (path, init) and `post`, `put`, `patch` (path, body, init), where `init` is `{ query, headers, signal }`. Paths start with `/` and are relative to `baseUrl`; absolute URLs are refused so keys never go to another origin.
-- Credentials: `getApiKey` supplies the cluster's publishable key (`X-API-Key`, must start with `pk_`), `getAccessToken` the in-memory session token. An explicit header in `init.headers` wins. `sk_` values and `X-Secret-Key` / `X-API-Secret` headers are refused before any request.
+- Credentials: `getApiKey` supplies the storefront publishable key (`X-API-Key`, must start with `pk_`; ADR-003 D2, configured per environment since E02-T13), `getAccessToken` the in-memory session token. An explicit header in `init.headers` wins. `sk_` values and `X-Secret-Key` / `X-API-Secret` headers are refused before any request.
 - `onUnauthorized({ accessToken })` runs only when a 401 answers a request that carried the session token.
 - Mocks: `createMockFetch({ baseUrl, routes })` and `selectFetch({ useMocks, mockFetch, fetchImpl })` come from the separate entry `@mnd-market/api-client/mock-fetch`. Routes are keyed `"METHOD /path/:param"` and return `{ status, body }` with the full envelope. Only `useMocks === true` selects the mock.
 

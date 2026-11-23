@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { initSharedLogic } from '../index.js';
 import { setStorageBackend } from '../storage.js';
 import { CART_STORAGE_KEY, needsStallSwitchConfirmation, useCartStore } from './cart-store.js';
-import { CLUSTER_STORAGE_KEY, getSelectedApiKey, useClusterStore } from './cluster-store.js';
+import { CLUSTER_STORAGE_KEY, CLUSTER_STORAGE_VERSION, useClusterStore } from './cluster-store.js';
 import { SessionStatus, getAccessToken, useSessionStore } from './session-store.js';
 
 const PK = 'pk_3f2c9a1e-0000-4000-8000-000000000000_cHVibGlzaGFibGU';
-const EHOME = { id: 'cl_ehome3', name: 'Chợ Ehome3 (Bình Tân)', publishableKey: PK };
+const EHOME = { id: 'cl_ehome3', name: 'Chợ Ehome3 (Bình Tân)', salesChannelId: 'sc_ehome3', regionId: 'reg_vn' };
 
 function memoryStorage(initial = {}) {
   const data = new Map(Object.entries(initial));
@@ -19,6 +19,7 @@ function memoryStorage(initial = {}) {
 }
 
 const saved = (state, version = 1) => JSON.stringify({ state, version });
+const savedCluster = (state, version = CLUSTER_STORAGE_VERSION) => saved(state, version);
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
@@ -30,23 +31,26 @@ beforeEach(() => {
 afterEach(() => setStorageBackend(null));
 
 describe('useClusterStore', () => {
-  it('selects a valid cluster, keeping only id, name, and publishable key', () => {
-    useClusterStore.getState().selectCluster({ ...EHOME, extra: 'dropped' });
+  it('selects a valid cluster, keeping only id, name, salesChannelId, and regionId (no key)', () => {
+    useClusterStore.getState().selectCluster({ ...EHOME, publishableKey: PK, extra: 'dropped' });
     expect(useClusterStore.getState().cluster).toEqual(EHOME);
-    expect(getSelectedApiKey()).toBe(PK);
   });
 
-  it('rejects a cluster without a pk_ key', () => {
+  it('refuses a cluster without a salesChannelId or a regionId', () => {
     const { selectCluster } = useClusterStore.getState();
-    expect(() => selectCluster({ ...EHOME, publishableKey: 'sk_secret' })).toThrow(TypeError);
-    expect(() => selectCluster({ id: 'cl_1' })).toThrow(TypeError);
+    const { salesChannelId, regionId, ...rest } = EHOME;
+    expect(() => selectCluster({ ...rest, regionId })).toThrow(TypeError);
+    expect(() => selectCluster({ ...rest, salesChannelId })).toThrow(TypeError);
+    expect(() => selectCluster({ ...EHOME, salesChannelId: '  ' })).toThrow(TypeError);
+    // The version 1 shape: a key instead of the channel and region.
+    expect(() => selectCluster({ id: 'cl_1', name: 'Chợ', publishableKey: PK })).toThrow(TypeError);
     expect(useClusterStore.getState().cluster).toBeNull();
   });
 
   it('clears the selection', () => {
     useClusterStore.getState().selectCluster(EHOME);
     useClusterStore.getState().clearCluster();
-    expect(getSelectedApiKey()).toBeNull();
+    expect(useClusterStore.getState().cluster).toBeNull();
   });
 });
 
@@ -116,7 +120,7 @@ describe('useSessionStore', () => {
 describe('persistence', () => {
   it('loads the saved cluster and cart pointers on init', async () => {
     const storage = memoryStorage({
-      [CLUSTER_STORAGE_KEY]: saved({ cluster: EHOME }),
+      [CLUSTER_STORAGE_KEY]: savedCluster({ cluster: EHOME }),
       [CART_STORAGE_KEY]: saved({ cartIdByStall: { stl_a: 'cart_1' }, currentStallId: 'stl_a' }),
     });
     await initSharedLogic({ storage });
@@ -124,7 +128,7 @@ describe('persistence', () => {
     expect(useCartStore.getState()).toMatchObject({ cartIdByStall: { stl_a: 'cart_1' }, currentStallId: 'stl_a' });
   });
 
-  it('writes only IDs, the cluster name, and the publishable key', async () => {
+  it('writes only IDs and the cluster name, as cluster version 2', async () => {
     const storage = memoryStorage();
     await initSharedLogic({ storage });
     useClusterStore.getState().selectCluster(EHOME);
@@ -132,7 +136,7 @@ describe('persistence', () => {
     useSessionStore.getState().signIn('jwt-secret-session');
     await flush();
 
-    expect(JSON.parse(storage.data.get(CLUSTER_STORAGE_KEY))).toEqual({ state: { cluster: EHOME }, version: 1 });
+    expect(JSON.parse(storage.data.get(CLUSTER_STORAGE_KEY))).toEqual({ state: { cluster: EHOME }, version: 2 });
     expect(JSON.parse(storage.data.get(CART_STORAGE_KEY))).toEqual({
       state: { cartIdByStall: { stl_a: 'cart_1' }, currentStallId: 'stl_a' },
       version: 1,
@@ -143,15 +147,33 @@ describe('persistence', () => {
 
   it.each([
     ['corrupt JSON', { [CLUSTER_STORAGE_KEY]: '{not json', [CART_STORAGE_KEY]: 'nope' }],
-    ['another version', { [CLUSTER_STORAGE_KEY]: saved({ cluster: EHOME }, 99), [CART_STORAGE_KEY]: saved({ cartIdByStall: { a: 'b' } }, 0) }],
+    ['another version', { [CLUSTER_STORAGE_KEY]: savedCluster({ cluster: EHOME }, 99), [CART_STORAGE_KEY]: saved({ cartIdByStall: { a: 'b' } }, 0) }],
     ['malformed state', {
-      [CLUSTER_STORAGE_KEY]: saved({ cluster: { ...EHOME, publishableKey: 'sk_x' } }),
+      [CLUSTER_STORAGE_KEY]: savedCluster({ cluster: { ...EHOME, regionId: 7 } }),
       [CART_STORAGE_KEY]: saved({ cartIdByStall: ['x'], currentStallId: 42 }),
     }],
   ])('falls back to defaults on %s', async (_label, contents) => {
     await initSharedLogic({ storage: memoryStorage(contents) });
     expect(useClusterStore.getState().cluster).toBeNull();
     expect(useCartStore.getState()).toMatchObject({ cartIdByStall: {}, currentStallId: null });
+  });
+
+  it('drops a version 1 cluster with its key and overwrites it, so the buyer picks again (ADR-003 D2)', async () => {
+    const storage = memoryStorage({
+      [CLUSTER_STORAGE_KEY]: saved({ cluster: { id: 'cl_ehome3', name: 'Chợ Ehome3', publishableKey: PK } }, 1),
+    });
+    await initSharedLogic({ storage });
+    expect(useClusterStore.getState().cluster).toBeNull();
+    // Even a v1 record that also carried the v2 fields is not migrated.
+    const both = memoryStorage({ [CLUSTER_STORAGE_KEY]: saved({ cluster: { ...EHOME, publishableKey: PK } }, 1) });
+    await initSharedLogic({ storage: both });
+    expect(useClusterStore.getState().cluster).toBeNull();
+    await flush();
+    for (const store of [storage, both]) {
+      const raw = store.data.get(CLUSTER_STORAGE_KEY);
+      expect(raw).not.toContain(PK);
+      expect(JSON.parse(raw)).toEqual({ state: { cluster: null }, version: 2 });
+    }
   });
 
   it('keeps only well-formed cart entries', async () => {

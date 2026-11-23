@@ -3,7 +3,6 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../query/query-client.js';
-import { useClusterStore } from '../stores/cluster-store.js';
 import { SessionStatus, useSessionStore } from '../stores/session-store.js';
 import {
   ApiClientProvider,
@@ -22,36 +21,55 @@ function fakeFetch(status = 200, body = envelope({ ok: true })) {
 }
 
 beforeEach(() => {
-  useClusterStore.setState(useClusterStore.getInitialState(), true);
   useSessionStore.setState(useSessionStore.getInitialState(), true);
 });
 
-describe('createStorefrontApiClient', () => {
-  it('sends the selected cluster key and the session token to the base URL', async () => {
-    useClusterStore.getState().selectCluster({ id: 'cl_1', name: 'Chợ Ehome3', publishableKey: PK });
-    useSessionStore.getState().signIn('token-1');
-    const fetchImpl = fakeFetch();
-    const client = createStorefrontApiClient({ baseUrl: '/api', fetchImpl });
+const storefrontClient = (options) => createStorefrontApiClient({ publishableKey: PK, ...options });
 
-    await expect(client.get('/local-market/clusters')).resolves.toMatchObject({ data: { ok: true } });
+describe('createStorefrontApiClient', () => {
+  it('sends the configured key alone while nobody is signed in', async () => {
+    const fetchImpl = fakeFetch();
+    await expect(storefrontClient({ fetchImpl }).get('/local-market/clusters')).resolves.toMatchObject({ data: { ok: true } });
     const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toBe('/api/local-market/clusters');
     expect(init.headers.get('X-API-Key')).toBe(PK);
-    expect(init.headers.get('Authorization')).toBe('Bearer token-1');
+    expect(init.headers.has('Authorization')).toBe(false);
   });
 
-  it('sends no credentials when no cluster is selected and nobody is signed in', async () => {
+  it('sends the configured key together with the session token, on every request (ADR-003 D2)', async () => {
     const fetchImpl = fakeFetch();
-    await createStorefrontApiClient({ fetchImpl }).get('/local-market/clusters');
-    const [url, init] = fetchImpl.mock.calls[0];
-    expect(url).toBe('/api/local-market/clusters');
-    expect(init.headers.has('X-API-Key')).toBe(false);
-    expect(init.headers.has('Authorization')).toBe(false);
+    const client = storefrontClient({ baseUrl: 'https://api.example.vn/api', fetchImpl });
+    useSessionStore.getState().signIn('token-1');
+    await client.get('/me/orders');
+    await client.post('/carts', {});
+    useSessionStore.getState().signOut();
+    await client.get('/local-market/clusters');
+
+    const sent = fetchImpl.mock.calls.map(([url, init]) => [url, init.headers.get('X-API-Key'), init.headers.get('Authorization')]);
+    expect(sent).toEqual([
+      ['https://api.example.vn/api/me/orders', PK, 'Bearer token-1'],
+      ['https://api.example.vn/api/carts', PK, 'Bearer token-1'],
+      ['https://api.example.vn/api/local-market/clusters', PK, null],
+    ]);
+  });
+
+  it('refuses a missing or non-pk_ key before any request, without echoing it', () => {
+    for (const publishableKey of [undefined, '', 'pk_', 'sk_3f2c9a1e_secret', 'not-a-key']) {
+      let error;
+      try {
+        createStorefrontApiClient({ publishableKey, fetchImpl: fakeFetch() });
+      } catch (caught) {
+        error = caught;
+      }
+      expect(error).toBeInstanceOf(TypeError);
+      if (publishableKey?.length > 3) expect(error.message).not.toContain(publishableKey);
+    }
+    expect(() => createStorefrontApiClient()).toThrow(TypeError);
   });
 
   it('expires the session on a 401 for the current token', async () => {
     useSessionStore.getState().signIn('token-1');
-    const client = createStorefrontApiClient({ fetchImpl: fakeFetch(401, JSON.stringify({ data: null, meta: null, errors: [{ code: 'UNAUTHORIZED', message: 'x' }] })) });
+    const client = storefrontClient({ fetchImpl: fakeFetch(401, JSON.stringify({ data: null, meta: null, errors: [{ code: 'UNAUTHORIZED', message: 'x' }] })) });
 
     const error = await client.get('/carts/c1').catch((e) => e);
     expect(error).toBeInstanceOf(ApiRequestError);
@@ -67,7 +85,7 @@ describe('ApiClientProvider and useApiClient', () => {
   }
 
   it('gives components the provided client', () => {
-    const client = createStorefrontApiClient({ fetchImpl: fakeFetch() });
+    const client = storefrontClient({ fetchImpl: fakeFetch() });
     expect(renderToStaticMarkup(createElement(ApiClientProvider, { client }, createElement(Probe)))).toBe('<span>function</span>');
   });
 
@@ -80,7 +98,7 @@ describe('ApiClientProvider and useApiClient', () => {
 describe('StorefrontProvider', () => {
   it('provides both the query client and the API client', () => {
     const queryClient = createQueryClient();
-    const apiClient = createStorefrontApiClient({ fetchImpl: fakeFetch() });
+    const apiClient = storefrontClient({ fetchImpl: fakeFetch() });
     let seen;
     function Probe() {
       seen = { queryClient: useQueryClient(), apiClient: useApiClient() };
@@ -92,7 +110,7 @@ describe('StorefrontProvider', () => {
   });
 
   it('refuses to render without a query client or an API client', () => {
-    const apiClient = createStorefrontApiClient({ fetchImpl: fakeFetch() });
+    const apiClient = storefrontClient({ fetchImpl: fakeFetch() });
     expect(() => renderToStaticMarkup(createElement(StorefrontProvider, { apiClient }))).toThrow(/needs a queryClient/);
     expect(() => renderToStaticMarkup(createElement(StorefrontProvider, { queryClient: createQueryClient() }))).toThrow(/needs a client/);
   });

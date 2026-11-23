@@ -53,7 +53,7 @@ const isEnvelope = (body) => body !== null && typeof body === 'object' && !Array
  * @param {object} [options]
  * @param {string} [options.baseUrl] API base, default `/api`
  * @param {typeof fetch} [options.fetchImpl] transport; tests and mocks pass their own
- * @param {() => string|null|undefined} [options.getApiKey] the selected cluster's publishable key
+ * @param {() => string|null|undefined} [options.getApiKey] the storefront publishable key (ADR-003 D2)
  * @param {() => string|null|undefined} [options.getAccessToken] the in-memory session token
  * @param {(info: {accessToken: string}) => void} [options.onUnauthorized] called when a 401 answers a
  *   request that carried a session token

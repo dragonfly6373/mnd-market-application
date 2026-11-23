@@ -25,7 +25,7 @@
 ### Phase B
 Order: E02-T13 first, then T01 → T07. E02-T14 can run at any point before T08.
 
-- [ ] **E02-T13: Single storefront key (ADR-003 D2, D3).** [Brief](backlog/E02-T13-storefront-key.md).
+- [ ] **E02-T13: Single storefront key (ADR-003 D2, D3).** [Brief](active/E02-T13-storefront-key.md) (active).
   - The `shared-logic` cluster store becomes `{id, name, salesChannelId, regionId}`, persisted as version 2.
   - The API client sends the configured `VITE_STOREFRONT_PUBLISHABLE_KEY` (`pk_` only); a missing or invalid key shows a configuration error screen in both apps.
   - `local.env.example` lists the key and the Mini App's absolute API URL.

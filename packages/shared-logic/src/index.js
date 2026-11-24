@@ -55,6 +55,7 @@ export {
 export {
   PaymentMethod,
   DEFAULT_PAYMENT_METHODS,
+  ADDRESS_MAX_LENGTH,
   NOTE_MAX_LENGTH,
   CheckoutProblem,
   offeredPaymentMethods,

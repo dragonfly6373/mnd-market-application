@@ -118,3 +118,33 @@ Checkout on the web (the Mini App follows in E02-T09): fulfillment mode, cluster
     - the stall's opening hours are not checked before submit (the backend refuses).
   - Provisional: R12, E07-T19 codes, `vietqr_direct` (E07-T18).
 - **Next:** user review.
+
+### 2026-11-24 (Session 3: aligned with backend ADR-056, ADR-057, ADR-058)
+- **Context:** At the E02-T07 selection, the backend had accepted R10 (backend ADR-056), R11 (ADR-057, as requested) and R12 (ADR-058, with changes). None of them is built yet (backend E07-T21, E07-T22, E03-T13, E08-T17, E19-T04). The user chose to align E02-T06 before approving it.
+- **Verified:**
+  - `yarn lint` is clean; `yarn test`: 38 files, 319 tests (317 before); `yarn check:deps` is OK.
+  - `yarn build` passes for both apps, and no mock ID appears in `dist/` or `www/`.
+  - `test:e2e`: buyer-web 38/38, buyer-zalo-app 13/13.
+- **References Consulted:**
+  - Backend ADR-056 D1–D5, ADR-057 D1–D4, ADR-058 D1–D12.
+  - Cart SAD §9, §15.
+  - The built backend's `CartCheckoutService.requireCheckoutable` and `ConflictException`: an incomplete-totals or changed-attempt `409` carries `DOMAIN_CONFLICT`, with the reasons only in the message.
+- **Changes:**
+  - `shared-logic/src/mocks/carts.mock.js`:
+    - lines have `title` (the variant's title, else the product's), `productTitle` and `subtotal`;
+    - totals list `fulfillment_missing` until the details are set;
+    - checkout refuses those totals with `409 DOMAIN_CONFLICT`, and a changed attempt too (was `checkoutChanged`);
+    - `409 fulfillmentModeUnavailable`;
+    - `PUT …/fulfillment`: at most 64 characters, no control characters, `400` on `address` for a pickup with an address;
+    - a completed cart stays readable (`paymentMethods: []`);
+    - the claim returns the cart detail, and the guest's details replace the target's (dropped if the mode is no longer offered).
+  - `carts/carts.js`: the dish name comes from `productTitle`.
+  - `checkout/checkout.js`:
+    - a codeless `409` from prepare reads the cart: incomplete totals give `details-required` for `fulfillment_missing`, otherwise `cart-changed`, with no reset; complete totals reset once;
+    - `fulfillmentModeUnavailable` is an error on `mode`;
+    - `ADDRESS_MAX_LENGTH` 64, checked on the client.
+  - `ui`: `CheckoutForm` sets `maxLength` on block and unit; the `CartView` note ignores `fulfillment_missing`.
+  - Tests: the carts, checkout, and Cart UI tests now cover the merge and its details, `productTitle`, the details-missing path, the mode refusal, and the 64-character limit.
+  - Records: `tasks/README.md` (R10–R12 outcomes); `adr/INDEX.md` (outcomes and a correction note for ADR-006 D8); `QUICK-REFERENCE.md`; SAD §5.4, §7, §9, §12.
+- **Blockers/Decisions:** none new. ADR-006 is unchanged (approved); the change from `fulfillmentRequired` to `incompleteReasons` is recorded in the INDEX correction note.
+- **Next:** user review.

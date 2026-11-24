@@ -79,9 +79,12 @@ describe('CartView (ADR-005 D3, D7)', () => {
     expect(screen.getByText('Giỏ hàng trống')).toBeTruthy();
 
     const closed = new ApiRequestError({ status: 409, kind: ErrorKind.CONFLICT, errors: [{ code: 'stallNotOperating', message: 'x' }] });
-    rerender(<CartView cart={{ ...CART, totals: { ...CART.totals, complete: false } }} actionError={closed} onQuantity={() => {}} onRemove={() => {}} />);
+    rerender(<CartView cart={{ ...CART, totals: { ...CART.totals, complete: false, incompleteReasons: ['tax_destination_missing'] } }} actionError={closed} onQuantity={() => {}} onRemove={() => {}} />);
     expect(screen.getByText('Gian hàng chưa mở bán')).toBeTruthy();
     expect(screen.getByText('Tổng tiền sẽ được cập nhật trước khi đặt hàng.')).toBeTruthy();
+    // Missing delivery details are completed at checkout, so they do not change the total (backend ADR-058 D4).
+    rerender(<CartView cart={{ ...CART, totals: { ...CART.totals, complete: false, incompleteReasons: ['fulfillment_missing'] } }} onQuantity={() => {}} onRemove={() => {}} />);
+    expect(screen.queryByText('Tổng tiền sẽ được cập nhật trước khi đặt hàng.')).toBeNull();
     expect(cartErrorCopy(offline).title).toBe('Không có kết nối mạng');
   });
 

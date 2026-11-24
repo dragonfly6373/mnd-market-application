@@ -129,7 +129,7 @@ export function CartView({ cart, isLoading, error, onRetry, onQuantity, onRemove
           </div>
         )}
       </dl>
-      {!cart.totals.complete && <p className="cart-view__note">Tổng tiền sẽ được cập nhật trước khi đặt hàng.</p>}
+      {cart.totals.incompleteReasons.some((reason) => reason !== 'fulfillment_missing') && <p className="cart-view__note">Tổng tiền sẽ được cập nhật trước khi đặt hàng.</p>}
     </div>
   );
 }

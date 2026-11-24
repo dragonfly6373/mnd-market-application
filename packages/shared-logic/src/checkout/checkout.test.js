@@ -4,9 +4,11 @@ import { addToStallCart, fetchCart } from '../carts/carts.js';
 import { createStorefrontMockFetch } from '../mocks/index.js';
 import { useCartStore } from '../stores/cart-store.js';
 import { useSessionStore } from '../stores/session-store.js';
-import { CheckoutProblem, DEFAULT_PAYMENT_METHODS, offeredPaymentMethods, placeOrder, toCheckoutDetails } from './checkout.js';
+import { ApiRequestError, ErrorKind } from '@mnd-market/api-client';
+import { CheckoutProblem, DEFAULT_PAYMENT_METHODS, offeredPaymentMethods, placeOrder, toCheckoutDetails, toCheckoutProblem } from './checkout.js';
 
-// ADR-006 against the cart mock (built prepare, reset, complete with replay; provisional R12 and E07-T19), 12:30.
+// ADR-006 against the cart mock (built prepare, reset, complete with replay; provisional backend ADR-056, ADR-058
+// and E07-T19), 12:30.
 const LUNCH = new Date('2026-11-23T12:30:00+07:00');
 const CLUSTER = { id: 'cl_mock_ehome3', salesChannelId: 'sc_mock_ehome3', regionId: 'reg_mock_vn' };
 const LUNCH_STALL = { id: 'stl_mock_lunch', storeId: 'st_mock_lunch', name: 'Cơm Nhà Lan' };
@@ -61,6 +63,8 @@ describe('placeOrder (ADR-006 D6, D7)', () => {
     expect(calls().slice(before)).toEqual([
       'PUT /api/carts/cart_mock_1/fulfillment',
       'POST /api/carts/cart_mock_1/checkout',
+      // The 409 has no code of its own; the cart read shows complete totals, so a reset can clear it.
+      'GET /api/carts/cart_mock_1',
       'POST /api/carts/cart_mock_1/checkout/reset',
       'POST /api/carts/cart_mock_1/checkout',
       'POST /api/carts/cart_mock_1/checkout/complete',
@@ -104,11 +108,28 @@ describe('placeOrder (ADR-006 D6, D7)', () => {
     expect(await placeOrder(later.apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'cod' })).toEqual({ ok: false, problem: CheckoutProblem.STALL_NOT_OPERATING });
   });
 
+  it('asks for the details when the cart lists fulfillment_missing, without a reset (backend ADR-058 D7)', async () => {
+    // The details request is lost before the backend stores it.
+    const wrap = (mock) => async (url, init) => (String(url).endsWith('/fulfillment') ? new Response(JSON.stringify({ data: {}, meta: null, errors: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } }) : mock(url, init));
+    const { apiClient, calls } = client({ wrap });
+    const entry = await signedInCartWithLine(apiClient);
+    const before = calls().length;
+    expect(await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'cod' })).toEqual({ ok: false, problem: CheckoutProblem.DETAILS_REQUIRED });
+    expect(calls().slice(before)).toEqual(['PUT /api/carts/cart_mock_1/fulfillment', 'POST /api/carts/cart_mock_1/checkout', 'GET /api/carts/cart_mock_1']);
+  });
+
+  it('maps a mode the stall no longer offers to the mode field (backend ADR-058 D7)', () => {
+    const unavailable = new ApiRequestError({ status: 409, kind: ErrorKind.CONFLICT, errors: [{ code: 'fulfillmentModeUnavailable', message: 'x' }] });
+    expect(toCheckoutProblem(unavailable)).toEqual({ problem: CheckoutProblem.INVALID, fieldErrors: { mode: 'Gian hàng không còn nhận cách này. Chọn cách nhận món khác.' } });
+  });
+
   it('returns the backend field errors by field', async () => {
     const { apiClient } = client();
     const entry = await signedInCartWithLine(apiClient);
     const result = await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: { mode: 'PICKUP' }, providerId: 'cod' });
     expect(result).toEqual({ ok: false, problem: CheckoutProblem.INVALID, fieldErrors: { mode: 'Gian hàng không nhận cách này. Chọn cách nhận món khác.' } });
+    const tooLong = await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: { mode: 'SELF_DELIVERY', address: { block: 'B'.repeat(65), unit: '1' } }, providerId: 'cod' });
+    expect(tooLong).toEqual({ ok: false, problem: CheckoutProblem.INVALID, fieldErrors: { 'address.block': 'Kiểm tra lại block hoặc toà nhà.' } });
   });
 });
 
@@ -124,5 +145,7 @@ describe('toCheckoutDetails (client checks)', () => {
       providerId: 'Chọn cách thanh toán.',
     });
     expect(toCheckoutDetails({ mode: 'PICKUP', paymentMethod: 'cod' }, { modes: ['SELF_DELIVERY'] }).fieldErrors).toEqual({ mode: 'Chọn cách nhận món.' });
+    // Backend ADR-058 D2: at most 64 characters each.
+    expect(toCheckoutDetails({ mode: 'SELF_DELIVERY', block: 'B'.repeat(65), unit: 'U'.repeat(64), paymentMethod: 'cod' }, options).fieldErrors).toEqual({ 'address.block': 'Block hoặc toà nhà tối đa 64 ký tự.' });
   });
 });

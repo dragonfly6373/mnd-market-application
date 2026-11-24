@@ -1,11 +1,14 @@
 // Cart routes for development and tests (ADR-005). The write routes mirror the BUILT backend (Cart SAD;
 // backend E07-T05): guest carts with a once-returned token sent as `X-Cart-Token`, customer carts with the
 // buyer's session, line add/change/remove, the claim, and checkout preparation, reset, and completion with its
-// replay (E07-T20). PROVISIONAL parts:
-// - the read `GET /carts/{cartId}` with `items` and `totals` (R10, MARKET-REQ-2026-11-24-cart-read-lines);
-// - `PUT /carts/{cartId}/fulfillment`, and `fulfillment` and `paymentMethods` on the read (R12,
-//   MARKET-REQ-2026-11-24-stall-checkout-details), with `409 fulfillmentRequired` at checkout;
-// - the stall rules of approved backend E07-T19: `409 stallNotOperating` on add and at checkout, `403
+// replay (E07-T20). A checkout `409` without a dedicated code is `DOMAIN_CONFLICT` with the reason only in the
+// message, as the built `CartCheckoutService` sends it. PROVISIONAL parts (approved, not built):
+// - the read `GET /carts/{cartId}` with `items`, `totals` and `paymentMethods`; a completed cart stays
+//   readable (backend ADR-056, E07-T21);
+// - `PUT /carts/{cartId}/fulfillment`, `fulfillment` on the read, a stall cart's totals incomplete with
+//   `fulfillment_missing` until it is set, `409 fulfillmentModeUnavailable` at checkout, and the claim merge
+//   (backend ADR-058, E07-T22);
+// - the stall rules of backend E07-T19: `409 stallNotOperating` on add and at checkout, `403
 //   signInRequired` for a guest cart at checkout, and only `cod` and `vietqr_direct`.
 // State lives in the closure of each createStorefrontMockFetch() call. Fictional data only.
 import { toMarketTime } from '../utils/time-slot.js';
@@ -19,6 +22,16 @@ const bearer = (headers) => /^Bearer \S+$/.test(headers.get('Authorization') ?? 
 const isId = (value) => typeof value === 'string' && value.trim() !== '';
 const fieldFailure = (fields) => ({ status: 400, body: { data: null, meta: null, errors: Object.entries(fields).map(([field, message]) => ({ code: 'VALIDATION', message, field })) } });
 const PAYMENT_METHODS = ['cod', 'vietqr_direct'];
+// ADR-058 D2: block and unit at most 64 characters, no control characters; the note may hold line breaks.
+const ADDRESS_MAX = 64;
+const isControl = (ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f;
+const CONTROL = { test: (value) => [...value].some(isControl) };
+const NOTE_CONTROL = { test: (value) => [...value].some((ch) => isControl(ch) && ch !== '\n' && ch !== '\r') };
+const addressPartError = (value) => {
+  if (!isId(value)) return 'must not be blank';
+  if (value.trim().length > ADDRESS_MAX || CONTROL.test(value)) return `size must be at most ${ADDRESS_MAX}, without control characters`;
+  return null;
+};
 
 /** @param {{ now?: () => Date }} [options] the server clock, for the stall rule */
 export function cartRoutes({ now = () => new Date() } = {}) {
@@ -34,20 +47,24 @@ export function cartRoutes({ now = () => new Date() } = {}) {
   const header = (c) => ({ id: c.id, customerId: c.customerId, storeId: c.storeId, regionId: c.regionId, salesChannelId: c.salesChannelId, currencyCode: 'VND', email: null, locale: 'vi', completedAt: c.completedAt });
   const totals = (c) => {
     const subtotal = c.lines.reduce((sum, l) => sum + l.quantity * MOCK_VARIANTS.get(l.variantId).amount, 0);
-    return { cartId: c.id, currencyCode: 'VND', currencyPrecision: 0, merchandiseSubtotal: subtotal, merchandiseDiscount: 0, merchandiseTax: 0, shippingSubtotal: 0, shippingDiscount: 0, shippingTax: 0, creditTotal: 0, total: subtotal, totalsComplete: c.lines.length > 0, incompleteReasons: c.lines.length ? [] : ['empty_cart'] };
+    // ADR-058 D4: a stall cart's totals are complete once its fulfillment is set (no carrier quote needed).
+    const incompleteReasons = c.lines.length === 0 ? ['empty_cart'] : c.fulfillment ? [] : ['fulfillment_missing'];
+    return { cartId: c.id, currencyCode: 'VND', currencyPrecision: 0, merchandiseSubtotal: subtotal, merchandiseDiscount: 0, merchandiseTax: 0, shippingSubtotal: 0, shippingDiscount: 0, shippingTax: 0, creditTotal: 0, total: subtotal, totalsComplete: incompleteReasons.length === 0, incompleteReasons };
   };
   const line = (c, l) => {
     const v = MOCK_VARIANTS.get(l.variantId);
-    return { id: l.id, cartId: c.id, productId: v.productId, variantId: v.variantId, title: v.title, variantTitle: v.variantTitle, thumbnail: null, quantity: l.quantity, unitPrice: v.amount, currencyCode: 'VND' };
+    // ADR-056 D2: `title` is the variant title, else the product title; `productTitle` is the product's.
+    return { id: l.id, cartId: c.id, productId: v.productId, variantId: v.variantId, title: v.variantTitle ?? v.title, productTitle: v.title, variantTitle: v.variantTitle, thumbnail: null, quantity: l.quantity, unitPrice: v.amount, subtotal: l.quantity * v.amount, currencyCode: 'VND' };
   };
+  const detail = (c) => ({ ...header(c), items: c.lines.map((l) => line(c, l)), totals: totals(c), fulfillment: c.fulfillment, paymentMethods: c.completedAt ? [] : PAYMENT_METHODS });
   const scopeOk = (b) => isId(b?.storeId) && isId(b?.regionId) && isId(b?.salesChannelId);
 
   /** The cart, if this request may use it: the guest token for a guest cart, a session for a customer cart. */
-  const access = ({ params, headers }) => {
+  const access = ({ params, headers }, { read = false } = {}) => {
     const cart = carts.get(params.cartId);
     if (!cart) return { error: failure(404, 'NOT_FOUND', 'Cart was not found') };
     if (cart.token ? headers.get('X-Cart-Token') !== cart.token : !bearer(headers)) return { error: failure(404, 'NOT_FOUND', 'Cart was not found') };
-    if (cart.completedAt) return { error: failure(409, 'cartCompleted', 'Cart is completed') };
+    if (cart.completedAt && !read) return { error: failure(409, 'cartCompleted', 'Cart is completed') };
     return { cart };
   };
 
@@ -67,13 +84,13 @@ export function cartRoutes({ now = () => new Date() } = {}) {
       const found = [...carts.values()].reverse().find((c) => !c.completedAt && c.customerId === query.get('customerId') && c.storeId === query.get('storeId') && c.regionId === query.get('regionId') && c.salesChannelId === query.get('salesChannelId'));
       return found ? { body: envelope(header(found)) } : failure(404, 'NOT_FOUND', 'No active cart was found');
     },
-    // PROVISIONAL read (R10).
+    // PROVISIONAL read (backend ADR-056 D1–D5, ADR-058 D5–D6).
     'GET /carts/:cartId': withKey((request) => {
-      const { cart, error } = access(request);
+      const { cart, error } = access(request, { read: true });
       if (error) return error;
-      return { body: envelope({ ...header(cart), items: cart.lines.map((l) => line(cart, l)), totals: totals(cart), fulfillment: cart.fulfillment, paymentMethods: PAYMENT_METHODS }) };
+      return { body: envelope(detail(cart)) };
     }),
-    // PROVISIONAL (R12).
+    // PROVISIONAL (backend ADR-058 D1–D3).
     'PUT /carts/:cartId/fulfillment': withKey((request) => {
       const { cart, error } = access(request);
       if (error) return error;
@@ -82,10 +99,13 @@ export function cartRoutes({ now = () => new Date() } = {}) {
       const errors = {};
       if (!stall.modes.includes(mode)) errors.mode = 'mode must be one of the stall fulfillment modes';
       if (mode === 'SELF_DELIVERY') {
-        if (!isId(address?.block)) errors['address.block'] = 'must not be blank';
-        if (!isId(address?.unit)) errors['address.unit'] = 'must not be blank';
+        const block = addressPartError(address?.block);
+        const unit = addressPartError(address?.unit);
+        if (block) errors['address.block'] = block;
+        if (unit) errors['address.unit'] = unit;
       }
-      if (note !== undefined && (typeof note !== 'string' || note.length > 500)) errors.note = 'size must be at most 500';
+      if (mode === 'PICKUP' && address != null) errors.address = 'must be null for PICKUP';
+      if (note != null && (typeof note !== 'string' || note.trim().length > 500 || NOTE_CONTROL.test(note))) errors.note = 'size must be at most 500';
       if (Object.keys(errors).length) return fieldFailure(errors);
       cart.fulfillment = { mode, address: mode === 'SELF_DELIVERY' ? { block: address.block.trim(), unit: address.unit.trim() } : null, note: typeof note === 'string' && note.trim() ? note.trim() : null };
       return { body: envelope(cart.fulfillment) };
@@ -99,9 +119,9 @@ export function cartRoutes({ now = () => new Date() } = {}) {
       const stall = MOCK_STALLS.find((s) => s.storeId === cart.storeId);
       if (!isOpen(stall, toMarketTime(now()))) return failure(409, 'stallNotOperating', 'The stall is not operating now');
       const t = totals(cart);
-      if (!t.totalsComplete) return { status: 409, body: { data: null, meta: { incompleteReasons: t.incompleteReasons }, errors: [{ code: 'incompleteTotals', message: 'Totals are incomplete' }] } };
-      if (!cart.fulfillment) return failure(409, 'fulfillmentRequired', 'Choose delivery or pickup first');
-      if (cart.attempt && (cart.attempt.providerId !== providerId || cart.attempt.total !== t.total)) return failure(409, 'checkoutChanged', 'The checkout attempt no longer matches');
+      if (!t.totalsComplete) return failure(409, 'DOMAIN_CONFLICT', `Cart totals are incomplete: ${t.incompleteReasons.join(', ')}`);
+      if (!stall.modes.includes(cart.fulfillment.mode)) return failure(409, 'fulfillmentModeUnavailable', 'The stall no longer offers this fulfillment mode');
+      if (cart.attempt && (cart.attempt.providerId !== providerId || cart.attempt.total !== t.total)) return failure(409, 'DOMAIN_CONFLICT', 'The checkout attempt no longer matches');
       sequence += 1;
       cart.attempt ??= { providerId, total: t.total, sessionId: `ps_mock_${sequence}` };
       return { body: envelope({ operationId: `checkout_${cart.id}`, cartId: cart.id, storeId: cart.storeId, customerId: cart.customerId, totals: t, paymentSession: { id: cart.attempt.sessionId, providerId, amount: t.total, currencyCode: 'VND', status: 'pending' } }) };
@@ -164,10 +184,14 @@ export function cartRoutes({ now = () => new Date() } = {}) {
       if (!isId(body?.customerId)) return failure(400, 'VALIDATION', 'customerId is required');
       const target = [...carts.values()].find((c) => c !== guest && !c.completedAt && c.customerId === body.customerId && c.storeId === guest.storeId && c.regionId === guest.regionId && c.salesChannelId === guest.salesChannelId);
       guest.token = null;
-      if (target && !target.fulfillment) target.fulfillment = guest.fulfillment;
+      // ADR-058 D10: the guest's details replace the target's (they are the latest), and are dropped when the
+      // stall no longer offers their mode.
+      if (target && guest.fulfillment) target.fulfillment = guest.fulfillment;
+      const kept = target ?? guest;
+      if (kept.fulfillment && !MOCK_STALLS.find((s) => s.storeId === kept.storeId).modes.includes(kept.fulfillment.mode)) kept.fulfillment = null;
       if (!target) {
         guest.customerId = body.customerId;
-        return { body: envelope(header(guest)) };
+        return { body: envelope(detail(guest)) };
       }
       for (const l of guest.lines) {
         const same = target.lines.find((t) => t.variantId === l.variantId);
@@ -175,7 +199,7 @@ export function cartRoutes({ now = () => new Date() } = {}) {
         else target.lines.push({ ...l, id: `${l.id}_m` });
       }
       guest.completedAt = new Date(0).toISOString();
-      return { body: envelope(header(target)) };
+      return { body: envelope(detail(target)) };
     }),
   };
 }

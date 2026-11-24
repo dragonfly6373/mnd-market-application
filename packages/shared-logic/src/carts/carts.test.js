@@ -38,7 +38,8 @@ describe('guest cart (ADR-005 D1, D2, D3)', () => {
       ['Cơm tấm sườn bì chả', 'Phần đặc biệt', 1, 55000],
       ['Cơm gà xối mỡ', '', 2, 45000],
     ]);
-    expect(cart).toMatchObject({ lineCount: 3, totals: { subtotal: 145000, total: 145000, complete: true } });
+    // Backend ADR-058 D4: a stall cart's totals wait for its fulfillment details.
+    expect(cart).toMatchObject({ lineCount: 3, totals: { subtotal: 145000, total: 145000, complete: false, incompleteReasons: ['fulfillment_missing'] } });
 
     const calls = requests();
     expect(calls[0]).toMatchObject({ method: 'POST', url: '/api/carts/guest', body: { storeId: 'st_mock_lunch', regionId: 'reg_mock_vn', salesChannelId: 'sc_mock_ehome3' }, token: null });
@@ -107,11 +108,17 @@ describe('customer cart and the claim (ADR-005 D1, D5)', () => {
     const lunchGuest = useCartStore.getState().cartIdFor(LUNCH_STALL.id);
     useCartStore.getState().setCart('stl_refused', 'cart_unknown', 'tok_refused');
 
+    // Details on both morning carts: the guest's, typed just before sign-in, win the merge (backend ADR-058 D10).
+    await apiClient.put(`/carts/${useCartStore.getState().cartIdFor(MORNING_STALL.id)}/fulfillment`, { mode: 'PICKUP', note: 'Lấy lúc 7 giờ' }, { headers: { 'X-Cart-Token': useCartStore.getState().entryFor(MORNING_STALL.id).guestToken } });
+
     signIn();
+    await apiClient.put(`/carts/${customerCart}/fulfillment`, { mode: 'SELF_DELIVERY', address: { block: 'Block A', unit: '01.01' } });
     expect(await claimGuestCarts(apiClient, 'cus_1')).toEqual({ claimed: 2, forgotten: 1, kept: 0 });
     const { cartsByStall } = useCartStore.getState();
     expect(cartsByStall).toEqual({ [MORNING_STALL.id]: { cartId: customerCart, guestToken: null }, [LUNCH_STALL.id]: { cartId: lunchGuest, guestToken: null } });
-    expect((await fetchCart(apiClient, cartsByStall[MORNING_STALL.id])).items.map((i) => i.quantity)).toEqual([3]);
+    const merged = await fetchCart(apiClient, cartsByStall[MORNING_STALL.id]);
+    expect(merged.items.map((i) => i.quantity)).toEqual([3]);
+    expect(merged.fulfillment).toEqual({ mode: 'PICKUP', address: null, note: 'Lấy lúc 7 giờ' });
 
     // A network failure keeps the entry, token included, for the next try.
     useCartStore.getState().setCart('stl_later', 'cart_later', 'tok_later');
@@ -121,20 +128,21 @@ describe('customer cart and the claim (ADR-005 D1, D5)', () => {
   });
 });
 
-describe('toCart (PROVISIONAL, R10)', () => {
+describe('toCart (PROVISIONAL, backend ADR-056)', () => {
   it('reads whole VND amounts only and drops malformed lines', () => {
     const cart = toCart({
       id: 'c1',
       currencyCode: 'VND',
       completedAt: null,
       items: [
-        { id: 'l1', variantId: 'v1', title: 'A', quantity: 2, unitPrice: '45000.00', currencyCode: 'VND', thumbnail: 'http://x/a.jpg' },
+        { id: 'l1', variantId: 'v1', title: 'Ly lớn', productTitle: 'A', variantTitle: 'Ly lớn', quantity: 2, unitPrice: '45000.00', currencyCode: 'VND', thumbnail: 'http://x/a.jpg' },
         { id: 'l2', variantId: 'v2', title: 'B', quantity: 0, unitPrice: 1 },
         { id: 'l3', variantId: 'v3', title: 'C', quantity: 1, unitPrice: 4.5 },
       ],
       totals: { merchandiseSubtotal: 94500, total: '94500', totalsComplete: true, incompleteReasons: ['x', 3] },
     });
-    expect(cart.items.map((i) => [i.id, i.unitPrice, i.imageUrl])).toEqual([['l1', 45000, null], ['l3', null, null]]);
+    // Backend ADR-056 D2: the dish name is `productTitle`; `title` is the variant's when it has one.
+    expect(cart.items.map((i) => [i.id, i.title, i.unitPrice, i.imageUrl])).toEqual([['l1', 'A', 45000, null], ['l3', 'C', null, null]]);
     expect(cart).toMatchObject({ lineCount: 3, completed: false, totals: { subtotal: 94500, total: 94500, complete: true, incompleteReasons: ['x'] } });
     expect(toCart({ id: 'c2', currencyCode: 'USD', totals: { total: 5 } }).totals.total).toBeNull();
     expect(toCart({ id: 'c3', completedAt: '2026-11-24T00:00:00Z' }).completed).toBe(true);

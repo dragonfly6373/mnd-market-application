@@ -3,8 +3,8 @@
 // `POST|PATCH|DELETE /carts/{cartId}/line-items[/{lineItemId}]`, `POST /carts/{cartId}/claim`. Guest requests
 // carry `X-Cart-Token`; customer requests the buyer's session (sent by the API client).
 //
-// PROVISIONAL (R10, MARKET-REQ-2026-11-24-cart-read-lines): `GET /carts/{cartId}` with `items` and `totals`;
-// (R12, MARKET-REQ-2026-11-24-stall-checkout-details) with `fulfillment` and `paymentMethods`. toCart() is the
+// PROVISIONAL (approved, not built): `GET /carts/{cartId}` with `items`, `totals` and `paymentMethods`
+// (backend ADR-056, E07-T21, our R10), and `fulfillment` (backend ADR-058, E07-T22, our R12). toCart() is the
 // only reader of that shape. Every amount shown comes from the latest read (D3); the client
 // sends variant IDs and quantities only, never a price.
 import { useCallback, useEffect, useState } from 'react';
@@ -32,10 +32,10 @@ function vnd(value) {
 }
 
 /**
- * PROVISIONAL (R10): one cart read → `{ id, storeId, customerId, completed, items, lineCount, totals }`, or null.
+ * PROVISIONAL (backend ADR-056): one cart read → `{ id, storeId, customerId, completed, items, lineCount, totals }`, or null.
  * `items[]` is `{ id, productId, variantId, title, variantTitle, imageUrl, quantity, unitPrice }`; `totals` is
  * `{ subtotal, total, complete, incompleteReasons }`. Amounts in another currency are left out (phase 1 is VND).
- * R12: `fulfillment` is `{ mode, address: { block, unit } | null, note }` or null; `paymentMethods` lists the
+ * Backend ADR-058 D5: `fulfillment` is `{ mode, address: { block, unit } | null, note }` or null; `paymentMethods` lists the
  * known provider IDs the cart accepts (empty when the backend does not say).
  */
 export function toCart(raw) {
@@ -47,7 +47,8 @@ export function toCart(raw) {
       id: i.id,
       productId: text(i.productId) || null,
       variantId: i.variantId,
-      title: text(i.title),
+      // ADR-056 D2: `title` is the variant's title when it has one, so the dish name is `productTitle`.
+      title: text(i.productTitle) || text(i.title),
       variantTitle: text(i.variantTitle),
       imageUrl: /^https:\/\//.test(text(i.thumbnail)) ? text(i.thumbnail) : null,
       quantity: i.quantity,

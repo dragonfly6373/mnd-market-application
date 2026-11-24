@@ -2,21 +2,25 @@
 // prepare checkout with the payment method → complete into an order.
 // - Built (Cart SAD §9, §13; backend E07-T20): `POST /carts/{id}/checkout` `{providerId}` → snapshot with
 //   `paymentSession.id`; `POST …/checkout/reset`; `POST …/checkout/complete` `{sessionId}` → `{orderId, replayed}`.
-// - PROVISIONAL (R12, MARKET-REQ-2026-11-24-stall-checkout-details): `PUT /carts/{id}/fulfillment`
-//   `{mode, address {block, unit}, note}`, and the cart's `paymentMethods`.
+//   Its other `409`s (incomplete totals, a changed attempt) share one code, so the cart read tells them apart.
+// - PROVISIONAL (backend ADR-058, E07-T22, our R12; approved, not built): `PUT /carts/{id}/fulfillment`
+//   `{mode, address {block, unit}, note}`; until it is set, the totals list `fulfillment_missing`; `409
+//   fulfillmentModeUnavailable` at checkout; the cart's `paymentMethods` (ADR-056 D4).
 // - PROVISIONAL (backend E07-T19): `403 signInRequired`, `409 stallNotOperating` at checkout.
 // The address and note are the buyer's personal data: never logged or stored, only sent (SAD §12).
 import { useCallback, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ErrorKind } from '@mnd-market/api-client';
 import { useApiClient } from '../api/storefront-api.js';
-import { CART_TOKEN_HEADER, cartKeys } from '../carts/carts.js';
+import { CART_TOKEN_HEADER, cartKeys, fetchCart } from '../carts/carts.js';
 import { useCartStore } from '../stores/cart-store.js';
 
 export const PaymentMethod = Object.freeze({ COD: 'cod', VIETQR: 'vietqr_direct' });
 /** Until the backend lists a cart's methods (R12), a stall offers these (backend E07-T19), in this order (ADR-006 D3). */
 export const DEFAULT_PAYMENT_METHODS = Object.freeze([PaymentMethod.COD, PaymentMethod.VIETQR]);
 export const NOTE_MAX_LENGTH = 500;
+/** Backend ADR-058 D2: block and unit are at most 64 characters each. */
+export const ADDRESS_MAX_LENGTH = 64;
 
 /** Why an order was not placed, beyond field errors. */
 export const CheckoutProblem = Object.freeze({
@@ -42,7 +46,9 @@ export function toCheckoutDetails({ mode, block, unit, note, paymentMethod }, { 
   if (!modes.includes(mode)) fieldErrors.mode = 'Chọn cách nhận món.';
   const address = mode === 'SELF_DELIVERY' ? { block: text(block), unit: text(unit) } : null;
   if (address && !address.block) fieldErrors['address.block'] = 'Nhập block hoặc toà nhà.';
+  else if (address && address.block.length > ADDRESS_MAX_LENGTH) fieldErrors['address.block'] = `Block hoặc toà nhà tối đa ${ADDRESS_MAX_LENGTH} ký tự.`;
   if (address && !address.unit) fieldErrors['address.unit'] = 'Nhập số căn hộ.';
+  else if (address && address.unit.length > ADDRESS_MAX_LENGTH) fieldErrors['address.unit'] = `Số căn hộ tối đa ${ADDRESS_MAX_LENGTH} ký tự.`;
   const cleanNote = text(note);
   if (cleanNote.length > NOTE_MAX_LENGTH) fieldErrors.note = `Ghi chú tối đa ${NOTE_MAX_LENGTH} ký tự.`;
   if (!paymentMethods.includes(paymentMethod)) fieldErrors.providerId = 'Chọn cách thanh toán.';
@@ -52,8 +58,17 @@ export function toCheckoutDetails({ mode, block, unit, note, paymentMethod }, { 
 const headersFor = (entry) => (entry.guestToken ? { [CART_TOKEN_HEADER]: entry.guestToken } : undefined);
 const cartPath = (entry) => `/carts/${encodeURIComponent(entry.cartId)}`;
 
-/** A `409` that a reset can clear: the attempt was prepared with another total or method (Cart SAD §9). */
-const changedAttempt = (error) => error?.kind === ErrorKind.CONFLICT && !error.hasCode?.('stallNotOperating') && !error.hasCode?.('fulfillmentRequired') && !error.hasCode?.('incompleteTotals');
+const NAMED_CONFLICTS = ['stallNotOperating', 'fulfillmentModeUnavailable', 'cartCompleted'];
+/** A `409` from preparing without a code of its own: incomplete totals, or a changed earlier attempt. */
+const unnamedConflict = (error) => error?.kind === ErrorKind.CONFLICT && !NAMED_CONFLICTS.some((code) => error.hasCode?.(code));
+
+/** Why the totals stop checkout, as a problem; reasons stay internal, never shown raw. */
+class IncompleteCart extends Error {
+  constructor(reasons) {
+    super('The cart totals are incomplete');
+    this.reasons = reasons;
+  }
+}
 
 async function prepare(apiClient, entry, providerId) {
   const { data } = await apiClient.post(`${cartPath(entry)}/checkout`, { providerId }, { headers: headersFor(entry) });
@@ -75,7 +90,10 @@ export async function placeOrder(apiClient, { stallId, entry, details, providerI
     try {
       sessionId = await prepare(apiClient, entry, providerId);
     } catch (error) {
-      if (!changedAttempt(error)) throw error;
+      if (!unnamedConflict(error)) throw error;
+      // Incomplete totals cannot be reset away (the cart read lists why, ADR-056 D3); a changed attempt can.
+      const cart = await fetchCart(apiClient, entry);
+      if (cart && !cart.totals.complete) throw new IncompleteCart(cart.totals.incompleteReasons);
       await apiClient.post(`${cartPath(entry)}/checkout/reset`, {}, { headers: headersFor(entry) });
       sessionId = await prepare(apiClient, entry, providerId);
     }
@@ -104,12 +122,14 @@ const BACKEND_FIELD_COPY = Object.freeze({
   note: `Ghi chú tối đa ${NOTE_MAX_LENGTH} ký tự.`,
   providerId: 'Gian hàng không nhận cách thanh toán này.',
 });
+const MODE_UNAVAILABLE = 'Gian hàng không còn nhận cách này. Chọn cách nhận món khác.';
 
 /** A failure → `{ problem, fieldErrors, error }` for the form (ADR-006 D8). */
 export function toCheckoutProblem(error) {
+  if (error instanceof IncompleteCart) return { problem: error.reasons.includes('fulfillment_missing') ? CheckoutProblem.DETAILS_REQUIRED : CheckoutProblem.CART_CHANGED };
   if (error?.hasCode?.('signInRequired')) return { problem: CheckoutProblem.SIGN_IN_REQUIRED };
   if (error?.hasCode?.('stallNotOperating')) return { problem: CheckoutProblem.STALL_NOT_OPERATING };
-  if (error?.hasCode?.('fulfillmentRequired')) return { problem: CheckoutProblem.DETAILS_REQUIRED };
+  if (error?.hasCode?.('fulfillmentModeUnavailable')) return { problem: CheckoutProblem.INVALID, fieldErrors: { mode: MODE_UNAVAILABLE } };
   if (error?.kind === ErrorKind.CONFLICT) return { problem: CheckoutProblem.CART_CHANGED, error };
   const fieldErrors = Object.fromEntries(Object.entries(error?.kind === ErrorKind.VALIDATION ? error.fieldErrors : {}).map(([field, message]) => [field, BACKEND_FIELD_COPY[field] ?? message]));
   if (Object.keys(fieldErrors).length) return { problem: CheckoutProblem.INVALID, fieldErrors };

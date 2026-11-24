@@ -1,7 +1,7 @@
 // The checkout form (Storefront SAD §4 J5; ADR-006 D1, D3, D8). Presentational: the app's checkout page owns
 // the cart read and the calls (shared-logic useCheckout) and passes values, errors, and callbacks in. The
 // address and note it holds are the buyer's personal data: kept in this form's state only, never stored.
-import { NOTE_MAX_LENGTH, PaymentMethod } from '@mnd-market/shared-logic';
+import { ADDRESS_MAX_LENGTH, NOTE_MAX_LENGTH, PaymentMethod } from '@mnd-market/shared-logic';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from './Icon.jsx';
 
@@ -109,14 +109,14 @@ export function CheckoutForm({ stall, initial = {}, paymentMethods, onSubmit, fi
             <label htmlFor={ids.block} className="field__label">
               Block hoặc toà nhà
             </label>
-            <input id={ids.block} data-field="address.block" className="field__input" value={values.block} onChange={(e) => set('block')(e.target.value)} autoComplete="off" required aria-invalid={Boolean(fieldErrors['address.block'])} aria-describedby={errorId('address.block')} disabled={pending} />
+            <input id={ids.block} data-field="address.block" className="field__input" maxLength={ADDRESS_MAX_LENGTH} value={values.block} onChange={(e) => set('block')(e.target.value)} autoComplete="off" required aria-invalid={Boolean(fieldErrors['address.block'])} aria-describedby={errorId('address.block')} disabled={pending} />
             <FieldError id={errorId('address.block')} message={fieldErrors['address.block']} />
           </div>
           <div className="field">
             <label htmlFor={ids.unit} className="field__label">
               Số căn hộ
             </label>
-            <input id={ids.unit} data-field="address.unit" className="field__input" value={values.unit} onChange={(e) => set('unit')(e.target.value)} autoComplete="off" required aria-invalid={Boolean(fieldErrors['address.unit'])} aria-describedby={errorId('address.unit')} disabled={pending} />
+            <input id={ids.unit} data-field="address.unit" className="field__input" maxLength={ADDRESS_MAX_LENGTH} value={values.unit} onChange={(e) => set('unit')(e.target.value)} autoComplete="off" required aria-invalid={Boolean(fieldErrors['address.unit'])} aria-describedby={errorId('address.unit')} disabled={pending} />
             <FieldError id={errorId('address.unit')} message={fieldErrors['address.unit']} />
           </div>
         </fieldset>

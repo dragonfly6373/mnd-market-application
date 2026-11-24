@@ -1,0 +1,164 @@
+import { createQueryClient, createStorefrontApiClient, toClusterSummary, useCartStore, useClusterStore, useSessionStore } from '@mnd-market/shared-logic';
+import { MOCK_CLUSTERS, createStorefrontMockFetch } from '@mnd-market/shared-logic/mocks';
+import { axeViolations } from '@mnd-market/ui/testing';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../app/App.jsx';
+import { routes } from '../app/routes.jsx';
+
+// Checkout (E02-T06, ADR-006) against the cart mock: built prepare and completion; provisional R12 details
+// and E07-T19 rules. 12:30: the lunch stall (delivery only) is open.
+const LUNCH = new Date('2026-11-23T12:30:00+07:00');
+const json = (data, status = 200) => new Response(JSON.stringify({ data, meta: null, errors: [] }), { status, headers: { 'Content-Type': 'application/json' } });
+
+let clock;
+function renderAt(path, { mock, signIn, callbackUrl, intercept } = {}) {
+  const calls = [];
+  const fetchImpl = vi.fn(async (url, init) => {
+    const u = new URL(String(url), 'http://x');
+    calls.push({ method: init.method ?? 'GET', path: u.pathname, body: init.body ? JSON.parse(init.body) : null });
+    return (await intercept?.(u)) ?? mock(url, init);
+  });
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  const view = render(
+    <App router={router} queryClient={createQueryClient({ queries: { retryDelay: 0 } })} apiClient={createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl })} signIn={signIn} callbackUrl={callbackUrl} />,
+  );
+  return { ...view, router, calls };
+}
+
+async function addLunchDish(user, mock) {
+  const view = renderAt('/stalls/stl_mock_lunch', { mock });
+  await user.click(await screen.findByRole('button', { name: 'Thêm Cơm gà xối mỡ vào giỏ' }));
+  await screen.findByText(/Đã thêm Cơm gà xối mỡ vào giỏ/);
+  view.unmount();
+}
+
+const signedIn = () => {
+  useSessionStore.getState().signIn('id-token-1');
+  useSessionStore.getState().setCustomerId('cus_1');
+};
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  clock = LUNCH;
+  vi.setSystemTime(LUNCH);
+  localStorage.clear();
+  sessionStorage.clear();
+  useCartStore.setState(useCartStore.getInitialState(), true);
+  useSessionStore.setState(useSessionStore.getInitialState(), true);
+  useClusterStore.setState(useClusterStore.getInitialState(), true);
+  useClusterStore.getState().selectCluster(toClusterSummary(MOCK_CLUSTERS[0]));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('buyer-web checkout (ADR-006)', () => {
+  it('signed in: from the cart to the order, saving the details, preparing, and completing once', async () => {
+    const user = userEvent.setup();
+    const mock = createStorefrontMockFetch({ now: () => clock });
+    signedIn();
+    await addLunchDish(user, mock);
+
+    const { router, calls, container } = renderAt('/cart', { mock });
+    await user.click(await screen.findByRole('link', { name: 'Đặt hàng' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Đặt hàng' })).toBeTruthy();
+    // The lunch stall delivers only: that mode is chosen; nothing is paid yet.
+    expect(screen.getByRole('radio', { name: 'Giao tận nơi' }).checked).toBe(true);
+    expect(screen.getByRole('radio', { name: 'Tiền mặt khi nhận hàng' }).checked).toBe(false);
+    expect(await axeViolations(container)).toEqual([]);
+
+    // Client checks first, in Vietnamese, focusing the first field.
+    await user.click(screen.getByRole('button', { name: 'Đặt hàng' }));
+    expect(screen.getByText('Nhập block hoặc toà nhà.')).toBeTruthy();
+    expect(screen.getByText('Chọn cách thanh toán.')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Block hoặc toà nhà' }));
+    expect(calls.some((c) => c.path.endsWith('/fulfillment'))).toBe(false);
+
+    await user.type(screen.getByRole('textbox', { name: 'Block hoặc toà nhà' }), 'Block A2');
+    await user.type(screen.getByRole('textbox', { name: 'Số căn hộ' }), '04.12');
+    await user.click(screen.getByRole('radio', { name: 'Tiền mặt khi nhận hàng' }));
+    await user.click(screen.getByRole('button', { name: 'Đặt hàng' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Đặt hàng thành công' })).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/orders/order_mock_1/payment');
+    const checkoutCalls = calls.filter((c) => c.method !== 'GET').map((c) => [c.method, c.path, c.body]);
+    expect(checkoutCalls).toEqual([
+      ['PUT', '/api/carts/cart_mock_1/fulfillment', { mode: 'SELF_DELIVERY', address: { block: 'Block A2', unit: '04.12' } }],
+      ['POST', '/api/carts/cart_mock_1/checkout', { providerId: 'cod' }],
+      ['POST', '/api/carts/cart_mock_1/checkout/complete', { sessionId: expect.stringMatching(/^ps_mock_/) }],
+    ]);
+    expect(useCartStore.getState().entryFor('stl_mock_lunch')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Giỏ hàng' })).toBeTruthy();
+    // The address was sent, never stored.
+    expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toMatch(/Block A2|04\.12/);
+  });
+
+  it('as a guest: sign-in on 403 signInRequired, then back on the filled form with the payment choice, and one order', async () => {
+    const user = userEvent.setup();
+    const mock = createStorefrontMockFetch({ now: () => clock });
+    await addLunchDish(user, mock);
+
+    const available = { available: true, start: vi.fn(() => new Promise(() => {})), clearStale: vi.fn(), complete: vi.fn() };
+    const first = renderAt('/checkout', { mock, signIn: available });
+    await user.type(await screen.findByRole('textbox', { name: 'Block hoặc toà nhà' }), 'Block B1');
+    await user.type(screen.getByRole('textbox', { name: 'Số căn hộ' }), '12.03');
+    await user.type(screen.getByRole('textbox', { name: 'Ghi chú cho gian hàng (không bắt buộc)' }), 'Gọi trước khi giao');
+    await user.click(screen.getByRole('radio', { name: 'Chuyển khoản VietQR' }));
+    await user.click(screen.getByRole('button', { name: 'Đặt hàng' }));
+    expect(await screen.findByText('Đăng nhập để đặt món. Giỏ hàng và thông tin nhận món của bạn được giữ lại.')).toBeTruthy();
+    expect(first.router.state.location).toMatchObject({ pathname: '/sign-in', search: '?returnTo=%2Fcheckout%3Fpayment%3Dvietqr_direct' });
+    first.unmount();
+
+    // The redirect comes back: login, customer, claim, then /checkout with the saved details.
+    const signIn = { available: true, start: vi.fn(), clearStale: vi.fn(), complete: vi.fn(async () => ({ idToken: 'id-token-1', returnTo: '/checkout?payment=vietqr_direct' })) };
+    const intercept = (u) => {
+      if (u.pathname === '/api/auth/login') return json({ state: 'AUTHENTICATED', sessionToken: null, deviceToken: null, phoneVerificationRequired: true });
+      if (u.pathname === '/api/me/customer') return json({ id: 'cus_1' }, 201);
+      return undefined;
+    };
+    const second = renderAt('/auth/callback', { mock, signIn, callbackUrl: 'http://localhost/auth/callback?code=c&state=s', intercept });
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Block hoặc toà nhà' }).value).toBe('Block B1'));
+    await waitFor(() => expect(useCartStore.getState().entryFor('stl_mock_lunch')?.guestToken).toBeNull());
+    expect(screen.getByRole('textbox', { name: 'Số căn hộ' }).value).toBe('12.03');
+    expect(screen.getByRole('textbox', { name: 'Ghi chú cho gian hàng (không bắt buộc)' }).value).toBe('Gọi trước khi giao');
+    expect(screen.getByRole('radio', { name: 'Chuyển khoản VietQR' }).checked).toBe(true);
+    // Nothing is submitted for the buyer.
+    expect(second.calls.filter((c) => c.path.endsWith('/checkout/complete'))).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'Đặt hàng' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Đặt hàng thành công' })).toBeTruthy();
+    expect(second.calls.filter((c) => c.path.endsWith('/checkout')).map((c) => c.body)).toEqual([{ providerId: 'vietqr_direct' }]);
+    expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toMatch(/Block B1|12\.03|Gọi trước/);
+  });
+
+  it('explains a stall that closed before the order, and runs one submission at a time', async () => {
+    const user = userEvent.setup();
+    const mock = createStorefrontMockFetch({ now: () => clock });
+    signedIn();
+    await addLunchDish(user, mock);
+    // Hold the details request open, so a second click lands while the first submission runs.
+    let release;
+    const held = new Promise((resolve) => {
+      release = resolve;
+    });
+    const intercept = async (u) => (u.pathname.endsWith('/fulfillment') ? held.then(() => undefined) : undefined);
+    const { calls } = renderAt('/checkout', { mock, intercept });
+    await user.type(await screen.findByRole('textbox', { name: 'Block hoặc toà nhà' }), 'A');
+    await user.type(screen.getByRole('textbox', { name: 'Số căn hộ' }), '1');
+    await user.click(screen.getByRole('radio', { name: 'Tiền mặt khi nhận hàng' }));
+    clock = new Date('2026-11-23T14:30:00+07:00');
+    const submitButton = screen.getByRole('button', { name: 'Đặt hàng' });
+    await user.click(submitButton);
+    await user.click(submitButton);
+    expect(screen.getByRole('button', { name: 'Đang đặt hàng…' }).disabled).toBe(true);
+    release();
+    expect(await screen.findByText('Gian hàng chưa mở bán')).toBeTruthy();
+    expect(calls.filter((c) => c.path.endsWith('/fulfillment'))).toHaveLength(1);
+    expect(useCartStore.getState().entryFor('stl_mock_lunch')).not.toBeNull();
+  });
+});

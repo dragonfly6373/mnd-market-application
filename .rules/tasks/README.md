@@ -7,7 +7,7 @@
 | # | Epic | Status | Phase | Depends on |
 |---|---|---|---|---|
 | 01 | [Monorepo Foundation](completed/01-monorepo-foundation.md) | COMPLETE (2026-11-23) | A | ADR-001 (approved) |
-| 02 | [Buyer Journey](02-buyer-journey.md) | APPROVED (2026-11-23); revised for ADR-003 (approved 2026-11-23) | B, C | Epic 01 (complete); backend E19-T02, E19-T04, E07-T18..T20, E08-T15, E06-T13 (Phase B); E02-T25, E08-T06-B, E19-T11, E15-T04/T08, E08-T16, E02-T28, E19-T12 (Phase C); R10, R11 pending |
+| 02 | [Buyer Journey](02-buyer-journey.md) | APPROVED (2026-11-23); revised for ADR-003 (approved 2026-11-23) | B, C | Epic 01 (complete); backend E19-T02, E19-T04, E07-T18..T20, E08-T15, E06-T13 (Phase B); E02-T25, E08-T06-B, E19-T11, E15-T04/T08, E08-T16, E02-T28, E19-T12 (Phase C); R10, R11, R12 pending |
 
 Plan: [storefront-plan.md](../plans/storefront-plan.md).
 
@@ -26,6 +26,7 @@ Plan: [storefront-plan.md](../plans/storefront-plan.md).
 | R9 | `MARKET-REQ-2026-11-24-storefront-key-header.md` | E02-T08: the built backend reads the key only from `Authorization: Bearer pk_…`, not `X-API-Key` as documented and as our client sends (ADR-003 D2); anonymous calls get no credential | Accepted: backend ADR-053 D1–D5 (2026-11-24): `X-API-Key` carries a publishable key, a person's bearer wins when both are sent, CORS allows `X-API-Key` and `X-Cart-Token`; our client already complies (ADR-003 D2 stands); backend E02-T27 (active) and E10-T04-B (backlog); file deleted |
 | R10 | `MARKET-REQ-2026-11-24-cart-read-lines.md` | E02-T04 real contract: `GET /carts/{cartId}` with items and totals (provisional mock until accepted); E02-T08 | Pending (E02-T04, user decision 2026-11-24) |
 | R11 | `MARKET-REQ-2026-11-24-listing-variants.md` | E02-T04 real contract: orderable `variants` on listing items (provisional mock until accepted); E02-T08 | Pending (E02-T04, user decision 2026-11-24) |
+| R12 | `MARKET-REQ-2026-11-24-stall-checkout-details.md` | E02-T06 real contract: fulfillment mode, block and unit, note, and offered payment methods on the cart (provisional mock until accepted); E02-T08 | Pending (E02-T06, user decision 2026-11-24) |
 
 Check each outcome in the backend `adr/INDEX.md` at session start when a dependent task is next. The R1–R5 outcomes are adopted by [ADR-003](../adr/003-backend-storefront-contracts.md) (approved 2026-11-23); each Epic 02 task then names its backend tasks.
 

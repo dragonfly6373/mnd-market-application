@@ -85,7 +85,8 @@
 
 .home,
 .stall-page,
-.cart-page {
+.cart-page,
+.checkout-page {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -295,4 +296,33 @@
   font-weight: var(--font-weight-bold);
   line-height: 1.25rem;
   text-align: center;
+}
+
+.cart-page__checkout {
+  align-self: stretch;
+}
+
+.checkout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.checkout__summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.checkout__notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-warning);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
 }

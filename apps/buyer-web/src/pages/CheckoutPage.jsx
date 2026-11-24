@@ -1,0 +1,120 @@
+// Checkout (Storefront SAD §4 J5; ADR-006). The current stall's cart, a short summary, then the form. The
+// details are saved on the backend cart before checkout (R12), so after the sign-in redirect the form opens
+// with them again; the payment choice comes back in `?payment=` (D3, D5).
+import {
+  CheckoutProblem,
+  formatVnd,
+  offeredPaymentMethods,
+  signInPath,
+  toCheckoutDetails,
+  useCart,
+  useCheckout,
+  useStall,
+} from '@mnd-market/shared-logic';
+import { CheckoutForm, EmptyState, ErrorState, LoadingState } from '@mnd-market/ui';
+import { useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { usePageTitle } from '../app/use-page-title.js';
+
+export function CheckoutPage() {
+  usePageTitle('Đặt hàng');
+  const cart = useCart();
+  const stall = useStall(cart.stallId);
+  const [searchParams] = useSearchParams();
+
+  const empty = (
+    <EmptyState
+      icon="cart-outline"
+      title="Giỏ hàng trống"
+      description="Chọn món ở một gian hàng để đặt hàng."
+      action={
+        <Link to="/" className="button button--primary">
+          Về trang chủ
+        </Link>
+      }
+    />
+  );
+  let body;
+  if (!cart.entry) body = empty;
+  else if (cart.isPending || stall.isPending) body = <LoadingState label="Đang tải giỏ hàng…" />;
+  else if (!cart.data || !stall.data) body = <ErrorState error={cart.error ?? stall.error} onRetry={() => (cart.error ? cart.refetch() : stall.refetch())} />;
+  else if (cart.data.items.length === 0) body = empty;
+  else body = <Checkout key={cart.data.id} cart={cart.data} entry={cart.entry} stall={stall.data} payment={searchParams.get('payment')} />;
+
+  return (
+    <section className="page checkout-page" aria-labelledby="checkout-title">
+      <h1 id="checkout-title" className="page__title">
+        Đặt hàng
+      </h1>
+      {body}
+    </section>
+  );
+}
+
+function Checkout({ cart, entry, stall, payment }) {
+  const navigate = useNavigate();
+  const { submit, pending, outcome } = useCheckout({ stallId: stall.id, entry });
+  const [clientErrors, setClientErrors] = useState({});
+  const paymentMethods = offeredPaymentMethods(cart);
+  const saved = cart.fulfillment;
+
+  const onSubmit = async (values) => {
+    const { body, fieldErrors } = toCheckoutDetails(values, { modes: stall.fulfillmentModes, paymentMethods });
+    setClientErrors(fieldErrors);
+    if (Object.keys(fieldErrors).length) return;
+    const result = await submit({ details: body, providerId: values.paymentMethod });
+    if (result.ok) navigate(`/orders/${encodeURIComponent(result.orderId)}/payment`, { replace: true });
+    else if (result.problem === CheckoutProblem.SIGN_IN_REQUIRED) navigate(signInPath(`/checkout?payment=${encodeURIComponent(values.paymentMethod)}`));
+  };
+
+  const fieldErrors = { ...(outcome?.fieldErrors ?? {}), ...clientErrors };
+  return (
+    <div className="checkout">
+      <div className="checkout__summary">
+        <p>
+          Món của <strong>{stall.name}</strong>
+        </p>
+        <p>
+          {cart.lineCount} món
+          {cart.totals.total !== null && (
+            <>
+              {' · Tổng cộng '}
+              <strong>{formatVnd(cart.totals.total)}</strong>
+            </>
+          )}
+        </p>
+        <Link to="/cart">Sửa giỏ hàng</Link>
+      </div>
+      <CheckoutForm
+        stall={stall}
+        paymentMethods={paymentMethods}
+        initial={{ mode: saved?.mode, block: saved?.address?.block, unit: saved?.address?.unit, note: saved?.note, paymentMethod: payment }}
+        onSubmit={onSubmit}
+        fieldErrors={fieldErrors}
+        pending={pending}
+        notice={<CheckoutNotice outcome={outcome} />}
+      />
+    </div>
+  );
+}
+
+/** ADR-006 D8: problems that are not about one field. */
+function CheckoutNotice({ outcome }) {
+  switch (outcome?.problem) {
+    case CheckoutProblem.STALL_NOT_OPERATING:
+      return <ErrorState title="Gian hàng chưa mở bán" description="Bạn có thể đặt món trong giờ mở cửa của gian hàng." />;
+    case CheckoutProblem.CART_CHANGED:
+      return (
+        <div className="checkout__notice" role="alert">
+          <p>Giỏ hàng cần cập nhật trước khi đặt hàng.</p>
+          <Link to="/cart">Xem lại giỏ hàng</Link>
+        </div>
+      );
+    case CheckoutProblem.DETAILS_REQUIRED:
+      return <ErrorState title="Chưa chọn cách nhận món" description="Chọn giao tận nơi hoặc tự đến lấy rồi đặt hàng lại." />;
+    case CheckoutProblem.FAILED:
+      return <ErrorState error={outcome.error} />;
+    default:
+      return null;
+  }
+}

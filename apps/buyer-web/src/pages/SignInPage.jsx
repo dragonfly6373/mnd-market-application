@@ -59,6 +59,12 @@ export function SignInPage() {
               <span>Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</span>
             </p>
           )}
+          {returnTo.startsWith('/checkout') && (
+            <p className="sign-in__notice" role="status">
+              <Icon name="information-outline" />
+              <span>Đăng nhập để đặt món. Giỏ hàng và thông tin nhận món của bạn được giữ lại.</span>
+            </p>
+          )}
           <p>Đăng nhập bằng tài khoản Google để đặt món và theo dõi đơn hàng.</p>
           <button type="button" className="button button--primary sign-in__button" onClick={start} disabled={leaving}>
             <Icon name={leaving ? 'loading' : 'account-circle-outline'} className={leaving ? 'mdi-spin' : undefined} />

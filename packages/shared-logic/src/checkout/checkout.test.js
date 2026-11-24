@@ -1,0 +1,128 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createStorefrontApiClient } from '../api/storefront-api.js';
+import { addToStallCart, fetchCart } from '../carts/carts.js';
+import { createStorefrontMockFetch } from '../mocks/index.js';
+import { useCartStore } from '../stores/cart-store.js';
+import { useSessionStore } from '../stores/session-store.js';
+import { CheckoutProblem, DEFAULT_PAYMENT_METHODS, offeredPaymentMethods, placeOrder, toCheckoutDetails } from './checkout.js';
+
+// ADR-006 against the cart mock (built prepare, reset, complete with replay; provisional R12 and E07-T19), 12:30.
+const LUNCH = new Date('2026-11-23T12:30:00+07:00');
+const CLUSTER = { id: 'cl_mock_ehome3', salesChannelId: 'sc_mock_ehome3', regionId: 'reg_mock_vn' };
+const LUNCH_STALL = { id: 'stl_mock_lunch', storeId: 'st_mock_lunch', name: 'Cơm Nhà Lan' };
+const DELIVERY = { mode: 'SELF_DELIVERY', address: { block: 'Block A2', unit: '04.12' }, note: 'Gọi trước khi giao' };
+
+function client({ now = () => LUNCH, wrap } = {}) {
+  const mock = createStorefrontMockFetch({ now });
+  const fetchImpl = vi.fn(wrap ? wrap(mock) : mock);
+  const calls = () => fetchImpl.mock.calls.map(([url, init]) => `${init.method ?? 'GET'} ${new URL(String(url), 'http://x').pathname}`);
+  return { apiClient: createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl }), calls, fetchImpl };
+}
+
+async function signedInCartWithLine(apiClient) {
+  useSessionStore.getState().signIn('id-token-1');
+  useSessionStore.getState().setCustomerId('cus_1');
+  await addToStallCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER, variantId: 'var_mock_07_1', quantity: 2 });
+  return useCartStore.getState().entryFor(LUNCH_STALL.id);
+}
+
+beforeEach(() => {
+  useCartStore.setState(useCartStore.getInitialState(), true);
+  useSessionStore.setState(useSessionStore.getInitialState(), true);
+});
+
+describe('placeOrder (ADR-006 D6, D7)', () => {
+  it('saves the details on the cart, prepares with the method, completes, and forgets the cart', async () => {
+    const { apiClient, calls } = client();
+    const entry = await signedInCartWithLine(apiClient);
+    const before = calls().length;
+    expect(await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'cod' })).toEqual({ ok: true, orderId: 'order_mock_1' });
+    expect(calls().slice(before)).toEqual(['PUT /api/carts/cart_mock_1/fulfillment', 'POST /api/carts/cart_mock_1/checkout', 'POST /api/carts/cart_mock_1/checkout/complete']);
+    expect(useCartStore.getState().entryFor(LUNCH_STALL.id)).toBeNull();
+  });
+
+  it('keeps the details on the backend cart, so they can be read back (R12)', async () => {
+    const { apiClient } = client();
+    const entry = await signedInCartWithLine(apiClient);
+    await apiClient.put(`/carts/${entry.cartId}/fulfillment`, DELIVERY);
+    const cart = await fetchCart(apiClient, entry);
+    expect(cart.fulfillment).toEqual({ mode: 'SELF_DELIVERY', address: { block: 'Block A2', unit: '04.12' }, note: 'Gọi trước khi giao' });
+    expect(offeredPaymentMethods(cart)).toEqual(['cod', 'vietqr_direct']);
+    expect(offeredPaymentMethods({ paymentMethods: [] })).toEqual(DEFAULT_PAYMENT_METHODS);
+  });
+
+  it('resets once when an earlier attempt used another method', async () => {
+    const { apiClient, calls } = client();
+    const entry = await signedInCartWithLine(apiClient);
+    await apiClient.put(`/carts/${entry.cartId}/fulfillment`, DELIVERY);
+    await apiClient.post(`/carts/${entry.cartId}/checkout`, { providerId: 'cod' });
+    const before = calls().length;
+    expect(await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'vietqr_direct' })).toMatchObject({ ok: true });
+    expect(calls().slice(before)).toEqual([
+      'PUT /api/carts/cart_mock_1/fulfillment',
+      'POST /api/carts/cart_mock_1/checkout',
+      'POST /api/carts/cart_mock_1/checkout/reset',
+      'POST /api/carts/cart_mock_1/checkout',
+      'POST /api/carts/cart_mock_1/checkout/complete',
+    ]);
+  });
+
+  it('retries completion after a network failure with the same session, and gets one order (E07-T20 replay)', async () => {
+    let dropFirstCompletion = true;
+    const sessions = [];
+    const wrap = (mock) => async (url, init) => {
+      if (String(url).endsWith('/checkout/complete')) {
+        sessions.push(JSON.parse(init.body).sessionId);
+        const response = await mock(url, init);
+        // The order is created, but the answer is lost on the way back.
+        if (dropFirstCompletion) {
+          dropFirstCompletion = false;
+          throw new TypeError('Failed to fetch');
+        }
+        return response;
+      }
+      return mock(url, init);
+    };
+    const { apiClient } = client({ wrap });
+    const entry = await signedInCartWithLine(apiClient);
+    expect(await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'cod' })).toEqual({ ok: true, orderId: 'order_mock_1' });
+    expect(sessions).toHaveLength(2);
+    expect(new Set(sessions).size).toBe(1);
+  });
+
+  it('reports sign-in required for a guest cart, and a closed stall (E07-T19, provisional)', async () => {
+    const { apiClient } = client();
+    await addToStallCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER, variantId: 'var_mock_07_1' });
+    const guest = useCartStore.getState().entryFor(LUNCH_STALL.id);
+    expect(await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry: guest, details: { mode: 'SELF_DELIVERY', address: { block: 'A', unit: '1' } }, providerId: 'cod' })).toEqual({ ok: false, problem: CheckoutProblem.SIGN_IN_REQUIRED });
+    expect(useCartStore.getState().entryFor(LUNCH_STALL.id)).toEqual(guest);
+
+    let now = LUNCH;
+    const later = client({ now: () => now });
+    const entry = await signedInCartWithLine(later.apiClient);
+    now = new Date('2026-11-23T14:30:00+07:00');
+    expect(await placeOrder(later.apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'cod' })).toEqual({ ok: false, problem: CheckoutProblem.STALL_NOT_OPERATING });
+  });
+
+  it('returns the backend field errors by field', async () => {
+    const { apiClient } = client();
+    const entry = await signedInCartWithLine(apiClient);
+    const result = await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: { mode: 'PICKUP' }, providerId: 'cod' });
+    expect(result).toEqual({ ok: false, problem: CheckoutProblem.INVALID, fieldErrors: { mode: 'Gian hàng không nhận cách này. Chọn cách nhận món khác.' } });
+  });
+});
+
+describe('toCheckoutDetails (client checks)', () => {
+  const options = { modes: ['SELF_DELIVERY', 'PICKUP'] };
+  it('builds the R12 body and checks required fields in Vietnamese', () => {
+    expect(toCheckoutDetails({ mode: 'SELF_DELIVERY', block: ' A2 ', unit: '04.12', note: '  ', paymentMethod: 'cod' }, options)).toEqual({ body: { mode: 'SELF_DELIVERY', address: { block: 'A2', unit: '04.12' } }, fieldErrors: {} });
+    expect(toCheckoutDetails({ mode: 'PICKUP', block: 'ignored', note: 'Lấy lúc 7 giờ', paymentMethod: 'vietqr_direct' }, options)).toEqual({ body: { mode: 'PICKUP', note: 'Lấy lúc 7 giờ' }, fieldErrors: {} });
+    expect(toCheckoutDetails({ mode: 'SELF_DELIVERY', block: '', unit: ' ', note: 'x'.repeat(501), paymentMethod: '' }, options).fieldErrors).toEqual({
+      'address.block': 'Nhập block hoặc toà nhà.',
+      'address.unit': 'Nhập số căn hộ.',
+      note: 'Ghi chú tối đa 500 ký tự.',
+      providerId: 'Chọn cách thanh toán.',
+    });
+    expect(toCheckoutDetails({ mode: 'PICKUP', paymentMethod: 'cod' }, { modes: ['SELF_DELIVERY'] }).fieldErrors).toEqual({ mode: 'Chọn cách nhận món.' });
+  });
+});

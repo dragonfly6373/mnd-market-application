@@ -7,7 +7,7 @@
 - **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D5, D6; [ADR-003](../../adr/003-backend-storefront-contracts.md) D2; [ADR-004](../../adr/004-web-sign-in-session.md) D7 (guest cart claim); [ADR-005](../../adr/005-cart-client-contract.md) D1–D8 (approved 2026-11-24); [SAD](../../specs/02-1_SAD_Storefront.md) §4 J4, §5, §6
 - **Backend Contracts:** `/carts` routes (built; guest carts with `X-Cart-Token`); guest cart claim `POST /carts/{cartId}/claim` (built, backend E07-T05); stall cart rules backend E07-T19 (approved, not built; [backend ADR-048](../../backend-api/adr/048-market-buyer-storefront-client.md) D7). **Blockers for the real contract:** R10 `MARKET-REQ-2026-11-24-cart-read-lines.md` and R11 `MARKET-REQ-2026-11-24-listing-variants.md` (pending; provisional mocks), R9 (key header)
 - **Prerequisites:** E02-T03 (approved 2026-11-23, `0261e1d`); E02-T05 for the claim (approved 2026-11-24, `2e84b99`)
-- **Status:** ready for review
+- **Status:** approved (2026-11-24)
 
 ## Objective
 Guest and customer carts per stall, created in the selected cluster's `salesChannelId`; add, change quantity, remove; totals only from the backend; the ADR-001 D6 stall-switch dialog through `useConfirm` (`@mnd-market/ui`) with `needsStallSwitchConfirmation`. Cart IDs and the guest cart token kept per SAD §5.1/§12. When the session's `customerId` becomes available (E02-T05), claim each guest cart held (ADR-004 D7). Excludes checkout.
@@ -189,3 +189,11 @@ Guest and customer carts per stall, created in the selected cluster's `salesChan
   - mutation: dropping the cluster-wide "operating at `at`" filter fails 6 tests, then reverted;
   - `git diff --check` clean.
 - **Next:** user review of E02-T04.
+
+### 2026-11-24 (Session 1, close)
+- **Approved:** by the user on 2026-11-24 ("Approve E02-T04"). Commits `20b53a1` (cart) and `ff4b1a7` (listings mock aligned with backend ADR-051).
+- **Open after close:**
+  - R10 (cart read with lines and totals) and R11 (listing variants) are pending; `toCart()` and `toListingCard()` are checked against the answers.
+  - Backend E07-T19 defines the real stall refusal codes (`stallNotOperating`, `signInRequired`); E02-T06 uses `signInRequired`.
+  - The real backend run belongs to E02-T08 (after E02-T27 and E10-T04-B for the key header).
+- **Next:** none; the user selected E02-T06.

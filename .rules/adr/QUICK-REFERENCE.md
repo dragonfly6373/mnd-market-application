@@ -16,6 +16,7 @@
 | Backend answers | R1–R5 accepted, not built | One storefront key in config; Google sign-in at checkout; Zalo sign-in with optional phone; `buyerStatus` wording; Mini App `openChat`, web hint; Web Push on the web only | Backend ADR-048–050 | 003 D1–D8 (APPROVED) |
 | Web sign-in | Backend OIDC issuer, in-memory session | `oidc-client-ts` redirect with PKCE; bearer = `sessionToken` or the ID token; then `POST /me/customer`; device OTP and TOTP only explained; a reload signs out | Backend contract as built; no token in storage | 004 D1–D8 (APPROVED) |
 | Cart client | One cart per stall on the built routes | Guest token stored with the cart ID (cart store v2); cart read with items and totals (R10); variants from listings (R11); claim at sign-in | The token must survive the sign-in redirect; the backend owns amounts | 005 D1–D8 (APPROVED) |
+| Checkout | Details on the backend cart, then prepare and complete | `PUT /carts/{id}/fulfillment` (R12, provisional) → `POST …/checkout {providerId}` → `POST …/checkout/complete {sessionId}`; sign-in on `403 signInRequired`; retry completion with the same session; no buyer phone | The form survives the sign-in redirect without storing personal data; completion replays never duplicate an order | 006 D1–D8 (APPROVED) |
 | Secrets | None in clients | The Zalo secret belongs to the backend (`ZALO_MINI_APP_SECRET_KEY`); our dev copy redacted, still in commit `1d175eb`, so clean history before any shared push; rotate before production | Bundles are public | 001 D13, 003 D8 (APPROVED) |
 
 ## Current Input Boundary

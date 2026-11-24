@@ -1,0 +1,59 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { axeViolations } from '../testing/a11y.js';
+import { CheckoutForm } from './Checkout.jsx';
+
+const STALL = { name: 'Bếp Cô Ba', locationLabel: 'Block A, Kiot 01', fulfillmentModes: ['PICKUP', 'SELF_DELIVERY'] };
+const METHODS = ['cod', 'vietqr_direct'];
+
+describe('CheckoutForm (ADR-006 D1, D3, D8)', () => {
+  it('asks for the mode, the address only for delivery, a note, and the payment method, then submits the values', async () => {
+    const onSubmit = vi.fn();
+    const user = userEvent.setup();
+    const { container } = render(<CheckoutForm stall={STALL} paymentMethods={METHODS} onSubmit={onSubmit} />);
+    expect(screen.getByRole('group', { name: 'Cách nhận món' })).toBeTruthy();
+    const pickup = screen.getByRole('radio', { name: 'Tự đến lấy' });
+    expect(document.getElementById(pickup.getAttribute('aria-describedby')).textContent).toBe('Tại Block A, Kiot 01');
+    expect(screen.queryByRole('textbox', { name: 'Block hoặc toà nhà' })).toBeNull();
+    expect(screen.queryAllByRole('radio', { checked: true })).toEqual([]);
+
+    await user.click(screen.getByRole('radio', { name: 'Giao tận nơi' }));
+    await user.type(screen.getByRole('textbox', { name: 'Block hoặc toà nhà' }), 'Block A2');
+    await user.type(screen.getByRole('textbox', { name: 'Số căn hộ' }), '04.12');
+    await user.type(screen.getByRole('textbox', { name: 'Ghi chú cho gian hàng (không bắt buộc)' }), 'Ít cay');
+    await user.click(screen.getByRole('radio', { name: 'Chuyển khoản VietQR' }));
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Đặt hàng' }));
+    expect(onSubmit).toHaveBeenCalledWith({ mode: 'SELF_DELIVERY', block: 'Block A2', unit: '04.12', note: 'Ít cay', paymentMethod: 'vietqr_direct' });
+  });
+
+  it('starts from the saved details, preselects a single mode, shows field errors on their fields, and focuses the first', async () => {
+    const { rerender, container } = render(
+      <CheckoutForm stall={{ ...STALL, fulfillmentModes: ['SELF_DELIVERY'] }} paymentMethods={METHODS} initial={{ block: 'A2', unit: '', paymentMethod: 'cod' }} onSubmit={() => {}} />,
+    );
+    expect(screen.getByRole('radio', { name: 'Giao tận nơi' }).checked).toBe(true);
+    expect(screen.getByRole('textbox', { name: 'Block hoặc toà nhà' }).value).toBe('A2');
+    expect(screen.getByRole('radio', { name: 'Tiền mặt khi nhận hàng' }).checked).toBe(true);
+
+    rerender(
+      <CheckoutForm stall={{ ...STALL, fulfillmentModes: ['SELF_DELIVERY'] }} paymentMethods={METHODS} initial={{ block: 'A2', unit: '', paymentMethod: 'cod' }} onSubmit={() => {}} fieldErrors={{ 'address.unit': 'Nhập số căn hộ.' }} />,
+    );
+    const unit = screen.getByRole('textbox', { name: 'Số căn hộ' });
+    expect(unit.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(unit.getAttribute('aria-describedby')).textContent).toBe('Nhập số căn hộ.');
+    expect(document.activeElement).toBe(unit);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('focuses the payment choices for a payment error, and cannot be submitted twice while pending', async () => {
+    const onSubmit = vi.fn();
+    render(<CheckoutForm stall={STALL} paymentMethods={METHODS} onSubmit={onSubmit} fieldErrors={{ providerId: 'Chọn cách thanh toán.' }} />);
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Tiền mặt khi nhận hàng' }));
+    const { rerender } = render(<CheckoutForm stall={STALL} paymentMethods={METHODS} onSubmit={onSubmit} pending />);
+    const busy = screen.getByRole('button', { name: 'Đang đặt hàng…' });
+    expect(busy.disabled).toBe(true);
+    rerender(<CheckoutForm stall={STALL} paymentMethods={METHODS} onSubmit={onSubmit} pending />);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+});

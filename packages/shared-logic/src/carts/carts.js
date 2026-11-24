@@ -3,8 +3,9 @@
 // `POST|PATCH|DELETE /carts/{cartId}/line-items[/{lineItemId}]`, `POST /carts/{cartId}/claim`. Guest requests
 // carry `X-Cart-Token`; customer requests the buyer's session (sent by the API client).
 //
-// PROVISIONAL (R10, MARKET-REQ-2026-11-24-cart-read-lines): `GET /carts/{cartId}` with `items` and `totals`.
-// toCart() is the only reader of that shape. Every amount shown comes from the latest read (D3); the client
+// PROVISIONAL (R10, MARKET-REQ-2026-11-24-cart-read-lines): `GET /carts/{cartId}` with `items` and `totals`;
+// (R12, MARKET-REQ-2026-11-24-stall-checkout-details) with `fulfillment` and `paymentMethods`. toCart() is the
+// only reader of that shape. Every amount shown comes from the latest read (D3); the client
 // sends variant IDs and quantities only, never a price.
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -34,6 +35,8 @@ function vnd(value) {
  * PROVISIONAL (R10): one cart read → `{ id, storeId, customerId, completed, items, lineCount, totals }`, or null.
  * `items[]` is `{ id, productId, variantId, title, variantTitle, imageUrl, quantity, unitPrice }`; `totals` is
  * `{ subtotal, total, complete, incompleteReasons }`. Amounts in another currency are left out (phase 1 is VND).
+ * R12: `fulfillment` is `{ mode, address: { block, unit } | null, note }` or null; `paymentMethods` lists the
+ * known provider IDs the cart accepts (empty when the backend does not say).
  */
 export function toCart(raw) {
   if (raw === null || typeof raw !== 'object' || !nonEmpty(raw.id)) return null;
@@ -51,9 +54,19 @@ export function toCart(raw) {
       unitPrice: (i.currencyCode ?? raw.currencyCode) === 'VND' ? vnd(i.unitPrice) : null,
     }));
   const totals = raw.totals && typeof raw.totals === 'object' ? raw.totals : {};
+  const f = raw.fulfillment && typeof raw.fulfillment === 'object' ? raw.fulfillment : null;
+  const mode = f && (f.mode === 'SELF_DELIVERY' || f.mode === 'PICKUP') ? f.mode : null;
   return {
     id: raw.id,
     storeId: text(raw.storeId) || null,
+    fulfillment: mode
+      ? {
+          mode,
+          address: mode === 'SELF_DELIVERY' && nonEmpty(f.address?.block) && nonEmpty(f.address?.unit) ? { block: text(f.address.block), unit: text(f.address.unit) } : null,
+          note: text(f.note),
+        }
+      : null,
+    paymentMethods: Array.isArray(raw.paymentMethods) ? raw.paymentMethods.filter((m) => m === 'cod' || m === 'vietqr_direct') : [],
     customerId: text(raw.customerId) || null,
     completed: raw.completedAt != null,
     items,

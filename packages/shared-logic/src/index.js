@@ -52,6 +52,17 @@ export {
   useCartLineActions,
   useGuestCartClaim,
 } from './carts/carts.js';
+export {
+  PaymentMethod,
+  DEFAULT_PAYMENT_METHODS,
+  NOTE_MAX_LENGTH,
+  CheckoutProblem,
+  offeredPaymentMethods,
+  toCheckoutDetails,
+  toCheckoutProblem,
+  placeOrder,
+  useCheckout,
+} from './checkout/checkout.js';
 export { useHomeDiscovery, readDiscoveryParams, writeDiscoveryParams, ALL_CATEGORIES } from './listings/use-home-discovery.js';
 export { formatVnd, formatDistance } from './utils/format.js';
 export { getTimeSlot, toMarketTime, TimeSlotCode, MARKET_TIME_ZONE } from './utils/time-slot.js';

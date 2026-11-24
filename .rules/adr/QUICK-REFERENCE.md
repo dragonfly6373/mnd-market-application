@@ -24,6 +24,6 @@
 
 ## Current Input Boundary
 
-- `input/StallProfile_Configuration.md`: processed 2026-11-25 into ADR-008 (APPROVED 2026-11-25); see [the processing summary](../specs/STALL_PROFILE_PROCESSING_SUMMARY.md). Plan [stall-profile-plan](../plans/stall-profile-plan.md) (APPROVED 2026-11-25). Committed; kept in `input/` until the user confirms removal.
-- `input/VietQR_DeepLink_Integration.md`: processed 2026-11-25 into ADR-009 (APPROVED 2026-11-25); see [the processing summary](../specs/VIETQR_DEEPLINK_PROCESSING_SUMMARY.md), which holds its plan. Committed; kept in `input/` until the user confirms removal.
+- `input/StallProfile_Configuration.md`: processed 2026-11-25 into ADR-008 (APPROVED 2026-11-25); see [the processing summary](../specs/STALL_PROFILE_PROCESSING_SUMMARY.md). Plan [stall-profile-plan](../plans/stall-profile-plan.md) (APPROVED 2026-11-25). Removed 2026-11-25 (`git show c0b7f5a:.rules/input/StallProfile_Configuration.md`).
+- `input/VietQR_DeepLink_Integration.md`: processed 2026-11-25 into ADR-009 (APPROVED 2026-11-25); see [the processing summary](../specs/VIETQR_DEEPLINK_PROCESSING_SUMMARY.md), which holds its plan. Removed 2026-11-25 (`git show c0b7f5a:.rules/input/VietQR_DeepLink_Integration.md`).
 - `input/SAD_Storefront_Application.md`: processed 2026-11-23 into ADR-001 (APPROVED 2026-11-23); see [the processing summary](../specs/STOREFRONT_PROCESSING_SUMMARY.md). Plan and epics approved 2026-11-23; kept until it is committed locally and the user confirms removal.

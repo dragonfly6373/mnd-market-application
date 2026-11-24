@@ -14,6 +14,7 @@ export { createQueryKeys } from './query/query-keys.js';
 export {
   clusterKeys,
   useClusters,
+  useCluster,
   useSelectedClusterCheck,
   applySelectedClusterCheck,
   fetchClusters,

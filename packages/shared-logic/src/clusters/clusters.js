@@ -73,6 +73,19 @@ export function useClusters({ coords } = {}) {
 }
 
 /**
+ * One cluster by ID, cached under `clusterKeys.detail(id)`, the key the selected-cluster check also uses.
+ * @param {string|null} clusterId nothing is requested without one
+ */
+export function useCluster(clusterId) {
+  const apiClient = useApiClient();
+  return useQuery({
+    queryKey: clusterKeys.detail(clusterId),
+    queryFn: ({ signal }) => fetchCluster(apiClient, clusterId, { signal }),
+    enabled: Boolean(clusterId),
+  });
+}
+
+/**
  * Applies a re-read of the selected cluster: a 404 removes it (the picker explains why); a changed name,
  * channel, or region is stored; any other failure keeps the selection.
  * @returns {'removed' | 'updated' | 'unchanged'}

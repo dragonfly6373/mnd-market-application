@@ -30,6 +30,8 @@ test('from a listing to the stall page: profile and menu, without sideways scrol
   await expect(page).toHaveURL(/\/stalls\/stl_mock_lunch$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Cơm Nhà Lan' })).toBeVisible();
   await expect(page.getByText('Hôm nay mở cửa 10:00 – 14:00')).toBeVisible();
+  // ADR-008 D1 (E02-T16): self-delivery inside the stall's cluster.
+  await expect(page.getByRole('list', { name: 'Cách nhận món' }).getByRole('listitem')).toHaveText(['Giao trong Ehome 3']);
   await expect.poll(() => titles(page)).toHaveLength(5);
   await expect(page).toHaveTitle('Cơm Nhà Lan · MND Market');
   const stallListings = testInfo.api.filter((c) => c.path.includes('stallId=')).map((c) => new URL(c.path, 'http://x').searchParams);

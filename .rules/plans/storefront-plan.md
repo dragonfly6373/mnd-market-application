@@ -56,7 +56,7 @@ Phase C (each waits for its backend tasks): E02-T09 (E02-T25), E02-T10 (E08-T06-
 - [x] E02-T04: Cart and stall-switch dialog (J4).
 - [x] E02-T05: Web Google sign-in at checkout (J8 web; ADR-003 D4).
 - [x] E02-T06: Checkout with sign-in and order completion (J5; ADR-003 D5).
-- [ ] E02-T07: Payment instructions (J6).
+- [x] E02-T07: Payment instructions (J6).
 - [ ] E02-T14: First paint from the HTML (ADR-001 D14; SAD §13 baseline).
 - [ ] E02-T08: Phase 1 acceptance gate (web J1–J6, Mini App J1–J4).
 

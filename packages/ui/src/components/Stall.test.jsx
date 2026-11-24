@@ -33,6 +33,18 @@ describe('StallHeader', () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it('names the cluster a self-delivering stall delivers in, once it is known (ADR-008 D1)', async () => {
+    const { container, rerender } = render(<StallHeader stall={OPEN} titleId="t" clusterName="Ehome 3" />);
+    const modes = () => within(screen.getByRole('list', { name: 'Cách nhận món' })).getAllByRole('listitem');
+    expect(modes().map((li) => li.textContent)).toEqual(['Giao trong Ehome 3', 'Tự đến lấy']);
+    expect(modes()[0].querySelector('.mdi-map-marker-radius')).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+    rerender(<StallHeader stall={{ ...OPEN, fulfillmentModes: ['PICKUP'] }} titleId="t" clusterName="Ehome 3" />);
+    expect(modes().map((li) => li.textContent)).toEqual(['Tự đến lấy']);
+    rerender(<StallHeader stall={OPEN} titleId="t" clusterName={null} />);
+    expect(modes().map((li) => li.textContent)).toEqual(['Giao tận nơi', 'Tự đến lấy']);
+  });
+
   it('says why a closed stall is not selling and when to come back', async () => {
     const { container, rerender } = render(<StallHeader stall={{ ...OPEN, operatingNow: false }} titleId="t" />);
     expect(screen.getByText('Chưa mở bán')).toBeTruthy();

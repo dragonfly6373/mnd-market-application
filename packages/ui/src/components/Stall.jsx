@@ -8,15 +8,19 @@ const MODES = {
   [Fulfillment.SELF_DELIVERY]: { label: 'Giao tận nơi', icon: 'truck-delivery-outline' },
   [Fulfillment.PICKUP]: { label: 'Tự đến lấy', icon: 'walk' },
 };
+// ADR-008 D1: phase 1 self-delivery stays inside the stall's cluster, so the mode names it once it is known.
+const modeView = (mode, clusterName) =>
+  mode === Fulfillment.SELF_DELIVERY && clusterName ? { label: `Giao trong ${clusterName}`, icon: 'map-marker-radius' } : MODES[mode];
 
 const hoursText = ({ opening, closing }) => `${opening} – ${closing}`;
 
 /**
  * Name (the page's h1, with `titleId` for the page's `aria-labelledby`), public location label, today's
  * hours, whether it is selling now, and its fulfillment modes. A stall that is not selling says why, and
- * when to come back; ordering is disabled from `stall.operatingNow` (E02-T04).
+ * when to come back; ordering is disabled from `stall.operatingNow` (E02-T04). `clusterName` is the stall's
+ * own cluster, or null while unknown (E02-T16).
  */
-export function StallHeader({ stall, titleId }) {
+export function StallHeader({ stall, titleId, clusterName = null }) {
   const { todayHours: hours } = stall;
   return (
     <header className="stall-header">
@@ -37,12 +41,15 @@ export function StallHeader({ stall, titleId }) {
       </p>
       {stall.fulfillmentModes.length > 0 && (
         <ul className="stall-header__modes" aria-label="Cách nhận món">
-          {stall.fulfillmentModes.map((mode) => (
-            <li key={mode} className="stall-header__mode">
-              <Icon name={MODES[mode].icon} />
-              {MODES[mode].label}
-            </li>
-          ))}
+          {stall.fulfillmentModes.map((mode) => {
+            const view = modeView(mode, clusterName);
+            return (
+              <li key={mode} className="stall-header__mode">
+                <Icon name={view.icon} />
+                {view.label}
+              </li>
+            );
+          })}
         </ul>
       )}
       {!stall.operatingNow && (

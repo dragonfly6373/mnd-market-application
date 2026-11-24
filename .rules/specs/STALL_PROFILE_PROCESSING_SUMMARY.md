@@ -13,7 +13,7 @@
 - [Epic 02](../tasks/02-buyer-journey.md), extended with E02-T16 (brief in `tasks/backlog/`), E02-T17, E02-T18;
 - backend requests: R14 `MARKET-REQ-2026-11-25-stall-dine-in-and-delivery-note.md` and R15 `MARKET-REQ-2026-11-25-stall-serving-area-photos.md`, both pending.
 
-**Input file status:** kept in `.rules/input/`. ADR-008, the plan, the SAD changes, and the epic extension were approved on 2026-11-25 (RULES §12 a), and this summary records the mapping (b). The file is committed with them. Removal waits for the user's confirmation (c).
+**Input file status:** kept in `.rules/input/`. ADR-008, the plan, the SAD changes, and the epic extension were approved on 2026-11-25 (RULES §12 a), and this summary records the mapping (b). Removed 2026-11-25 after the user confirmed (c); readable at `git show c0b7f5a:.rules/input/StallProfile_Configuration.md`.
 
 ## Mapping
 

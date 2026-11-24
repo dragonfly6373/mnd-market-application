@@ -37,3 +37,15 @@ test('night: a stall from home under the basename, at 360 px', async ({ page }, 
   expect(await axeViolations(page)).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('stall-night.png'), fullPage: true });
 });
+
+test('night: a self-delivering stall names its cluster as the delivery area (ADR-008 D1)', async ({ page }) => {
+  await page.goto(`${BASE}/clusters`);
+  await page.getByRole('button', { name: /^Ehome 3/ }).click();
+  await expect(page.getByRole('list', { name: 'Món ăn' })).toBeVisible();
+  await page.goto(`${BASE}/stalls/stl_mock_dessert`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Chè Cô Tư' })).toBeVisible();
+  const modes = page.getByRole('list', { name: 'Cách nhận món' }).getByRole('listitem');
+  await expect(modes).toHaveText(['Tự đến lấy', 'Giao trong Ehome 3']);
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+});

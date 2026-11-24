@@ -47,13 +47,16 @@ describe('buyer-web stall detail', () => {
     expect(screen.getByText('Block B, Kiot 03')).toBeTruthy();
     expect(screen.getByText('Hôm nay mở cửa 10:00 – 14:00')).toBeTruthy();
     expect(screen.getByText('Đang bán')).toBeTruthy();
-    expect(within(screen.getByRole('list', { name: 'Cách nhận món' })).getByText('Giao tận nơi')).toBeTruthy();
+    // ADR-008 D1 (E02-T16): the stall is in the selected cluster, so its name needs no request.
+    expect(within(screen.getByRole('list', { name: 'Cách nhận món' })).getByText('Giao trong Ehome 3')).toBeTruthy();
     await waitFor(() => expect(titles()).toEqual(['Phở bò tái', 'Canh chua cá lóc', 'Cơm chiên dương châu', 'Cơm gà xối mỡ', 'Cơm tấm sườn bì chả']));
     expect(document.title).toBe('Cơm Nhà Lan · MND Market');
 
     const stallListings = calls('/listings').filter((u) => u.searchParams.has('stallId'));
     expect(stallListings.map((u) => Object.fromEntries(u.searchParams))).toEqual([{ stallId: 'stl_mock_lunch', at: '12:30', fulfillment: 'ALL', page: '0', limit: '20' }]);
     expect(calls('/local-market/stalls/')).toHaveLength(1);
+    // The one cluster read is the app shell's check of the selected cluster.
+    expect(calls('/local-market/clusters/').filter((u) => !u.pathname.endsWith('/listings')).map((u) => u.pathname)).toEqual(['/api/local-market/clusters/cl_mock_ehome3']);
     expect(await axeViolations(container)).toEqual([]);
   });
 
@@ -88,6 +91,24 @@ describe('buyer-web stall detail', () => {
     offline = false;
     await user.click(screen.getByRole('button', { name: 'Thử lại' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Cơm Nhà Lan' })).toBeTruthy();
+  });
+
+  it('names the stall’s own cluster, not the selected one, for its delivery area (ADR-008 D1)', async () => {
+    // Ehome 3 is selected; Phở Đêm Tâm is in Sunview Town (a direct link).
+    let release;
+    const held = new Promise((resolve) => {
+      release = resolve;
+    });
+    const mock = createStorefrontMockFetch();
+    const fetchImpl = vi.fn(async (url, init) => (String(url).includes('/clusters/cl_mock_sunview') && !String(url).includes('/listings') ? held.then(() => mock(url, init)) : mock(url, init)));
+    const { calls } = renderAt('/stalls/stl_mock_sunview', { fetchImpl });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Phở Đêm Tâm' })).toBeTruthy();
+    const modes = () => within(screen.getByRole('list', { name: 'Cách nhận món' })).getAllByRole('listitem').map((li) => li.textContent);
+    // Until the name is known, the plain label.
+    expect(modes()).toEqual(['Tự đến lấy', 'Giao tận nơi']);
+    release();
+    await waitFor(() => expect(modes()).toEqual(['Tự đến lấy', 'Giao trong Sunview Town']));
+    expect(calls('/local-market/clusters/cl_mock_sunview').filter((u) => !u.pathname.endsWith('/listings'))).toHaveLength(1);
   });
 
   it('loads the products from the stall’s own cluster when opened from a link with no cluster selected', async () => {

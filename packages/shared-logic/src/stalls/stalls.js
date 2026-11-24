@@ -16,6 +16,8 @@ import { ErrorKind } from '@mnd-market/api-client';
 import { useApiClient } from '../api/storefront-api.js';
 import { createQueryKeys } from '../query/query-keys.js';
 import { Fulfillment, useListings } from '../listings/listings.js';
+import { useCluster } from '../clusters/clusters.js';
+import { useClusterStore } from '../stores/cluster-store.js';
 
 export const stallKeys = createQueryKeys('stall');
 
@@ -64,12 +66,19 @@ export function useStall(stallId) {
  * The whole stall screen for both apps: the profile, then its products (all categories and fulfillment
  * modes, paged like the home listings). The products wait for the profile, which names the cluster; the
  * selected cluster is the fallback while the profile lacks `clusterId` (R8).
+ * `clusterName` names the stall's own cluster for "Giao trong <cluster>" (ADR-008 D1): the selected
+ * cluster's name when it is the same cluster (no request), otherwise the cluster read; null until known.
  * @param {{ stallId: string, fallbackClusterId?: string|null, now?: () => Date }} options `now` is for tests
  * @returns props for `StallHeader` and `ListingResults` from `@mnd-market/ui`
  */
 export function useStallDetail({ stallId, fallbackClusterId = null, now }) {
   const stall = useStall(stallId);
   const clusterId = stall.data?.clusterId ?? fallbackClusterId;
+  const selected = useClusterStore((state) => state.cluster);
+  const ownClusterId = stall.data ? clusterId : null;
+  const isSelected = Boolean(ownClusterId && selected?.id === ownClusterId);
+  const ownCluster = useCluster(isSelected ? null : ownClusterId);
+  const clusterName = isSelected ? selected.name : (ownCluster.data?.id === ownClusterId && ownCluster.data?.name) || null;
   const notFound = stall.error?.kind === ErrorKind.NOT_FOUND;
   const products = useListings({ clusterId, stallId, enabled: Boolean(stall.data), now });
   return {
@@ -80,6 +89,7 @@ export function useStallDetail({ stallId, fallbackClusterId = null, now }) {
       notFound: notFound || (stall.isSuccess && stall.data === null),
       error: notFound ? null : stall.error,
       onRetry: () => stall.refetch(),
+      clusterName,
     },
     products: {
       listings: products.data?.pages.flatMap((page) => page.items),

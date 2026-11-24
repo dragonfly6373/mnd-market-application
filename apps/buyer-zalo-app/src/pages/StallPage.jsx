@@ -37,7 +37,7 @@ export function StallPage() {
   }
   return (
     <section className="page stall-page" aria-labelledby="stall-title">
-      <StallHeader stall={stall.data} titleId="stall-title" />
+      <StallHeader stall={stall.data} titleId="stall-title" clusterName={stall.clusterName} />
       {ordering.notice}
       <h2 className="stall-page__section-title">Thực đơn</h2>
       <ListingResults {...products} inStall renderAction={ordering.renderAction} />

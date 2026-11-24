@@ -13,7 +13,7 @@
 - [Epic 02](../tasks/02-buyer-journey.md), with E02-T07 amended and E02-T19 added;
 - backend request: R16 `MARKET-REQ-2026-11-25-banking-app-links.md` (pending), which extends R13 (pending).
 
-**Input file status:** kept in `.rules/input/`. ADR-009, its plan (below), the SAD changes, and the epic change were approved on 2026-11-25 (RULES §12 a), and this summary records the mapping (b). The file is committed with them. Removal waits for the user's confirmation (c).
+**Input file status:** kept in `.rules/input/`. ADR-009, its plan (below), the SAD changes, and the epic change were approved on 2026-11-25 (RULES §12 a), and this summary records the mapping (b). Removed 2026-11-25 after the user confirmed (c); readable at `git show c0b7f5a:.rules/input/VietQR_DeepLink_Integration.md`.
 
 ## Mapping
 

@@ -88,6 +88,15 @@ describe('CopyValue (ADR-007 D4)', () => {
 });
 
 describe('payment views (ADR-007 D3, D5)', () => {
+  it('shows the amount formatted and copies it as the exact whole number (ADR-009 D2)', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn(async () => {});
+    render(<VietQrPayment instructions={INSTRUCTIONS} writeText={writeText} />);
+    expect(screen.getByText(/^90\.000\s₫$/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Sao chép số tiền' }));
+    expect(writeText).toHaveBeenCalledWith('90000');
+  });
+
   it('shows the VietQR instructions as received, with save, and no "I have paid" button', async () => {
     const user = userEvent.setup();
     const onSaveQr = vi.fn();
@@ -98,7 +107,7 @@ describe('payment views (ADR-007 D3, D5)', () => {
     expect(screen.getByText('NGUYEN VAN MAU')).toBeTruthy();
     expect(screen.getByText('Ngân hàng Thử nghiệm')).toBeTruthy();
     expect(screen.getByText(/Gian hàng sẽ xác nhận khi nhận được tiền/)).toBeTruthy();
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Lưu ảnh mã QR', 'Sao chép', 'Sao chép']);
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Lưu ảnh mã QR', 'Sao chép số tiền', 'Sao chép số tài khoản', 'Sao chép nội dung chuyển khoản']);
     await user.click(screen.getByRole('button', { name: 'Lưu ảnh mã QR' }));
     expect(onSaveQr).toHaveBeenCalledTimes(1);
     expect(await axeViolations(container)).toEqual([]);
@@ -108,7 +117,7 @@ describe('payment views (ADR-007 D3, D5)', () => {
     render(<VietQrPayment instructions={{ ...INSTRUCTIONS, payee: { bankName: null, bankBin: '970000', accountNumber: null, accountName: null } }} />);
     expect(screen.getByText('Mã ngân hàng 970000')).toBeTruthy();
     expect(screen.queryByText('Chủ tài khoản')).toBeNull();
-    expect(screen.getAllByRole('button', { name: /^Sao chép/ })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^Sao chép/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Sao chép số tiền', 'Sao chép nội dung chuyển khoản']);
     expect(screen.queryByRole('button', { name: 'Lưu ảnh mã QR' })).toBeNull();
   });
 

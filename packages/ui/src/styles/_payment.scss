@@ -30,7 +30,8 @@
 // The code keeps its own light background and quiet zone in every theme, so banking apps can scan it.
 .qr-code {
   display: block;
-  width: min(100%, 16rem);
+  // At least 300 px where the screen allows it (ADR-009 D2); never wider than its column.
+  width: min(100%, 18.75rem);
   height: auto;
   border-radius: var(--radius-sm);
 }
@@ -71,11 +72,6 @@
     font-weight: var(--font-weight-medium);
     overflow-wrap: anywhere;
   }
-}
-
-.payment__amount {
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-bold);
 }
 
 .copy-value {

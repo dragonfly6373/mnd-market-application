@@ -4,7 +4,7 @@
 - **Owner:** not assigned, and Claude Code
 - **Branch:** `main`
 - **Parent Epic:** [Epic 02](../02-buyer-journey.md); master index [tasks/README.md](../README.md)
-- **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D8; [ADR-003](../../adr/003-backend-storefront-contracts.md) D5; [ADR-006](../../adr/006-checkout-client-flow.md) D7; [ADR-007](../../adr/007-payment-instructions-client.md) D1–D8 (approved 2026-11-24); [SAD](../../specs/02-1_SAD_Storefront.md) §4 J6, §7, §12
+- **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D8; [ADR-003](../../adr/003-backend-storefront-contracts.md) D5; [ADR-006](../../adr/006-checkout-client-flow.md) D7; [ADR-007](../../adr/007-payment-instructions-client.md) D1–D8 (approved 2026-11-24); [ADR-009](../../adr/009-vietqr-payment-conveniences.md) D2 (PROPOSED 2026-11-25; supersedes ADR-007 D3 in part); [SAD](../../specs/02-1_SAD_Storefront.md) §4 J6, §7, §12
 - **Backend Contracts:** `GET /me/orders/{orderId}` (backend E08-T06-B, built; [backend ADR-048](../../backend-api/adr/048-market-buyer-storefront-client.md) D5); `GET /orders/{orderId}/payment-instructions` ([backend ADR-047](../../backend-api/adr/047-local-market-residential-mvp.md) D7; E07-T18, E08-T15), approved, not built, response fields undocumented. **Blocker for the real contract:** R13 `MARKET-REQ-2026-11-24-payment-instructions-response.md` (pending; provisional mock)
 - **Prerequisites:** E02-T06 (approved 2026-11-24, `949a96e`, `9d6803e`)
 - **Status:** ready for review
@@ -16,6 +16,7 @@
 - [x] The QR and reference are displayed unmodified (test decodes the drawn code with `jsqr` and compares it with the mock payload)
 - [x] `cod` shows cash instructions without calling the instructions route; captured, cancelled, signed-out, `404` and malformed states (ADR-007 D3, D5, D6)
 - [x] "Lưu ảnh mã QR" downloads a PNG of the code
+- [x] ADR-009 D2 (added 2026-11-25): "Số tiền" shows "45.000 ₫" and copies `45000`; the code is 300 px wide, or the full column when narrower
 - [x] Copy works with a screen-reader announcement and a fallback when the clipboard is unavailable
 - [x] axe clean with colour contrast in the browser check; 360 px
 - [x] `yarn lint`, `yarn test`, `yarn check:deps`, `yarn build`, and the touched apps' `test:e2e` pass
@@ -89,4 +90,18 @@
     - "Lưu ảnh mã QR" draws a PNG at 8 pixels per module;
     - no polling: refetch on focus and on "Kiểm tra lại".
   - Provisional: R13 (the instructions' fields), E08-T15, E07-T18.
+- **Next:** user review.
+
+### 2026-11-25 (Session 3: ADR-009 D2)
+- **Context:** At the intake of `input/VietQR_DeepLink_Integration.md`, the user put two of its changes into E02-T07 before its review: an amount copy action and a code at least 300 px wide (ADR-009 D2, proposed).
+- **Verified:**
+  - `yarn lint` is clean; `yarn test`: 41 files, 348 tests (347 before); `yarn check:deps` is OK.
+  - `yarn build` passes for both apps, with no mock data in `dist/` or `www/`.
+  - `test:e2e`: buyer-web 40/40, buyer-zalo-app 13/13. The checkout browser check now also copies the amount (`45000` on the clipboard), and checks that the code is `min(300 px, column)` wide at 360 px and on desktop.
+- **Changes:**
+  - `ui/components/Payment.jsx`: `CopyValue` takes `display`; the amount is a `CopyValue`.
+  - `ui/styles/_payment.scss`: the code is `min(100%, 18.75rem)`.
+  - `buyer-web/_layout.scss`: the page is at most 36 rem wide.
+  - Tests: `Payment.test.jsx` (amount copy, button list), `e2e/checkout.spec.js`.
+- **Blockers/Decisions:** ADR-009 is proposed; this change follows the user's explicit decision of 2026-11-25.
 - **Next:** user review.

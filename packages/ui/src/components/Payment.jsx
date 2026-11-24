@@ -62,9 +62,10 @@ const browserWriteText = () => (typeof navigator !== 'undefined' && typeof navig
 /**
  * A value with "Sao chép" (D4): the clipboard when it works, announced politely; otherwise the value,
  * selected in a read-only field, to copy by hand. `writeText` lets the Mini App pass its own clipboard.
- * @param {{ label: string, value: string, writeText?: (value: string) => Promise<void> }} props
+ * `display` is what the buyer reads when it differs from what is copied (an amount: "45.000 ₫" copies "45000").
+ * @param {{ label: string, value: string, display?: string, writeText?: (value: string) => Promise<void> }} props
  */
-export function CopyValue({ label, value, writeText }) {
+export function CopyValue({ label, value, display, writeText }) {
   const [status, setStatus] = useState('idle');
   const field = useRef(null);
 
@@ -89,7 +90,7 @@ export function CopyValue({ label, value, writeText }) {
     <div className="copy-value">
       <p className="copy-value__label">{label}</p>
       <div className="copy-value__row">
-        <span className="copy-value__value">{value}</span>
+        <span className="copy-value__value">{display ?? value}</span>
         <button type="button" className="button button--secondary copy-value__button" onClick={copy} aria-label={`Sao chép ${label.toLowerCase()}`}>
           <Icon name="content-copy" />
           Sao chép
@@ -133,11 +134,9 @@ export function VietQrPayment({ instructions, onSaveQr, saveFailed = false, writ
           </p>
         )}
       </div>
+      {/* ADR-009 D2: the amount is copied as the exact whole number the payload holds. */}
+      <CopyValue label="Số tiền" value={String(amount)} display={formatVnd(amount)} writeText={writeText} />
       <dl className="payment__facts">
-        <div className="payment__fact">
-          <dt>Số tiền</dt>
-          <dd className="payment__amount">{formatVnd(amount)}</dd>
-        </div>
         {bank && (
           <div className="payment__fact">
             <dt>Ngân hàng</dt>

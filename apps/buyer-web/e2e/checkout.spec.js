@@ -89,6 +89,11 @@ test('guest → sign-in on 403 → back on the filled form → one order → Vie
   await page.getByRole('button', { name: 'Sao chép nội dung chuyển khoản' }).click();
   await expect(page.getByText('Đã sao chép')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('1043');
+  await page.getByRole('button', { name: 'Sao chép số tiền' }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('45000');
+  // ADR-009 D2: 300 px wide, or the whole column on a narrower screen.
+  const sizes = await code.evaluate((svg) => ({ width: svg.getBoundingClientRect().width, column: svg.parentElement.clientWidth }));
+  expect(Math.round(sizes.width)).toBe(Math.min(300, sizes.column));
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Lưu ảnh mã QR' }).click()]);
   expect(download.suggestedFilename()).toBe('vietqr-1043.png');
   const { readFile } = await import('node:fs/promises');

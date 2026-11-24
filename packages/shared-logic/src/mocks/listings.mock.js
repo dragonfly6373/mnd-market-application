@@ -1,8 +1,11 @@
 // PROVISIONAL mock of cluster listings (backend Local Market SAD §8, §9 phase 1; E19-T04, not built) and of
 // the built catalog route `GET /categories?channelId=` (Product SAD §3.3), for development without a
 // backend. Item fields follow listings/listings.js toListingCard(). Fictional stalls and dishes. The
-// `stallId` filter is the one requested in MARKET-REQ-2026-11-23-stall-products (R8): it returns the
-// stall's products whether or not it is operating (R8 open question 1).
+// `stallId` filter and the operating rule follow backend ADR-051 (the answer to R8, approved 2026-11-24, built
+// with E19-T04): the cluster-wide list shows only stalls operating at `at` (D3); with `stallId`, the stall's
+// whole menu is shown even when it is closed (D2); each item's stall carries `operatingNow` (the current
+// moment) and `operatingAt` (the requested `at`) (D4).
+import { toMarketTime } from '../utils/time-slot.js';
 
 /** Categories as the catalog returns them; handles match listings/slot-categories.js. */
 export const MOCK_CATEGORIES = Object.freeze([
@@ -19,6 +22,7 @@ export const MOCK_STALLS = Object.freeze([
   { id: 'stl_mock_morning', storeId: 'st_mock_morning', clusterId: 'cl_mock_ehome3', name: 'Bếp Cô Ba', block: 'Block A', unit: 'Kiot 01', opens: '05:30', closes: '10:30', modes: ['PICKUP', 'SELF_DELIVERY'] },
   { id: 'stl_mock_lunch', storeId: 'st_mock_lunch', clusterId: 'cl_mock_ehome3', name: 'Cơm Nhà Lan', block: 'Block B', unit: 'Kiot 03', opens: '10:00', closes: '14:00', modes: ['SELF_DELIVERY'] },
   { id: 'stl_mock_evening', storeId: 'st_mock_evening', clusterId: 'cl_mock_ehome3', name: 'Ăn Vặt Bé Na', block: 'Block A', unit: 'Kiot 07', opens: '14:00', closes: '23:30', modes: ['PICKUP'], zaloUserId: 'zl_mock_8841027' },
+  { id: 'stl_mock_dessert', storeId: 'st_mock_dessert', clusterId: 'cl_mock_ehome3', name: 'Chè Cô Tư', block: 'Block C', unit: 'Kiot 02', opens: '15:00', closes: '22:00', modes: ['PICKUP', 'SELF_DELIVERY'] },
   { id: 'stl_mock_sunview', storeId: 'st_mock_sunview', clusterId: 'cl_mock_sunview', name: 'Phở Đêm Tâm', block: 'Tháp S2', unit: 'Kiot 12', opens: '18:00', closes: '02:00', modes: ['PICKUP', 'SELF_DELIVERY'] },
 ]);
 const STALLS = MOCK_STALLS;
@@ -48,6 +52,18 @@ const PRODUCTS = [
   ['p_mock_22', 'stl_mock_evening', 'Khoai lang kén', 20000, 'cat_mock_snacks'],
   ['p_mock_23', 'stl_mock_sunview', 'Phở gà', 45000, 'cat_mock_noodles'],
   ['p_mock_24', 'stl_mock_sunview', 'Bún bò Huế', 50000, 'cat_mock_noodles'],
+  // A second afternoon and evening stall, so a cluster-wide list can pass one page (20) while only open
+  // stalls are listed (ADR-051 D3).
+  ['p_mock_25', 'stl_mock_dessert', 'Chè thái', 25000, 'cat_mock_snacks'],
+  ['p_mock_26', 'stl_mock_dessert', 'Chè bưởi', 25000, 'cat_mock_snacks'],
+  ['p_mock_27', 'stl_mock_dessert', 'Sương sáo hạt é', 15000, 'cat_mock_snacks'],
+  ['p_mock_28', 'stl_mock_dessert', 'Tàu hũ nước đường', 15000, 'cat_mock_snacks'],
+  ['p_mock_29', 'stl_mock_dessert', 'Chè đậu xanh', 20000, 'cat_mock_snacks'],
+  ['p_mock_30', 'stl_mock_dessert', 'Rau câu dừa', 20000, 'cat_mock_snacks'],
+  ['p_mock_31', 'stl_mock_dessert', 'Sữa đậu nành', 12000, 'cat_mock_snacks'],
+  ['p_mock_32', 'stl_mock_dessert', 'Chè khoai môn', 22000, 'cat_mock_snacks'],
+  ['p_mock_33', 'stl_mock_dessert', 'Chè sầu riêng', 30000, 'cat_mock_snacks'],
+  ['p_mock_34', 'stl_mock_dessert', 'Sữa chua trái cây', 25000, 'cat_mock_snacks'],
 ].map(([productId, stallId, title, amount, categoryId], index) => ({ productId, stallId, title, amount, categoryId, createdOrder: index }));
 
 // R11 (ADR-005 D4): each product's orderable variants. Most have one; two offer a choice.
@@ -87,7 +103,7 @@ const FULFILLMENT = ['ALL', 'SELF_DELIVERY', 'PICKUP'];
  * @param {{ clusters?: readonly object[], categories?: readonly object[] }} [options] clusters give each
  *   cluster's channel, for `/categories?channelId=`
  */
-export function listingRoutes({ clusters = [], categories = MOCK_CATEGORIES } = {}) {
+export function listingRoutes({ clusters = [], categories = MOCK_CATEGORIES, now = () => new Date() } = {}) {
   return {
     'GET /local-market/clusters/:clusterId/listings': withKey(({ params, query }) => {
       const at = query.get('at') ?? '12:00';
@@ -106,17 +122,19 @@ export function listingRoutes({ clusters = [], categories = MOCK_CATEGORIES } = 
         .filter((p) => !categoryId || p.categoryId === categoryId)
         .filter((p) => fulfillment === 'ALL' || stalls.get(p.stallId).modes.includes(fulfillment))
         .filter((p) => !q || fold(p.title).includes(q) || fold(stalls.get(p.stallId).name).includes(q))
-        .map((p) => ({ product: p, stall: stalls.get(p.stallId), open: isOpen(stalls.get(p.stallId), at) }))
+        .map((p) => ({ product: p, stall: stalls.get(p.stallId), openAt: isOpen(stalls.get(p.stallId), at), open: isOpen(stalls.get(p.stallId), toMarketTime(now())) }))
+        // ADR-051 D3: without `stallId`, only stalls operating at `at`.
+        .filter((m) => stallId || m.openAt)
         // Operating now first, then the newest product (no text score in the mock).
         .sort((a, b) => Number(b.open) - Number(a.open) || b.product.createdOrder - a.product.createdOrder);
-      const items = matching.slice(page * limit, page * limit + limit).map(({ product, stall, open }) => ({
+      const items = matching.slice(page * limit, page * limit + limit).map(({ product, stall, open, openAt }) => ({
         productId: product.productId,
         title: product.title,
         thumbnail: null,
         price: { amount: product.amount, currencyCode: 'VND' },
         categoryIds: [product.categoryId],
         variants: product.variants,
-        stall: { id: stall.id, name: stall.name, operatingNow: open },
+        stall: { id: stall.id, name: stall.name, operatingNow: open, operatingAt: openAt },
         fulfillmentModes: stall.modes,
       }));
       return { body: envelope(items, { total: matching.length, page, limit }) };

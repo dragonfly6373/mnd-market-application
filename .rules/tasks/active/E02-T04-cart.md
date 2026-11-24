@@ -144,3 +144,48 @@ Guest and customer carts per stall, created in the selected cluster's `salesChan
     - no checkout button until E02-T06.
   - Provisional: R10 (cart read), R11 (variants), E07-T19 codes; R9 (key header) for guest calls.
 - **Next:** user review.
+
+### 2026-11-24 (Session 1, backend recheck)
+- **Verified** (read 2026-11-24: backend `adr/INDEX.md`, ADR-051, ADR-053, ADR-054, ADR-055, `tasks/README.md`, Epic 19, Local Market SAD §5, §8; `backend-api/input/`):
+  - R8 accepted by backend ADR-051:
+    - the `stallId` filter;
+    - an empty page for an ineligible stall;
+    - a closed stall's menu with `operatingAt: false`;
+    - `clusterId` on the profile.
+  - **New fact:** the cluster-wide list hides stalls not operating at `at` (D3), and items carry `stall.operatingNow` and `stall.operatingAt` (D4). Our `listings.mock.js` (E02-T02) still lists closed stalls in the cluster-wide list and has no `operatingAt`. The provisional mock no longer matches the accepted contract (RULES §9 rule 5); a correction is proposed to the user.
+  - R9 and R6 accepted by backend ADR-053:
+    - `X-API-Key` carries publishable keys, and a person's bearer wins (our client already complies; ADR-003 D2 stands);
+    - CORS allows `X-API-Key` and `X-Cart-Token`;
+    - the Mini App origin candidate is `https://h5.zdn.vn`, with the device confirmation ours (E02-T08).
+    - Backend E02-T27 is active, and E10-T04-B is in backlog.
+  - R7 accepted by backend ADR-054: `POST /local-market/clusters/nearby` with both Zalo tokens in the body (E02-T28 after E02-T25; E19-T12 after E19-T04; neither started).
+  - Backend ADR-055 adds a local Keycloak dev stack (`mnd-store` realm, port 8180); the storefront client is deferred there.
+  - R10 and R11 are still in `backend-api/input/` (not yet processed).
+  - Not built yet: E19-T04, E07-T18, E07-T19, E19-T11, E19-T12, E02-T25, E02-T28.
+- **Changes:** request outcomes in `tasks/README.md`, `adr/INDEX.md`, SAD §9.
+- **Next:** user decision on the mock correction, then user review of E02-T04.
+
+### 2026-11-24 (Session 1, mock aligned with backend ADR-051)
+- **Decision:** the user chose to correct the listings mock now, inside E02-T04, and to add E02-T15 (Mini App nearest first) to Phase C (2026-11-24).
+- **Changes:**
+  - `mocks/listings.mock.js`:
+    - the cluster-wide list keeps only stalls operating at `at` (D3); `stallId` still shows the whole menu (D2);
+    - items carry `stall.operatingNow` (the mock server's clock) and `stall.operatingAt` (D4);
+    - a fifth Ehome 3 stall, "Chè Cô Tư" (15:00–22:00, 10 snack dishes whose names do not fold to "banh"), keeps paging testable;
+    - `listingRoutes` takes `now`.
+  - `listings/listings.js`: `toListingCard()` reads `operatingAt`.
+  - Tests:
+    - `listings.test.js`: a fixed mock clock, paging at 17:00, and a new "only open stalls at 07:30" case;
+    - `HomePage.test.jsx`: the coffee chip instead of rice at 07:30, paging and the search "suong sao" at 17:00, 5 dishes after clear and retry;
+    - `e2e/discovery.spec.js`: noodles and "pho" at 12:30, paging at 17:00, the mock clock follows the test;
+    - the Mini App `e2e/discovery.spec.js` uses a fixed mock clock;
+    - `SignIn.test.jsx`: waits for the lazy `/sign-in` page before checking the location (a timing race seen once in a full run).
+  - Records: SAD §5.4 (listing fields, mocks); Epic 02 and the plan (E02-T15); `tasks/README.md`.
+- **Verified:**
+  - `yarn lint` clean;
+  - `yarn test` 304/304 three runs in a row;
+  - `yarn build` both apps;
+  - `yarn test:e2e` 36/36 web and 13/13 Mini App (Mini App discovery 1/1 again after the clock fix);
+  - mutation: dropping the cluster-wide "operating at `at`" filter fails 6 tests, then reverted;
+  - `git diff --check` clean.
+- **Next:** user review of E02-T04.

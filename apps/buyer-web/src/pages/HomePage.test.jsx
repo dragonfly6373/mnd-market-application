@@ -8,8 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../app/App.jsx';
 import { routes } from '../app/routes.jsx';
 
-// Home discovery (E02-T02) against the provisional mock, at a fixed market time.
+// Home discovery (E02-T02) against the provisional mock, at a fixed market time. The cluster-wide list
+// shows only the stalls open at that time (backend ADR-051 D3): at 07:30 only Bếp Cô Ba (5 dishes).
 const MORNING = new Date('2026-11-23T07:30:00+07:00');
+const AFTERNOON = new Date('2026-11-23T17:00:00+07:00');
 
 function renderHome(path = '/', { fetchImpl = vi.fn(createStorefrontMockFetch()) } = {}) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
@@ -51,12 +53,12 @@ describe('buyer-web home discovery', () => {
     const { router, listingCalls } = renderHome();
     await waitFor(() => expect(titles()).toHaveLength(2));
 
-    await user.click(screen.getByRole('button', { name: 'Cơm' }));
-    await waitFor(() => expect(titles()).toHaveLength(4));
-    expect(router.state.location.search).toBe('?category=cat_mock_rice');
+    await user.click(screen.getByRole('button', { name: 'Cà phê' }));
+    await waitFor(() => expect(titles()).toEqual(['Bạc xỉu', 'Cà phê sữa đá']));
+    expect(router.state.location.search).toBe('?category=cat_mock_coffee');
 
     await user.click(screen.getByRole('button', { name: 'Giao tận nơi' }));
-    await waitFor(() => expect(router.state.location.search).toBe('?category=cat_mock_rice&fulfillment=delivery'));
+    await waitFor(() => expect(router.state.location.search).toBe('?category=cat_mock_coffee&fulfillment=delivery'));
     await waitFor(() => expect(listingCalls()).toHaveLength(3));
     expect(listingCalls()[2].searchParams.get('fulfillment')).toBe('SELF_DELIVERY');
 
@@ -67,22 +69,24 @@ describe('buyer-web home discovery', () => {
   });
 
   it('commits the search once after a pause, not per keystroke, and loads more pages at the same time', async () => {
+    // At 17:00 two stalls are open: 22 dishes, so a second page.
+    vi.setSystemTime(AFTERNOON);
     const user = userEvent.setup();
     const { router, listingCalls } = renderHome('/?category=all');
     await waitFor(() => expect(titles()).toHaveLength(20));
     expect(screen.getByRole('status', { name: '' }).textContent).toBe('Đang hiện 20 món, còn thêm');
 
     // Time moves on before the next page; the list keeps the time it was asked for.
-    vi.setSystemTime(new Date('2026-11-23T07:52:00+07:00'));
+    vi.setSystemTime(new Date('2026-11-23T17:22:00+07:00'));
     await user.click(screen.getByRole('button', { name: 'Xem thêm' }));
     await waitFor(() => expect(titles()).toHaveLength(22));
-    expect(listingCalls().map((u) => [u.searchParams.get('page'), u.searchParams.get('at')])).toEqual([['0', '07:30'], ['1', '07:30']]);
+    expect(listingCalls().map((u) => [u.searchParams.get('page'), u.searchParams.get('at')])).toEqual([['0', '17:00'], ['1', '17:00']]);
     expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
 
-    await user.type(screen.getByRole('searchbox'), 'bun rieu');
-    await waitFor(() => expect(router.state.location.search).toBe('?category=all&q=bun+rieu'));
-    await waitFor(() => expect(titles()).toEqual(['Bún riêu cua']));
-    expect(listingCalls().filter((u) => u.searchParams.has('q')).map((u) => u.searchParams.get('q'))).toEqual(['bun rieu']);
+    await user.type(screen.getByRole('searchbox'), 'suong sao');
+    await waitFor(() => expect(router.state.location.search).toBe('?category=all&q=suong+sao'));
+    await waitFor(() => expect(titles()).toEqual(['Sương sáo hạt é']));
+    expect(listingCalls().filter((u) => u.searchParams.has('q')).map((u) => u.searchParams.get('q'))).toEqual(['suong sao']);
   });
 
   it('explains an empty search and clears every filter', async () => {
@@ -93,7 +97,7 @@ describe('buyer-web home discovery', () => {
     await user.click(screen.getByRole('button', { name: 'Xoá bộ lọc' }));
     await waitFor(() => expect(router.state.location.search).toBe('?category=all'));
     expect(screen.getByRole('searchbox').value).toBe('');
-    await waitFor(() => expect(titles()).toHaveLength(20));
+    await waitFor(() => expect(titles()).toHaveLength(5));
   });
 
   it('falls back to all categories when the categories cannot load, and shows an offline error with a retry', async () => {
@@ -112,6 +116,6 @@ describe('buyer-web home discovery', () => {
     expect(screen.queryByRole('group', { name: 'Danh mục món' })).toBeNull();
     offline = false;
     await user.click(screen.getByRole('button', { name: 'Thử lại' }));
-    await waitFor(() => expect(titles()).toHaveLength(20));
+    await waitFor(() => expect(titles()).toHaveLength(5));
   });
 });

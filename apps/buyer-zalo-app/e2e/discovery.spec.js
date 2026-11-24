@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   page.on('pageerror', (error) => testInfo.consoleErrors.push(String(error)));
   await page.clock.setFixedTime(MORNING);
   await serveMiniApp(page, testInfo.offOrigin);
-  await serveMockApi(page, testInfo.api);
+  await serveMockApi(page, testInfo.api, { now: () => MORNING });
 });
 
 // eslint-disable-next-line no-empty-pattern

@@ -1,6 +1,6 @@
 # ADR Index
 
-**Last Updated:** 2026-11-24 (ADR-001 approved; Epic 01 complete, E01-T01 to E01-T07; ADR-002 approved; ADR-003 approved; ADR-003 D2 delivered by E02-T13; E02-T01 cluster picker approved; E02-T02 home discovery approved; E02-T03 stall detail approved; ADR-004 approved; E02-T05 web sign-in approved; ADR-005 approved; E02-T04 cart ready for review).
+**Last Updated:** 2026-11-24 (ADR-001 approved; Epic 01 complete, E01-T01 to E01-T07; ADR-002 approved; ADR-003 approved; ADR-003 D2 delivered by E02-T13; E02-T01 cluster picker approved; E02-T02 home discovery approved; E02-T03 stall detail approved; ADR-004 approved; E02-T05 web sign-in approved; ADR-005 approved; E02-T04 cart ready for review); 2026-11-24 backend recheck: R6, R7, R8, R9 accepted (backend ADR-051, ADR-053, ADR-054), R10 and R11 pending.
 
 Market ADR numbers are local to this repository. Backend records are cited as "backend ADR-NNN" and live in [`../backend-api/adr/INDEX.md`](../backend-api/adr/INDEX.md).
 
@@ -33,12 +33,12 @@ Market ADR numbers are local to this repository. Backend records are cited as "b
 | `MARKET-REQ-2026-11-23-buyer-order-history.md` (R3) | ADR-001 D10 | Accepted: backend ADR-048 D5, D6, D9, D11 (2026-11-23); file deleted |
 | `MARKET-REQ-2026-11-23-order-status-notifications.md` (R4) | ADR-001 D10 | Accepted in part: backend ADR-050, Web Push; Zalo channel deferred (2026-11-23); file deleted |
 | `MARKET-REQ-2026-11-23-stall-zalo-contact.md` (R5) | ADR-001 D9 | Accepted: backend ADR-048 D10 (2026-11-23); file deleted |
-| `MARKET-REQ-2026-11-23-mini-app-origin.md` | ADR-003 D3 | Pending |
-| `MARKET-REQ-2026-11-23-zalo-location-token.md` (R7) | E02-T01 (Mini App nearest first) | Pending |
-| `MARKET-REQ-2026-11-23-stall-products.md` (R8) | ADR-001 D4 (stall products for J3, E02-T03) | Pending |
+| `MARKET-REQ-2026-11-23-mini-app-origin.md` | ADR-003 D3 | Accepted: backend ADR-053 D6 (2026-11-24): candidate `https://h5.zdn.vn` for every environment, set in deployment config |
+| `MARKET-REQ-2026-11-23-zalo-location-token.md` (R7) | E02-T01 (Mini App nearest first) | Accepted: backend ADR-054 (2026-11-24): `POST /local-market/clusters/nearby` `{zaloAccessToken, zaloLocationToken}`, no sign-in needed, `422 LOCATION_TOKEN_INVALID` / `503 LOCATION_UNAVAILABLE` → alphabetical |
+| `MARKET-REQ-2026-11-23-stall-products.md` (R8) | ADR-001 D4 (stall products for J3, E02-T03) | Accepted: backend ADR-051 (2026-11-24): `stallId` filter, empty page (`200`) for an ineligible stall, a closed stall's menu shown with `operatingAt: false`, `clusterId` on the profile (ADR-051 D3: the cluster-wide list hides closed stalls) |
 | `MARKET-REQ-2026-11-24-cart-read-lines.md` (R10) | ADR-005 D3 (cart lines and totals) | Pending |
 | `MARKET-REQ-2026-11-24-listing-variants.md` (R11) | ADR-005 D4 (variants on listings) | Pending |
-| `MARKET-REQ-2026-11-24-storefront-key-header.md` (R9) | ADR-003 D2 (key header; backend code reads only `Authorization: Bearer pk_…`) | Pending |
+| `MARKET-REQ-2026-11-24-storefront-key-header.md` (R9) | ADR-003 D2 (key header; backend code reads only `Authorization: Bearer pk_…`) | Accepted: backend ADR-053 D1–D5 (2026-11-24): `X-API-Key` carries a publishable key, a person's bearer wins when both are sent, CORS allows `X-API-Key` and `X-Cart-Token` |
 
 **Correction note (2026-11-23):** ADR-001 §4 links to the five request files above, which the backend deleted after recording its outcomes (backend ADR-016). ADR-001 is immutable, so the links stay as written. The outcomes are in this table and in the [backend outcomes summary](../specs/BACKEND_OUTCOMES_PROCESSING_SUMMARY.md).
 

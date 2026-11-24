@@ -17,5 +17,5 @@ export { cartRoutes } from './carts.mock.js';
  * mock server's clock (stall profiles' "operating now" and the cart's stall rule). Each call has its own carts.
  */
 export function createStorefrontMockFetch({ baseUrl = '/api', clusters = MOCK_CLUSTERS, categories, now } = {}) {
-  return createMockFetch({ baseUrl, routes: { ...clusterRoutes({ clusters }), ...listingRoutes({ clusters, categories }), ...stallRoutes({ now }), ...cartRoutes({ now }) } });
+  return createMockFetch({ baseUrl, routes: { ...clusterRoutes({ clusters }), ...listingRoutes({ clusters, categories, now }), ...stallRoutes({ now }), ...cartRoutes({ now }) } });
 }

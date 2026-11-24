@@ -7,8 +7,9 @@ import { SLOT_CATEGORY_HANDLES, defaultCategoryFor } from './slot-categories.js'
 import { readDiscoveryParams, writeDiscoveryParams } from './use-home-discovery.js';
 
 const PK = 'pk_test_storefront';
-function client() {
-  const fetchImpl = vi.fn(createStorefrontMockFetch());
+// The mock server's clock is the list's `at` unless a test says otherwise, as in a real request.
+function client(now = '2026-11-23T07:30:00+07:00') {
+  const fetchImpl = vi.fn(createStorefrontMockFetch({ now: () => new Date(now) }));
   return { apiClient: createStorefrontApiClient({ publishableKey: PK, fetchImpl }), fetchImpl };
 }
 const urls = (fetchImpl) => fetchImpl.mock.calls.map(([url]) => String(url));
@@ -16,18 +17,26 @@ const page = (apiClient, filters = {}, extra = {}) => fetchListingsPage(apiClien
 
 describe('fetchListingsPage', () => {
   it('sends at, the fulfillment filter, and the page in the documented parameters, and omits empty filters', async () => {
-    const { apiClient, fetchImpl } = client();
-    const result = await page(apiClient);
-    expect(urls(fetchImpl)).toEqual(['/api/local-market/clusters/cl_mock_ehome3/listings?at=07%3A30&fulfillment=ALL&page=0&limit=20']);
-    expect(result).toMatchObject({ page: 0, at: '07:30', hasMore: true });
+    const { apiClient, fetchImpl } = client('2026-11-23T17:00:00+07:00');
+    const result = await page(apiClient, {}, { at: '17:00' });
+    expect(urls(fetchImpl)).toEqual(['/api/local-market/clusters/cl_mock_ehome3/listings?at=17%3A00&fulfillment=ALL&page=0&limit=20']);
+    expect(result).toMatchObject({ page: 0, at: '17:00', hasMore: true });
     expect(result.items).toHaveLength(20);
-    // Operating at 07:30 first: the morning stall.
-    expect(result.items[0]).toMatchObject({ stallId: 'stl_mock_morning', stallName: 'Bếp Cô Ba', operatingNow: true });
+    // Newest first among the stalls open now (backend ADR-051 D4 flags).
+    expect(result.items[0]).toMatchObject({ title: 'Sữa chua trái cây', stallId: 'stl_mock_dessert', operatingNow: true, operatingAt: true });
+  });
+
+  it('lists only the stalls operating at `at` across the cluster (backend ADR-051 D3)', async () => {
+    const { apiClient } = client();
+    const result = await page(apiClient);
+    expect(result).toMatchObject({ hasMore: false });
+    expect(result.items).toHaveLength(5);
+    expect(result.items.every((i) => i.stallId === 'stl_mock_morning' && i.operatingAt)).toBe(true);
   });
 
   it('pages until the total is reached', async () => {
-    const { apiClient } = client();
-    const second = await page(apiClient, {}, { page: 1 });
+    const { apiClient } = client('2026-11-23T17:00:00+07:00');
+    const second = await page(apiClient, {}, { page: 1, at: '17:00' });
     expect(second).toMatchObject({ page: 1, hasMore: false });
     expect(second.items).toHaveLength(2);
   });
@@ -37,9 +46,11 @@ describe('fetchListingsPage', () => {
     expect((await page(apiClient, { q: ' bun rieu ' })).items.map((i) => i.title)).toEqual(['Bún riêu cua']);
     expect(urls(fetchImpl)[0]).toContain('q=bun+rieu&');
     expect((await page(apiClient, { q: 'co ba' })).items.every((i) => i.stallName === 'Bếp Cô Ba')).toBe(true);
-    const rice = await page(apiClient, { categoryId: 'cat_mock_rice' });
+    const rice = await page(apiClient, { categoryId: 'cat_mock_rice' }, { at: '12:30' });
     expect(rice.items.map((i) => i.title).sort()).toEqual(['Canh chua cá lóc', 'Cơm chiên dương châu', 'Cơm gà xối mỡ', 'Cơm tấm sườn bì chả']);
-    const pickup = await page(apiClient, { fulfillment: Fulfillment.PICKUP });
+    // At 10:15 the morning stall (pickup and delivery) and the lunch stall (delivery only) are both open.
+    const pickup = await page(apiClient, { fulfillment: Fulfillment.PICKUP }, { at: '10:15' });
+    expect(pickup.items).toHaveLength(5);
     expect(pickup.items.every((i) => i.fulfillmentModes.includes('PICKUP'))).toBe(true);
     expect(pickup.items.some((i) => i.stallName === 'Cơm Nhà Lan')).toBe(false);
   });
@@ -59,7 +70,8 @@ describe('adapters', () => {
   const raw = { productId: 'p1', title: ' Phở ', thumbnail: 'https://img.example.vn/p1.jpg', price: { amount: '45000', currencyCode: 'VND' }, stall: { id: 's1', name: 'Tâm', operatingNow: true }, fulfillmentModes: ['PICKUP', 'DRONE'] };
 
   it('reads a listing, keeping only a whole VND price, an https image, and known fulfillment modes', () => {
-    expect(toListingCard(raw)).toEqual({ id: 'p1', title: 'Phở', imageUrl: 'https://img.example.vn/p1.jpg', price: '45000', stallId: 's1', stallName: 'Tâm', operatingNow: true, fulfillmentModes: ['PICKUP'], variants: [] });
+    expect(toListingCard(raw)).toEqual({ id: 'p1', title: 'Phở', imageUrl: 'https://img.example.vn/p1.jpg', price: '45000', stallId: 's1', stallName: 'Tâm', operatingNow: true, operatingAt: false, fulfillmentModes: ['PICKUP'], variants: [] });
+    expect(toListingCard({ ...raw, stall: { ...raw.stall, operatingAt: true } }).operatingAt).toBe(true);
     expect(toListingCard({ ...raw, price: { amount: 4.5, currencyCode: 'VND' } }).price).toBeNull();
     // R11: orderable variants only, each with a whole VND price.
     const variants = [

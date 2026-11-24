@@ -165,8 +165,9 @@ describe('buyer-web session expiry (ADR-004 D5)', () => {
     expect(await screen.findByText('Phiên đăng nhập đã hết hạn.')).toBeTruthy();
     expect(useCartStore.getState().entryFor('stl_mock_lunch')).toEqual({ cartId: 'cart_guest_1', guestToken: 'tok_guest_1' });
     await user.click(screen.getByRole('link', { name: 'Đăng nhập lại' }));
+    // /sign-in is a lazily loaded route: wait for the page, then check where the router is.
+    expect(await screen.findByText('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')).toBeTruthy();
     expect(router.state.location.pathname).toBe('/sign-in');
-    expect(screen.getByText('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Đóng thông báo' }));
     expect(useSessionStore.getState().status).toBe(SessionStatus.ANONYMOUS);
   });

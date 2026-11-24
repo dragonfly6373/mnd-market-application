@@ -46,7 +46,7 @@ export function toCategory(raw) {
 /**
  * PROVISIONAL until backend E19-T04: one listing → the card's fields, or null when it cannot be shown.
  * Assumed fields: `productId`, `title`, `thumbnail`, `price` `{ amount, currencyCode }` (region currency,
- * a whole number), `stall` `{ id, name, operatingNow }`, `fulfillmentModes`, and (R11) `variants`
+ * a whole number), `stall` `{ id, name, operatingNow, operatingAt }` (backend ADR-051 D4), `fulfillmentModes`, and (R11) `variants`
  * `[{ id, title, price }]`.
  */
 export function toListingCard(raw) {
@@ -59,6 +59,8 @@ export function toListingCard(raw) {
     stallId: raw.stall.id,
     stallName: text(raw.stall.name),
     operatingNow: raw.stall.operatingNow === true,
+    // Whether the stall operates at the list's `at` (ADR-051 D4); a closed stall's menu has `false`.
+    operatingAt: raw.stall.operatingAt === true,
     fulfillmentModes: Array.isArray(raw.fulfillmentModes) ? raw.fulfillmentModes.filter((m) => m === Fulfillment.SELF_DELIVERY || m === Fulfillment.PICKUP) : [],
     variants: toVariants(raw.variants),
   };

@@ -35,3 +35,23 @@ export async function serveMockApi(page, log = [], { clusters, now } = {}) {
     await route.fulfill({ status: response.status, contentType: 'application/json', body: await response.text() });
   });
 }
+
+/**
+ * Decodes a QR code from a PNG (an element screenshot or a downloaded file) the way a banking app reads it:
+ * the browser turns the PNG into pixels, and jsqr reads them (ADR-007 D2).
+ * @param {import('@playwright/test').Page} page
+ * @param {Buffer} png
+ */
+export async function decodeQrPng(page, png) {
+  const { default: jsQR } = await import('jsqr');
+  const { width, height, data } = await page.evaluate(async (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext('2d');
+    context.drawImage(bitmap, 0, 0);
+    const image = context.getImageData(0, 0, bitmap.width, bitmap.height);
+    return { width: image.width, height: image.height, data: Array.from(image.data) };
+  }, png.toString('base64'));
+  return jsQR(Uint8ClampedArray.from(data), width, height)?.data ?? null;
+}

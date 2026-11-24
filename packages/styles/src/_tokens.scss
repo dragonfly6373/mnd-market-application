@@ -24,6 +24,9 @@
   --color-danger: #c62828;
   --color-info: #1565c0;
   --color-overlay: rgb(33 33 33 / 50%);
+  // A QR code is always dark modules on light, whatever the theme, so banking apps can scan it (ADR-007 D2).
+  --color-qr-dark: #000000;
+  --color-qr-light: #ffffff;
 
   // Typography: system fonts only, nothing to download
   --font-family-base: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;

@@ -39,12 +39,12 @@ Order: E02-T13 first, then T01 → T07. E02-T14 can run at any point before T08.
   - Redirect sign-in with `oidc-client-ts` against the backend's issuer; handles `AUTHENTICATED` only and explains the other outcomes (ADR-004 D1–D3).
   - Calls `POST /me/customer` (ADR-004 D6). The guest cart claim moved to E02-T04 (D7).
   - Backend: OIDC configuration, E02-T24 (built), E06-T13 (built).
-- [ ] **E02-T06: Checkout (J5).** [Brief](active/E02-T06-checkout.md) (active).
+- [x] **E02-T06: Checkout (J5).** **Complete (approved 2026-11-24):** [brief](completed/E02-T06-checkout.md); commits `949a96e`, `9d6803e`; `yarn test` 319/319, `yarn lint`, `yarn check:deps` and `yarn build` pass, `yarn test:e2e` 38/38 web and 13/13 Zalo; backend ADR-056 and ADR-058 (our R10, R12), E07-T18 and E07-T19 provisional. `/checkout` from "Đặt hàng": mode, block and unit, note, and payment method saved on the backend cart and read back after sign-in; save → prepare → complete, reset once, completion retried with the same session; `/orders/{orderId}/payment` placeholder until E02-T07. Web only; the Mini App follows in E02-T09.
   - Fulfillment mode; a cluster delivery address (block and unit) or pickup; payment method `cod` or `vietqr_direct`; a note.
   - `403 signInRequired` leads to sign-in, then a retry.
   - Checkout, authorize, then the completion route returns the order ID (ADR-003 D5).
   - Backend: E07-T18, E07-T19, E07-T20.
-- [ ] **E02-T07: Payment instructions (J6).** [Brief](backlog/E02-T07-payment-instructions.md). For the order ID: the backend's QR, amount and reference with a copy action, and the "the stall confirms" message; cash instructions for COD. Backend: E07-T18, E08-T15.
+- [ ] **E02-T07: Payment instructions (J6).** [Brief](active/E02-T07-payment-instructions.md) (ready for review; ADR-007 approved 2026-11-24, R13 pending). For the order ID: the backend's QR, amount and reference with a copy action, and the "the stall confirms" message; cash instructions for COD. Backend: E07-T18, E08-T15.
 - [ ] **E02-T14: First paint from the HTML (ADR-001 D14).** [Brief](backlog/E02-T14-fcp-app-shell.md).
   - `buyer-web` paints an app-shell skeleton from `index.html`, with critical CSS generated at build time from the `packages/styles` tokens (ADR-001 D12).
   - Target: `measure:fcp` median under 1,000 ms (baseline 1,784 ms, SAD §13).

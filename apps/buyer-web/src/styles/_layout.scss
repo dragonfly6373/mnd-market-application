@@ -86,7 +86,8 @@
 .home,
 .stall-page,
 .cart-page,
-.checkout-page {
+.checkout-page,
+.order-payment-page {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -94,6 +95,16 @@
   .page__title {
     margin-bottom: 0;
   }
+}
+
+// The payment screen fits a phone without zoom: the code stays within the card (ADR-007 D3).
+.order-payment-page {
+  max-width: 32rem;
+}
+
+.order-payment-page__order {
+  margin: 0;
+  color: var(--color-text-muted);
 }
 
 .page__eyebrow {

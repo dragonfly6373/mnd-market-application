@@ -7,7 +7,7 @@
 - **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D5, D8; [ADR-003](../../adr/003-backend-storefront-contracts.md) D4, D5; [ADR-004](../../adr/004-web-sign-in-session.md) D6; [ADR-005](../../adr/005-cart-client-contract.md); [ADR-006](../../adr/006-checkout-client-flow.md) D1–D8 (approved 2026-11-24); [SAD](../../specs/02-1_SAD_Storefront.md) §4 J5, §7
 - **Backend Contracts:** `/carts/{cartId}/checkout`, `/checkout/authorize` (built); stall rules and `403 signInRequired` backend E07-T19; `vietqr_direct` E07-T18; completion route `POST /carts/{cartId}/checkout/complete` (backend E07-T20, built; [backend ADR-048](../../backend-api/adr/048-market-buyer-storefront-client.md) D7, D11). E07-T18 and E07-T19 approved, not built. **Blocker for the real contract:** R12 `MARKET-REQ-2026-11-24-stall-checkout-details.md` (pending; provisional mock)
 - **Prerequisites:** E02-T04 (approved 2026-11-24, `20b53a1`, `ff4b1a7`), E02-T05 (approved 2026-11-24, `2e84b99`)
-- **Status:** ready for review
+- **Status:** approved (2026-11-24)
 
 ## Objective
 Checkout on the web (the Mini App follows in E02-T09): fulfillment mode, cluster delivery address (block and unit) or pickup, payment method from what the backend offers (`cod`, `vietqr_direct`), note; `signInRequired` starts sign-in and retries; checkout, authorize, then the completion route returns the order ID and opens payment instructions. The address is sent to the backend and kept only in the query cache (SAD §12).
@@ -148,3 +148,6 @@ Checkout on the web (the Mini App follows in E02-T09): fulfillment mode, cluster
   - Records: `tasks/README.md` (R10–R12 outcomes); `adr/INDEX.md` (outcomes and a correction note for ADR-006 D8); `QUICK-REFERENCE.md`; SAD §5.4, §7, §9, §12.
 - **Blockers/Decisions:** none new. ADR-006 is unchanged (approved); the change from `fulfillmentRequired` to `incompleteReasons` is recorded in the INDEX correction note.
 - **Next:** user review.
+
+### 2026-11-24 (Close)
+- **Approved** by the user on 2026-11-24, after the Session 3 alignment (commits `949a96e`, `9d6803e`). Closed per RULES §12; the close-out goes into E02-T07's first commit.

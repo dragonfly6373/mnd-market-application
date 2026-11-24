@@ -33,8 +33,11 @@ const addressPartError = (value) => {
   return null;
 };
 
-/** @param {{ now?: () => Date }} [options] the server clock, for the stall rule */
-export function cartRoutes({ now = () => new Date() } = {}) {
+/**
+ * @param {{ now?: () => Date, orders?: { record: (order: object) => object } }} [options] the server clock, for
+ *   the stall rule; the order book that completion writes to (orders.mock.js)
+ */
+export function cartRoutes({ now = () => new Date(), orders = null } = {}) {
   const carts = new Map();
   let sequence = 0;
 
@@ -142,6 +145,7 @@ export function cartRoutes({ now = () => new Date() } = {}) {
       if (body?.sessionId !== cart.attempt.sessionId) return failure(404, 'sessionNotInCheckout', 'Payment session not found');
       cart.orderId = `order_mock_${cart.id.slice(10)}`;
       cart.completedAt = new Date(0).toISOString();
+      orders?.record({ id: cart.orderId, storeId: cart.storeId, providerId: cart.attempt.providerId, total: cart.attempt.total, fulfillmentMode: cart.fulfillment.mode === 'PICKUP' ? 'PICKUP' : 'DELIVERY' });
       return result(false);
     }),
     'POST /carts/:cartId/line-items': withKey((request) => {

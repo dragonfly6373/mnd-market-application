@@ -11,3 +11,4 @@ export { TimeSlotHeading, SearchBox, CategoryChips, FulfillmentFilter, ListingCa
 export { StallHeader } from './components/Stall.jsx';
 export { AddToCart, CartView, cartErrorCopy, stallSwitchConfirmOptions } from './components/Cart.jsx';
 export { CheckoutForm } from './components/Checkout.jsx';
+export { QrCode, qrModules, qrPngBlob, CopyValue, VietQrPayment, CashPayment, PaymentStatus } from './components/Payment.jsx';

@@ -64,6 +64,20 @@ export {
   placeOrder,
   useCheckout,
 } from './checkout/checkout.js';
+export {
+  orderKeys,
+  paymentInstructionsKey,
+  PaymentState,
+  toOrder,
+  fetchOrder,
+  useOrder,
+  toPaymentInstructions,
+  fetchPaymentInstructions,
+  usePaymentInstructions,
+  PaymentView,
+  needsPaymentInstructions,
+  paymentViewFor,
+} from './orders/orders.js';
 export { useHomeDiscovery, readDiscoveryParams, writeDiscoveryParams, ALL_CATEGORIES } from './listings/use-home-discovery.js';
 export { formatVnd, formatDistance } from './utils/format.js';
 export { getTimeSlot, toMarketTime, TimeSlotCode, MARKET_TIME_ZONE } from './utils/time-slot.js';

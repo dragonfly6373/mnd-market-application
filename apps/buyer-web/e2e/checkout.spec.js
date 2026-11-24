@@ -1,11 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { axeViolations, horizontalOverflow, serveMockApi } from './checks.js';
+import { vietQrPayload } from '@mnd-market/shared-logic/mocks';
+import { axeViolations, decodeQrPng, horizontalOverflow, serveMockApi } from './checks.js';
 import { serveOidcIssuer } from './oidc-issuer.js';
 
 // Checkout (E02-T06, ADR-006) on the production build: a guest at 12:30 fills the form, is asked to sign in
 // (403 signInRequired), signs in through the real oidc-client-ts and the stand-in issuer, comes back to the
-// filled form, and places the order. /api is the mock (built checkout and completion; provisional R12 and
-// E07-T19), except /auth/login and /me/customer, answered here as the built backend does.
+// filled form, and places the order, then pays by VietQR (E02-T07, ADR-007). /api is the mock (built
+// checkout, completion and order read; provisional backend ADR-058, E07-T19 and R13), except /auth/login and
+// /me/customer, answered here as the built backend does.
 const LUNCH = new Date('2026-11-23T12:30:00+07:00');
 const EHOME3 = { id: 'cl_mock_ehome3', name: 'Ehome 3', salesChannelId: 'sc_mock_ehome3', regionId: 'reg_mock_vn' };
 
@@ -41,7 +43,8 @@ test.afterEach(async ({}, testInfo) => {
   expect(testInfo.consoleErrors.filter((e) => !/status of 403/.test(e))).toEqual([]);
 });
 
-test('guest → sign-in on 403 → back on the filled form → one order', async ({ page }, testInfo) => {
+test('guest → sign-in on 403 → back on the filled form → one order → VietQR instructions', async ({ page, context }, testInfo) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/stalls/stl_mock_lunch');
   await page.getByRole('button', { name: 'Thêm Cơm gà xối mỡ vào giỏ' }).click();
   await page.getByRole('link', { name: 'Xem giỏ hàng' }).click();
@@ -67,13 +70,32 @@ test('guest → sign-in on 403 → back on the filled form → one order', async
   expect(testInfo.api.filter((c) => c.path.endsWith('/checkout/complete'))).toEqual([]);
   await page.getByRole('button', { name: 'Đặt hàng' }).click();
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Đặt hàng thành công' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Thanh toán đơn hàng' })).toBeVisible();
   await expect(page).toHaveURL(/\/orders\/order_mock_1\/payment$/);
   expect(testInfo.api.filter((c) => c.path.endsWith('/checkout/complete'))).toHaveLength(1);
-  expect(await axeViolations(page)).toEqual([]);
-  await page.screenshot({ path: testInfo.outputPath('order-placed.png'), fullPage: true });
 
-  // The address and note went to the backend only: never written to browser storage.
+  // J6: the order read, then the instructions; the drawn code scans as the backend's payload, unchanged.
+  const code = page.getByRole('img', { name: /^Mã VietQR chuyển khoản 45\.000/ });
+  await expect(code).toBeVisible();
+  await expect(page.getByText('Đơn hàng #1043')).toBeVisible();
+  expect(testInfo.api.filter((c) => c.method === 'GET' && /\/(me\/orders|orders\/[^/]+\/payment-instructions)/.test(c.path)).map((c) => c.path)).toEqual(['/api/me/orders/order_mock_1', '/api/orders/order_mock_1/payment-instructions']);
+  const payload = vietQrPayload({ bankBin: '970000', accountNumber: '000123456789', amount: 45000, reference: '1043' });
+  expect(await decodeQrPng(page, await code.screenshot())).toBe(payload);
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath('payment-vietqr.png'), fullPage: true });
+
+  // Copy puts the exact reference on the clipboard and says so; save gives a PNG that scans the same.
+  await page.getByRole('button', { name: 'Sao chép nội dung chuyển khoản' }).click();
+  await expect(page.getByText('Đã sao chép')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('1043');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Lưu ảnh mã QR' }).click()]);
+  expect(download.suggestedFilename()).toBe('vietqr-1043.png');
+  const { readFile } = await import('node:fs/promises');
+  expect(await decodeQrPng(page, await readFile(await download.path()))).toBe(payload);
+  await expect(page.getByRole('button', { name: /đã thanh toán|đã chuyển/i })).toHaveCount(0);
+
+  // The address, the note, and the payee went to and came from the backend only: never written to storage.
   const written = JSON.stringify(testInfo.storageWrites);
-  for (const value of ['Block B1', '12.03', 'Gọi trước khi giao']) expect(written).not.toContain(value);
+  for (const value of ['Block B1', '12.03', 'Gọi trước khi giao', '000123456789', 'NGUYEN VAN MAU', '000201']) expect(written).not.toContain(value);
 });

@@ -84,8 +84,10 @@ describe('buyer-web checkout (ADR-006)', () => {
     await user.click(screen.getByRole('radio', { name: 'Tiền mặt khi nhận hàng' }));
     await user.click(screen.getByRole('button', { name: 'Đặt hàng' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Đặt hàng thành công' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Thanh toán đơn hàng' })).toBeTruthy();
     expect(router.state.location.pathname).toBe('/orders/order_mock_1/payment');
+    // E02-T07: the order read gives cash instructions.
+    expect(await screen.findByText(/bằng tiền mặt khi nhận món/)).toBeTruthy();
     const checkoutCalls = calls.filter((c) => c.method !== 'GET').map((c) => [c.method, c.path, c.body]);
     expect(checkoutCalls).toEqual([
       ['PUT', '/api/carts/cart_mock_1/fulfillment', { mode: 'SELF_DELIVERY', address: { block: 'Block A2', unit: '04.12' } }],
@@ -131,7 +133,8 @@ describe('buyer-web checkout (ADR-006)', () => {
     expect(second.calls.filter((c) => c.path.endsWith('/checkout/complete'))).toEqual([]);
 
     await user.click(screen.getByRole('button', { name: 'Đặt hàng' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Đặt hàng thành công' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Thanh toán đơn hàng' })).toBeTruthy();
+    expect(await screen.findByRole('img', { name: /^Mã VietQR chuyển khoản/ })).toBeTruthy();
     expect(second.calls.filter((c) => c.path.endsWith('/checkout')).map((c) => c.body)).toEqual([{ providerId: 'vietqr_direct' }]);
     expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toMatch(/Block B1|12\.03|Gọi trước/);
   });

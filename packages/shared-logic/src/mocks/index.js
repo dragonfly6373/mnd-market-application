@@ -6,16 +6,20 @@ import { MOCK_CLUSTERS, clusterRoutes } from './clusters.mock.js';
 import { listingRoutes } from './listings.mock.js';
 import { stallRoutes } from './stalls.mock.js';
 import { cartRoutes } from './carts.mock.js';
+import { createOrderBook, orderRoutes } from './orders.mock.js';
 
 export { MOCK_CLUSTERS, clusterRoutes } from './clusters.mock.js';
 export { MOCK_CATEGORIES, MOCK_STALLS, MOCK_VARIANTS, listingRoutes, fold } from './listings.mock.js';
 export { stallRoutes, toMockStallProfile } from './stalls.mock.js';
 export { cartRoutes } from './carts.mock.js';
+export { MOCK_PAYEE, createOrderBook, crc16, orderRoutes, vietQrPayload } from './orders.mock.js';
 
 /**
  * A fetch that answers the provisional routes, for createStorefrontApiClient({ fetchImpl }). `now` is the
- * mock server's clock (stall profiles' "operating now" and the cart's stall rule). Each call has its own carts.
+ * mock server's clock (stall profiles' "operating now" and the cart's stall rule). Each call has its own carts
+ * and orders; a completed checkout becomes an order there.
  */
 export function createStorefrontMockFetch({ baseUrl = '/api', clusters = MOCK_CLUSTERS, categories, now } = {}) {
-  return createMockFetch({ baseUrl, routes: { ...clusterRoutes({ clusters }), ...listingRoutes({ clusters, categories, now }), ...stallRoutes({ now }), ...cartRoutes({ now }) } });
+  const book = createOrderBook();
+  return createMockFetch({ baseUrl, routes: { ...clusterRoutes({ clusters }), ...listingRoutes({ clusters, categories, now }), ...stallRoutes({ now }), ...cartRoutes({ now, orders: book }), ...orderRoutes({ book }) } });
 }

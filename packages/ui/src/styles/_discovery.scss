@@ -95,6 +95,8 @@
 
 .listing-grid {
   display: grid;
+  // An explicit shrinkable column: an implicit one grows to the widest content, such as a variant <select>.
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   margin: 0;
   padding: 0;

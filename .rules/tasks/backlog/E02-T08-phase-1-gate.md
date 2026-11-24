@@ -5,7 +5,7 @@
 - **Branch:** not assigned
 - **Parent Epic:** [Epic 02](../02-buyer-journey.md); master index [tasks/README.md](../README.md)
 - **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D1, D6, D14; [ADR-003](../../adr/003-backend-storefront-contracts.md); [Plan](../../plans/storefront-plan.md) §4 Phase B exit
-- **Backend Contracts:** Backend E19-T02, E19-T04, E07-T18, E07-T19, E07-T20, E08-T15, E06-T13 built; storefront key per environment; R6 Mini App origin configured
+- **Backend Contracts:** Backend E19-T02, E19-T04, E07-T18, E07-T19, E07-T20, E08-T15, E06-T13 built; storefront key per environment; R6 Mini App origin configured; R8 (stall products) and R9 (storefront key header) answered and applied; the OIDC issuer and client ID per environment, with self-registration on (ADR-004)
 - **Prerequisites:** E02-T13, E02-T01..T07, E02-T14
 - **Status:** backlog
 

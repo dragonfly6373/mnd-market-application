@@ -16,6 +16,7 @@ export const routes = [
       { index: true, lazy: page(() => import('../pages/HomePage.jsx'), 'HomePage') },
       { path: 'clusters', lazy: page(() => import('../pages/ClusterPickerPage.jsx'), 'ClusterPickerPage') },
       { path: 'stalls/:stallId', lazy: page(() => import('../pages/StallPage.jsx'), 'StallPage') },
+      { path: 'cart', lazy: page(() => import('../pages/CartPage.jsx'), 'CartPage') },
       { path: 'sign-in', lazy: page(() => import('../pages/SignInPage.jsx'), 'SignInPage') },
       { path: 'auth/callback', lazy: page(() => import('../pages/AuthCallbackPage.jsx'), 'AuthCallbackPage') },
       { path: '*', lazy: page(() => import('../pages/NotFoundPage.jsx'), 'NotFoundPage') },

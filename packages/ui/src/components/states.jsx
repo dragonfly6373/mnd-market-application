@@ -48,14 +48,14 @@ export function errorCopy(error) {
  * @param {() => void} [props.onRetry] shown only when retrying can help
  * @param {string} [props.title] overrides the kind's title (the description still explains the kind)
  */
-export function ErrorState({ error, onRetry, title }) {
+export function ErrorState({ error, onRetry, title, description }) {
   const copy = errorCopy(error);
   const requestId = typeof error?.requestId === 'string' && error.requestId !== '' ? error.requestId : null;
   return (
     <div className="state state--error" role="alert">
       <Icon name={copy.icon ?? 'alert-circle-outline'} className="state__icon" />
       <p className="state__title">{title ?? copy.title}</p>
-      <p className="state__description">{copy.description}</p>
+      <p className="state__description">{description ?? copy.description}</p>
       {onRetry && copy.retry !== false && (
         <div className="state__action">
           <button type="button" className="button button--secondary" onClick={onRetry}>

@@ -2,7 +2,8 @@
 // - Listings: `GET /local-market/clusters/{clusterId}/listings?q=&categoryId=&at=&fulfillment=&page=&limit=`
 //   (Local Market SAD §8, §9; backend E19-T04, approved, not built). PROVISIONAL item fields: see
 //   toListingCard(), the only code that reads them. The `stallId` filter (stall detail, E02-T03) is
-//   requested in MARKET-REQ-2026-11-23-stall-products (R8) and is PROVISIONAL until accepted.
+//   requested in MARKET-REQ-2026-11-23-stall-products (R8) and is PROVISIONAL until accepted. The item's
+//   `variants` (ADR-005 D4) are requested in MARKET-REQ-2026-11-24-listing-variants (R11).
 // - Categories: `GET /categories?channelId=&page=&limit=` (Product SAD §3.3; built). Items are
 //   `{ id, name, description, handle, parentCategoryId, rank }`.
 // - Paging: the backend `meta` is `{ total, page, limit }` with a zero-based page (PaginationMetadata).
@@ -22,6 +23,21 @@ const CATEGORY_LIMIT = 100;
 const WHOLE_NUMBER = /^\d+$/;
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 
+/** A whole VND amount, or null: only VND is shown in phase 1 (formatVnd), so another currency stays unpriced. */
+function vndAmount(price) {
+  const amount = price?.amount;
+  const whole = (typeof amount === 'number' && Number.isSafeInteger(amount) && amount >= 0) || (typeof amount === 'string' && WHOLE_NUMBER.test(amount));
+  return whole && price?.currencyCode === 'VND' ? amount : null;
+}
+
+/** PROVISIONAL (R11): the variants a buyer can order, each `{ id, title, price }`; one without a VND price is left out. */
+function toVariants(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((v) => ({ id: text(v?.id), title: text(v?.title), price: vndAmount(v?.price) }))
+    .filter((v) => v.id && v.price !== null);
+}
+
 export function toCategory(raw) {
   if (raw === null || typeof raw !== 'object' || !text(raw.id) || !text(raw.name)) return null;
   return { id: raw.id, name: text(raw.name), handle: text(raw.handle) };
@@ -30,22 +46,21 @@ export function toCategory(raw) {
 /**
  * PROVISIONAL until backend E19-T04: one listing → the card's fields, or null when it cannot be shown.
  * Assumed fields: `productId`, `title`, `thumbnail`, `price` `{ amount, currencyCode }` (region currency,
- * a whole number), `stall` `{ id, name, operatingNow }`, `fulfillmentModes`.
+ * a whole number), `stall` `{ id, name, operatingNow }`, `fulfillmentModes`, and (R11) `variants`
+ * `[{ id, title, price }]`.
  */
 export function toListingCard(raw) {
   if (raw === null || typeof raw !== 'object' || !text(raw.productId) || !text(raw.title) || !text(raw.stall?.id)) return null;
-  const amount = raw.price?.amount;
-  const wholeAmount = (typeof amount === 'number' && Number.isSafeInteger(amount) && amount >= 0) || (typeof amount === 'string' && WHOLE_NUMBER.test(amount));
   return {
     id: raw.productId,
     title: text(raw.title),
     imageUrl: /^https:\/\//.test(text(raw.thumbnail)) ? text(raw.thumbnail) : null,
-    // Only VND is shown in phase 1 (formatVnd); another currency is left unpriced rather than misread.
-    price: wholeAmount && raw.price?.currencyCode === 'VND' ? amount : null,
+    price: vndAmount(raw.price),
     stallId: raw.stall.id,
     stallName: text(raw.stall.name),
     operatingNow: raw.stall.operatingNow === true,
     fulfillmentModes: Array.isArray(raw.fulfillmentModes) ? raw.fulfillmentModes.filter((m) => m === Fulfillment.SELF_DELIVERY || m === Fulfillment.PICKUP) : [],
+    variants: toVariants(raw.variants),
   };
 }
 

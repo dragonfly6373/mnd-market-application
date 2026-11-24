@@ -135,14 +135,14 @@ Packages contain no Zalo SDK or router code. Only `ui` contains React DOM compon
 
 ## 4. User Journeys and Screens
 
-**Naming (user decision, 2026-11-23):** every path is in English. This covers client routes (`/clusters`, `/stalls/:stallId`), query parameters, and the requests we write to the backend. Only the text buyers read is in Vietnamese. Existing routes: `/` (home), `/clusters` (picker, E02-T01), `/stalls/:stallId` (stall detail, E02-T03), `/sign-in` and `/auth/callback` (web sign-in, E02-T05), and `*` (not found).
+**Naming (user decision, 2026-11-23):** every path is in English. This covers client routes (`/clusters`, `/stalls/:stallId`), query parameters, and the requests we write to the backend. Only the text buyers read is in Vietnamese. Existing routes: `/` (home), `/clusters` (picker, E02-T01), `/stalls/:stallId` (stall detail, E02-T03), `/sign-in` and `/auth/callback` (web sign-in, E02-T05), `/cart` (E02-T04), and `*` (not found).
 
 | # | Journey | Screens | Backend contract |
 |---|---|---|---|
 | J1 | Choose a cluster | Cluster picker at `/clusters`, which home opens when no cluster is selected (E02-T01). Web: by name, or nearest first after the buyer taps "Dùng vị trí của tôi". Mini App: by name until R7 (`zmp-sdk` location is a token only the backend can convert). Changed from the web header or the Mini App home. | `GET /local-market/clusters?lat=&lng=` with the storefront key; each cluster has `salesChannelId`, `regionId` (backend ADR-048 D2; ADR-003 D2). `GET /local-market/clusters/{clusterId}` re-reads the selection. Provisional mock until backend E19-T04 |
 | J2 | Discover | Home (E02-T02): cluster name, time-slot heading, search (`role="search"`, committed after a pause or on Enter), category chips ("Tất cả" first; the slot's default when none is chosen), delivery/pickup filter, listing cards with "Xem thêm". Filters live in the URL: `?q=&category=<id or all>&fulfillment=delivery\|pickup`. | `GET /local-market/clusters/{clusterId}/listings?q=&categoryId=&at=&fulfillment=&page=&limit=` (provisional mock until backend E19-T04); `GET /categories?channelId=` with the cluster's `salesChannelId` (built) |
 | J3 | Stall detail | `/stalls/:stallId`, opened from the stall name on a listing card (E02-T03). Stall name, location label, today's hours, selling now ("Đang bán" / "Chưa mở bán"), fulfillment modes; a stall that is not selling says when it opens, and still shows its menu. Products ("Thực đơn") paged like the home listings, without the stall name and badge on each card. Contact via Zalo (§8) comes in E02-T11. | `GET /local-market/stalls/{stallId}` (provisional mock until backend E19-T04); products from the cluster listings with `stallId`, and `clusterId` on the profile, both requested in R8 (`MARKET-REQ-2026-11-23-stall-products`); `contact` from backend ADR-048 D10 (E19-T11) |
-| J4 | Cart | Cart per stall, lines and backend totals, stall-switch dialog (§6) | `/carts…` routes |
+| J4 | Cart | **Stall page (E02-T04, ADR-005):** each product card has "Thêm" (aria-label "Thêm <dish> vào giỏ"), with a variant `<select>` when the product has several; disabled while the stall is not operating, or when it belongs to another cluster than the selected one ("Đổi chợ"); "Đã thêm … vào giỏ. Xem giỏ hàng" after an add; the stall-switch dialog (§6). **`/cart`:** the current stall's lines (title, variant, unit price), − / + steppers and remove, "Tạm tính" and "Tổng cộng" from the backend, "Món của <stall>" linking back; empty, loading, error, and offline read-only states. Navigation item "Giỏ hàng" with the item count (named "Giỏ hàng N món"). Checkout comes with E02-T06. | Built: `POST /carts/guest`, `POST /carts`, `GET /carts/current`, line add/change/remove, `POST /carts/{id}/claim`. Provisional: `GET /carts/{id}` with `items` and `totals` (R10); listing `variants` (R11); `409 stallNotOperating` (E07-T19) |
 | J5 | Checkout | Sign-in if needed (J8), then fulfillment (self-delivery address in the cluster, or pickup at the stall), payment method (`cod`, `vietqr_direct`), note | `/carts/{cartId}/checkout`, `/checkout/authorize`, then the completion route that returns the order ID (backend ADR-048 D7, D11; E07-T20; ADR-003 D5) |
 | J6 | Pay | VietQR image, amount, transfer reference, "the stall will confirm" message; cash instructions for COD | `GET /orders/{orderId}/payment-instructions` |
 | J7 | My orders | Order list and detail with buyer status wording (§7); stall name from the stall lookup; no cancel, contact instead | `GET /me/orders[/{orderId}]`, `GET /local-market/stalls?storeId=` (backend ADR-048 D5, D6, D9; E08-T06-B) |
@@ -157,7 +157,7 @@ Every screen has loading, empty, error, and offline states. A stall that stops o
 | Store | Holds | Persisted |
 |---|---|---|
 | `useClusterStore` | Selected cluster ID, name, `salesChannelId`, `regionId`; no key. The storefront key is app configuration, `VITE_STOREFRONT_PUBLISHABLE_KEY` (ADR-003 D2; E01-T04's per-cluster key is replaced). | Yes, browser or Mini App storage, wrapped so a failed read falls back to the picker |
-| `useCartStore` | Map of stall ID → backend cart ID; the current stall | Yes, IDs only |
+| `useCartStore` | Map of stall ID → `{ cartId, guestToken }` (the token only for a guest cart, ADR-005 D2); the current stall | Yes, version 2 (`mnd-market.cart`); version 1 is dropped |
 | `useSessionStore` | Signed-in state (`anonymous`, `signed-in`, `expired`), the in-memory bearer (the backend `sessionToken`, or the OIDC ID token for a buyer without a verified phone), and `customerId` from `POST /me/customer` (ADR-004 D4, D6) | No |
 
 Prices, lines, and totals are never kept in a client store. They come from the cart query.
@@ -203,7 +203,7 @@ The first handle that `GET /categories` returns for the cluster's channel become
   - Otherwise it is `{ ok: false, problem }`, where `problem` is a `ConfigProblem` (`missing-key`, `invalid-key`). The app then renders only `ConfigurationError` from `@mnd-market/ui`: no picker and no request.
   - A key is valid when it is `pk_` followed by at least one non-space character (`isPublishableKey`).
 - Create the app's API client with `createStorefrontApiClient({ baseUrl, publishableKey, fetchImpl })`. It sends the configured key as `X-API-Key` on every request, alone or with the in-memory session token. It wires `getAccessToken` and `onUnauthorized` (expire the session for that token). It throws a `TypeError` for a key that is not `pk_`, without the value in the message. Render `<StorefrontProvider apiClient queryClient>` once around the router; it provides TanStack Query and the API client, which code reads with `useApiClient()`. Apps import neither `@tanstack/react-query` nor `@mnd-market/api-client` directly; `ErrorKind` and `ApiRequestError` are re-exported for error screens (E01-T05).
-- `useCartStore`: `setCart(stallId, cartId)`, `startNewCart(stallId)` (the D6 "Start a new cart"), `forgetCart(stallId)`, `cartIdFor(stallId)`. Decide whether to show the D6 dialog with `needsStallSwitchConfirmation({ currentStallId, targetStallId, currentLineCount })`, using the line count from the backend cart.
+- `useCartStore`: `setCart(stallId, cartId, guestToken = null)`, `markClaimed(stallId, cartId)`, `startNewCart(stallId)` (the D6 "Start a new cart", which forgets the old entry and its token), `forgetCart(stallId)`, `entryFor(stallId)`, `cartIdFor(stallId)`. Decide whether to show the D6 dialog with `needsStallSwitchConfirmation({ currentStallId, targetStallId, currentLineCount })`, using the line count from the backend cart.
 - `createQueryClient()` for the app's single query client; pass `{ queries: { retryDelay: 0 } }` only in tests. Mutations never retry, even if an override asks.
 - `createQueryKeys(domain)` per domain; export each domain's keys so other code can invalidate them.
 - **Clusters (E02-T01):**
@@ -228,9 +228,16 @@ The first handle that `GET /categories` returns for the cluster's channel become
   - `toStallProfile()` is the only reader of the provisional profile fields (backend columns in camelCase: `id`, `storeId`, `clusterId`, `displayName`, `buildingBlock`, `unitLabel`, `fulfillmentModes`, plus `todayHours {opening, closing}` and `operatingNow`). It keeps only those fields, so `contact` and anything else never reach the query cache (§8, §12). E02-T11 adds the contact reader.
   - `useListings({ clusterId, stallId })` sends `stallId` (R8). `stallPath(stallId)` builds the client route; apps pass `renderStallName` to `ListingResults` so the card's stall name is their router link (`@mnd-market/ui` imports no router).
   - Ordering on the stall page starts in E02-T04, which disables it from `stall.operatingNow`; the header's notice already gives the reason and the hours.
+- **Carts (E02-T04, ADR-005).**
+  - `useCart(stallId?)` reads the stall's cart (the current stall by default) with `GET /carts/{id}`, sending `X-Cart-Token` for a guest cart. A cart the backend refuses (`401`/`403`/`404`) or reports completed is forgotten. `toCart()` is the only reader of the provisional R10 shape: `{ id, storeId, customerId, completed, items[{ id, productId, variantId, title, variantTitle, imageUrl, quantity, unitPrice }], lineCount, totals{ subtotal, total, complete, incompleteReasons } }`, whole VND only.
+  - `useAddToCart({ confirmSwitch })` returns `add({ stall, cluster, variantId })`. It asks `confirmSwitch({ currentStallName, targetStallName })` when the current stall's cart has lines, then `openCart` (guest cart, or the customer's current or new cart, in the cluster's `salesChannelId` and `regionId` and the stall's `storeId`) and adds the line. A lost cart is replaced once; `stallNotOperating` is passed on.
+  - `useCartLineActions(entry)`: `setQuantity` (0 removes) and `remove`. After every change the cart is read again; a read already in flight is cancelled first, because it may predate the change (`refreshCart`).
+  - `useGuestCartClaim()`, called once in each app shell, claims every guest cart when the session's `customerId` appears (ADR-005 D5): claimed carts keep the returned ID without a token, refused ones are forgotten, failed ones are kept for the next try.
+  - `@mnd-market/ui`: `AddToCart`, `CartView`, `cartErrorCopy` (by code, then kind), and `stallSwitchConfirmOptions` for `useConfirm`. `ListingResults` takes `renderAction(listing)`.
+  - Listing items carry `variants [{ id, title, price }]` (R11, provisional), read by `toListingCard()`.
 - **Mocks (E02-T01):**
   - `@mnd-market/shared-logic/mocks` exports `createStorefrontMockFetch({ baseUrl, clusters })`, plus `MOCK_CLUSTERS` and `clusterRoutes`. It is built on `@mnd-market/api-client/mock-fetch`, and route modules are `src/mocks/*.mock.js`.
-  - Route modules: `clusters.mock.js` (E02-T01); `listings.mock.js` (E02-T02), which covers listings with the phase 1 accent-folded search, stalls operating now first and at most 50 per page, plus `/categories` by channel, and (E02-T03) the R8 `stallId` filter, which returns a stall's products whether or not it is operating; `stalls.mock.js` (E02-T03), the stall profile, with `contact` for the one opted-in mock stall.
+  - Route modules: `clusters.mock.js` (E02-T01); `listings.mock.js` (E02-T02), which covers listings with the phase 1 accent-folded search, stalls operating now first and at most 50 per page, plus `/categories` by channel, and (E02-T03) the R8 `stallId` filter, which returns a stall's products whether or not it is operating; `stalls.mock.js` (E02-T03), the stall profile, with `contact` for the one opted-in mock stall; `carts.mock.js` (E02-T04), the built cart routes with in-memory carts per mock instance, plus the provisional R10 read and E07-T19 `409 stallNotOperating` by the mock clock. Listing items carry R11 `variants` (two products have a choice), indexed by `MOCK_VARIANTS`.
   - `createStorefrontMockFetch({ now })` takes the mock server's clock for a stall's "operating now". Browser checks pass the page's fixed time to `serveMockApi(page, log, { now })`, since the mock runs outside the page.
   - Apps load it only in `main.jsx`, behind `import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === 'true'`, as a dynamic import, so production bundles never contain it.
   - Tests and the browser checks (`e2e/checks.js` `serveMockApi`) use the same module.
@@ -245,7 +252,9 @@ The first handle that `GET /categories` returns for the cluster's channel become
    - **Keep current cart** (initial focus): closes the dialog; nothing changes.
    - **Start a new cart**: forgets the old cart ID, creates or reuses a cart for the new stall, and adds the item.
    - Closing the dialog any other way is the same as Keep.
-4. Quantities and prices shown are the backend's after each mutation. The client sends product or variant IDs and quantities only.
+4. Quantities and prices shown are the backend's after each mutation. The client sends variant IDs and quantities only.
+5. **Variants (ADR-005 D4):** a product with one orderable variant is added directly; with several, the buyer picks one first; without one, no add button.
+6. **Claim at sign-in (ADR-004 D7, ADR-005 D5):** guest carts are claimed when the customer is known, and then belong to the customer (merged into the customer's cart for the same store, or converted).
 
 ## 7. Orders and Payment (ADR-001 D8, D10)
 
@@ -269,7 +278,9 @@ The first handle that `GET /categories` returns for the cluster's channel become
 |---|---|---|
 | Cluster, listing, and stall reads, plus the storefront key rule and the stall lookup by `storeId` | [Local Market SAD §8](../backend-api/specs/02-14_SAD_Local_Market.md); E19-T02, E19-T04; backend ADR-048 D2, D9 | Approved, not built |
 | Storefront categories `GET /categories?channelId=` | [Product SAD](../backend-api/specs/02-3_SAD_Product_Management.md) §3.3 | Built (used by E02-T02) |
-| Guest and customer carts | `/carts` routes in `mnd-store-api` (cart module); stall rules E07-T19 (with `403 signInRequired`, ADR-048 D7) | Routes built; stall rules not built |
+| Guest and customer carts | `/carts` routes in `mnd-store-api` (cart module); stall rules E07-T19 (with `403 signInRequired`, ADR-048 D7) | Routes built, used by E02-T04; stall rules not built |
+| Cart read with lines and totals | our `MARKET-REQ-2026-11-24-cart-read-lines` (R10) | Requested (E02-T04); provisional mock |
+| Orderable variants on listing items | our `MARKET-REQ-2026-11-24-listing-variants` (R11) | Requested (E02-T04); provisional mock |
 | Checkout completion into an order | backend ADR-048 D11, E07-T20 | Approved, not built |
 | VietQR payment instructions | backend ADR-047 D7, E07-T18, E08-T15 | Approved, not built |
 | Response envelope `{ data, meta, errors }` | `common/api/ApiResponse.java` | Built |
@@ -283,6 +294,7 @@ The first handle that `GET /categories` returns for the cluster's channel become
 | Mini App origin allow-listed | backend ADR-048 D3; our `MARKET-REQ-2026-11-23-mini-app-origin` | Requested |
 | Mini App clusters nearest first, from a Zalo location token | our `MARKET-REQ-2026-11-23-zalo-location-token` (R7) | Requested (E02-T01) |
 | One stall's products (listings `stallId` filter) and `clusterId` on the stall profile | our `MARKET-REQ-2026-11-23-stall-products` (R8) | Requested (E02-T03) |
+| The storefront key header: built code reads keys only from `Authorization: Bearer pk_…`, while the docs and our client use `X-API-Key` (§9.1) | our `MARKET-REQ-2026-11-24-storefront-key-header` (R9) | Requested (found in E02-T05); E02-T08 waits for it |
 
 R1–R5 were answered by backend ADR-048–050 (ADR-003 D1; mapping in [the backend outcomes summary](BACKEND_OUTCOMES_PROCESSING_SUMMARY.md)). Until a row is built, the code uses a provisional mock, named `*.mock.js` and switched on only by an explicit development flag. Route modules live in `shared-logic/src/mocks/`, which owns the domain data, on top of the `api-client` mock transport (E02-T01, §5.4).
 
@@ -311,7 +323,7 @@ R1–R5 were answered by backend ADR-048–050 (ADR-003 D1; mapping in [the back
 ## 12. Security and Personal Data
 
 - No secret in any app, package, bundle, or `VITE_*` variable (ADR-001 D13). The Zalo app ID is public config.
-- Tokens are kept in memory only. Browser storage holds only the cluster selection and cart IDs, plus one exception (ADR-004 D4): during a web sign-in redirect, `oidc-client-ts` keeps its request state (PKCE verifier, `state`, nonce) in `sessionStorage` under `mnd-market.oidc.`, consumed and deleted at `/auth/callback`; stale entries are cleared at start-up. The backend's `deviceToken` is neither stored nor sent. A browser check records every storage write during sign-in and asserts that no token is ever written.
+- Tokens are kept in memory only. Browser storage holds only the cluster selection and the cart entries, with two exceptions. **Guest cart tokens (ADR-005 D2, superseding ADR-001 D5 in part):** each guest cart's token is stored with its cart ID in `mnd-market.cart`, sent only as `X-Cart-Token`, and forgotten when the cart is claimed, replaced, completed, or refused. **Sign-in redirect state (ADR-004 D4):** during a web sign-in redirect, `oidc-client-ts` keeps its request state (PKCE verifier, `state`, nonce) in `sessionStorage` under `mnd-market.oidc.`, consumed and deleted at `/auth/callback`; stale entries are cleared at start-up. The backend's `deviceToken` is neither stored nor sent. A browser check records every storage write during sign-in and asserts that no token is ever written.
 - The buyer's location (E02-T01) is asked for only after an explicit tap. It is sent as rounded `lat`/`lng` and kept only in component state and the in-memory query cache. It is never stored or logged.
 - Delivery addresses (block and unit) and notes are sent to the backend and not cached outside the query cache.
 - No personal data in client logs or error reports. This includes a stall's `zaloUserId` (ADR-003 D6).

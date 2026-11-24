@@ -3,14 +3,34 @@
 // The header shows the selected cluster and links to the picker (E02-T01), and the shell re-reads that
 // cluster once per start, so one the backend no longer returns is cleared. The account entry (E02-T05,
 // ADR-004 D8) signs in or out; it never shows the buyer's name, email, or phone.
-import { SessionStatus, signInPath, useClusterStore, useSelectedClusterCheck, useSessionStore } from '@mnd-market/shared-logic';
+import { SessionStatus, signInPath, useCart, useClusterStore, useGuestCartClaim, useSelectedClusterCheck, useSessionStore } from '@mnd-market/shared-logic';
 import { Icon } from '@mnd-market/ui';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
-export const NAV_ITEMS = [{ to: '/', label: 'Trang chủ', icon: 'home-outline', end: true }];
+export const NAV_ITEMS = [
+  { to: '/', label: 'Trang chủ', icon: 'home-outline', end: true },
+  { to: '/cart', label: 'Giỏ hàng', icon: 'cart-outline', cart: true },
+];
+
+/** The current cart's item count on the cart item (ADR-005 D8). The link reads "Giỏ hàng 2 món": the visible number is part of its name. */
+function useCartCount() {
+  return useCart().data?.lineCount ?? 0;
+}
+
+function CartCount({ count }) {
+  if (!count) return null;
+  return (
+    <span className="app-nav__count">
+      {count}
+      <span className="visually-hidden"> món</span>
+    </span>
+  );
+}
 
 export function AppLayout() {
   useSelectedClusterCheck();
+  useGuestCartClaim();
+  const cartCount = useCartCount();
   const clusterName = useClusterStore((state) => state.cluster?.name ?? null);
   return (
     <div className="app-shell">
@@ -38,6 +58,7 @@ export function AppLayout() {
                   <NavLink to={item.to} end={item.end} className="app-nav__link">
                     <Icon name={item.icon} />
                     <span>{item.label}</span>
+                    {item.cart && <CartCount count={cartCount} />}
                   </NavLink>
                 </li>
               ))}

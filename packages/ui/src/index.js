@@ -9,3 +9,4 @@ export { ConfigurationError } from './components/ConfigurationError.jsx';
 export { ClusterPicker, ClusterList, LocationStatus } from './components/ClusterPicker.jsx';
 export { TimeSlotHeading, SearchBox, CategoryChips, FulfillmentFilter, ListingCard, ListingResults } from './components/Discovery.jsx';
 export { StallHeader } from './components/Stall.jsx';
+export { AddToCart, CartView, cartErrorCopy, stallSwitchConfirmOptions } from './components/Cart.jsx';

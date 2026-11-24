@@ -1,10 +1,14 @@
-// Which backend cart belongs to which stall (ADR-001 D5, D6; Storefront SAD §5.1, §6). The backend
-// owns cart lines, prices, and totals; this store keeps only IDs. Persisted.
+// Which backend cart belongs to which stall (ADR-001 D5, D6; ADR-005 D1, D2; Storefront SAD §5.1, §6). The
+// backend owns cart lines, prices, and totals; this store keeps each stall's cart ID and, for a guest cart,
+// the guest token the backend returned once (sent as `X-Cart-Token`). Persisted as version 2; the token is
+// the one credential kept in storage (ADR-005 D2), and it is forgotten when the cart is claimed, replaced,
+// or refused. It is never logged.
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { safeJsonStorage } from '../storage.js';
 
 export const CART_STORAGE_KEY = 'mnd-market.cart';
+export const CART_STORAGE_VERSION = 2;
 
 const isId = (value) => typeof value === 'string' && value.trim() !== '';
 
@@ -21,59 +25,81 @@ export function needsStallSwitchConfirmation({ currentStallId, targetStallId, cu
 }
 
 function sanitize(persisted) {
-  const cartIdByStall = {};
-  const entries = persisted?.cartIdByStall;
+  const cartsByStall = {};
+  const entries = persisted?.cartsByStall;
   if (entries && typeof entries === 'object' && !Array.isArray(entries)) {
-    for (const [stallId, cartId] of Object.entries(entries)) if (isId(stallId) && isId(cartId)) cartIdByStall[stallId] = cartId;
+    for (const [stallId, entry] of Object.entries(entries)) {
+      if (isId(stallId) && isId(entry?.cartId)) cartsByStall[stallId] = { cartId: entry.cartId, guestToken: isId(entry.guestToken) ? entry.guestToken : null };
+    }
   }
   const currentStallId = isId(persisted?.currentStallId) ? persisted.currentStallId : null;
-  return { cartIdByStall, currentStallId };
+  return { cartsByStall, currentStallId };
 }
+
+const without = (entries, stallId) => {
+  const next = { ...entries };
+  delete next[stallId];
+  return next;
+};
 
 export const useCartStore = create(
   persist(
     (set, get) => ({
-      cartIdByStall: {},
+      cartsByStall: {},
       currentStallId: null,
 
-      /** Records the backend cart for a stall and makes that stall current. */
-      setCart(stallId, cartId) {
+      /**
+       * Records the backend cart for a stall and makes that stall current. `guestToken` only for a guest
+       * cart, exactly as `POST /carts/guest` returned it.
+       */
+      setCart(stallId, cartId, guestToken = null) {
         requireId(stallId, 'stallId');
         requireId(cartId, 'cartId');
-        set({ cartIdByStall: { ...get().cartIdByStall, [stallId]: cartId }, currentStallId: stallId });
+        if (guestToken !== null) requireId(guestToken, 'guestToken');
+        set({ cartsByStall: { ...get().cartsByStall, [stallId]: { cartId, guestToken } }, currentStallId: stallId });
+      },
+
+      /** After a claim: the stall's cart is now the customer's (`cartId` may differ after a merge), with no token. */
+      markClaimed(stallId, cartId) {
+        requireId(cartId, 'cartId');
+        if (!get().cartsByStall[stallId]) return;
+        set({ cartsByStall: { ...get().cartsByStall, [stallId]: { cartId, guestToken: null } } });
       },
 
       /**
-       * "Start a new cart" in the stall-switch dialog: drops the pointer to the current stall's cart
-       * and makes `stallId` current. Its own earlier cart, if any, is reused.
+       * "Start a new cart" in the stall-switch dialog: forgets the current stall's cart (token included) and
+       * makes `stallId` current. Its own earlier cart, if any, is reused.
        */
       startNewCart(stallId) {
         requireId(stallId, 'stallId');
-        const { cartIdByStall, currentStallId } = get();
-        const next = { ...cartIdByStall };
-        if (currentStallId && currentStallId !== stallId) delete next[currentStallId];
-        set({ cartIdByStall: next, currentStallId: stallId });
+        const { cartsByStall, currentStallId } = get();
+        const next = currentStallId && currentStallId !== stallId ? without(cartsByStall, currentStallId) : cartsByStall;
+        set({ cartsByStall: next, currentStallId: stallId });
       },
 
-      /** Forgets a stall's cart, e.g. after checkout or when the backend no longer knows it. */
+      /** Forgets a stall's cart, e.g. after checkout or when the backend refuses or no longer knows it. */
       forgetCart(stallId) {
-        const { cartIdByStall, currentStallId } = get();
-        if (!(stallId in cartIdByStall) && currentStallId !== stallId) return;
-        const next = { ...cartIdByStall };
-        delete next[stallId];
-        set({ cartIdByStall: next, currentStallId: currentStallId === stallId ? null : currentStallId });
+        const { cartsByStall, currentStallId } = get();
+        if (!(stallId in cartsByStall) && currentStallId !== stallId) return;
+        set({ cartsByStall: without(cartsByStall, stallId), currentStallId: currentStallId === stallId ? null : currentStallId });
+      },
+
+      /** `{ cartId, guestToken }` for a stall, or null. */
+      entryFor(stallId) {
+        return get().cartsByStall[stallId] ?? null;
       },
 
       cartIdFor(stallId) {
-        return get().cartIdByStall[stallId] ?? null;
+        return get().cartsByStall[stallId]?.cartId ?? null;
       },
     }),
     {
       name: CART_STORAGE_KEY,
-      version: 1,
+      version: CART_STORAGE_VERSION,
       storage: safeJsonStorage,
       skipHydration: true,
-      partialize: ({ cartIdByStall, currentStallId }) => ({ cartIdByStall, currentStallId }),
+      partialize: ({ cartsByStall, currentStallId }) => ({ cartsByStall, currentStallId }),
+      // Version 1 kept IDs without the guest token, so those carts cannot be reached; no released build wrote it.
       migrate: () => ({}),
       merge: (persisted, current) => ({ ...current, ...sanitize(persisted) }),
     },

@@ -1,0 +1,143 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ErrorKind } from '@mnd-market/api-client';
+import { createStorefrontApiClient } from '../api/storefront-api.js';
+import { createStorefrontMockFetch } from '../mocks/index.js';
+import { useCartStore } from '../stores/cart-store.js';
+import { useSessionStore } from '../stores/session-store.js';
+import { addToStallCart, claimGuestCarts, fetchCart, openCart, removeLine, setLineQuantity, toCart } from './carts.js';
+
+// ADR-005 against the cart mock (built routes, plus the provisional R10 read and E07-T19 rule), at 12:30.
+const LUNCH = new Date('2026-11-23T12:30:00+07:00');
+const CLUSTER = { id: 'cl_mock_ehome3', salesChannelId: 'sc_mock_ehome3', regionId: 'reg_mock_vn' };
+const LUNCH_STALL = { id: 'stl_mock_lunch', storeId: 'st_mock_lunch', name: 'Cơm Nhà Lan' };
+const MORNING_STALL = { id: 'stl_mock_morning', storeId: 'st_mock_morning', name: 'Bếp Cô Ba' };
+
+function client(now = () => LUNCH) {
+  const mock = createStorefrontMockFetch({ now });
+  const fetchImpl = vi.fn(mock);
+  const requests = () => fetchImpl.mock.calls.map(([url, init]) => ({ url: String(url), method: init.method ?? 'GET', token: init.headers.get('X-Cart-Token'), auth: init.headers.get('Authorization'), body: init.body ? JSON.parse(init.body) : null }));
+  return { apiClient: createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl }), requests, fetchImpl };
+}
+
+beforeEach(() => {
+  useCartStore.setState(useCartStore.getInitialState(), true);
+  useSessionStore.setState(useSessionStore.getInitialState(), true);
+});
+
+describe('guest cart (ADR-005 D1, D2, D3)', () => {
+  it('is created in the cluster channel and region for the stall store, keeps its token, and reads lines and totals from the backend', async () => {
+    const { apiClient, requests } = client();
+    await addToStallCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER, variantId: 'var_mock_06_2' });
+    await addToStallCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER, variantId: 'var_mock_07_1', quantity: 2 });
+    const entry = useCartStore.getState().entryFor(LUNCH_STALL.id);
+    expect(entry).toEqual({ cartId: 'cart_mock_1', guestToken: expect.stringMatching(/^tok_mock_1_/) });
+    expect(useCartStore.getState().currentStallId).toBe(LUNCH_STALL.id);
+
+    const cart = await fetchCart(apiClient, entry);
+    expect(cart.items.map((i) => [i.title, i.variantTitle, i.quantity, i.unitPrice])).toEqual([
+      ['Cơm tấm sườn bì chả', 'Phần đặc biệt', 1, 55000],
+      ['Cơm gà xối mỡ', '', 2, 45000],
+    ]);
+    expect(cart).toMatchObject({ lineCount: 3, totals: { subtotal: 145000, total: 145000, complete: true } });
+
+    const calls = requests();
+    expect(calls[0]).toMatchObject({ method: 'POST', url: '/api/carts/guest', body: { storeId: 'st_mock_lunch', regionId: 'reg_mock_vn', salesChannelId: 'sc_mock_ehome3' }, token: null });
+    expect(calls.slice(1).every((c) => c.token === entry.guestToken)).toBe(true);
+    // The client never sends a price, and the token never appears in a URL.
+    expect(calls.filter((c) => c.url.endsWith('/line-items')).map((c) => c.body)).toEqual([{ variantId: 'var_mock_06_2', quantity: 1 }, { variantId: 'var_mock_07_1', quantity: 2 }]);
+    expect(calls.some((c) => c.url.includes(entry.guestToken))).toBe(false);
+  });
+
+  it('changes and removes lines, and the next read shows the backend amounts', async () => {
+    const { apiClient } = client();
+    await addToStallCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER, variantId: 'var_mock_10_1' });
+    const entry = useCartStore.getState().entryFor(LUNCH_STALL.id);
+    const [line] = (await fetchCart(apiClient, entry)).items;
+    await setLineQuantity(apiClient, entry, line.id, 3);
+    expect((await fetchCart(apiClient, entry)).totals.total).toBe(150000);
+    await removeLine(apiClient, entry, line.id);
+    expect(await fetchCart(apiClient, entry)).toMatchObject({ items: [], lineCount: 0, totals: { total: 0, complete: false, incompleteReasons: ['empty_cart'] } });
+  });
+
+  it('replaces a cart it can no longer use, once', async () => {
+    const { apiClient } = client();
+    useCartStore.getState().setCart(LUNCH_STALL.id, 'cart_gone', 'tok_stale');
+    await addToStallCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER, variantId: 'var_mock_06_1' });
+    expect(useCartStore.getState().entryFor(LUNCH_STALL.id)).toMatchObject({ cartId: 'cart_mock_1' });
+  });
+
+  it('passes the stall rule refusal on and keeps the cart (E07-T19, provisional)', async () => {
+    const { apiClient } = client();
+    const error = await addToStallCart(apiClient, { stall: MORNING_STALL, cluster: CLUSTER, variantId: 'var_mock_01_1' }).catch((e) => e);
+    expect(error).toMatchObject({ kind: ErrorKind.CONFLICT });
+    expect(error.hasCode('stallNotOperating')).toBe(true);
+    expect(useCartStore.getState().entryFor(MORNING_STALL.id)).toMatchObject({ cartId: 'cart_mock_1' });
+  });
+});
+
+describe('customer cart and the claim (ADR-005 D1, D5)', () => {
+  const signIn = (customerId = 'cus_1') => {
+    useSessionStore.getState().signIn('id-token-1');
+    useSessionStore.getState().setCustomerId(customerId);
+  };
+
+  it('signed in: the current cart for the store, else a new one, with the session and no token', async () => {
+    const { apiClient, requests } = client();
+    signIn();
+    await openCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER });
+    expect(useCartStore.getState().entryFor(LUNCH_STALL.id)).toEqual({ cartId: 'cart_mock_1', guestToken: null });
+    useCartStore.getState().forgetCart(LUNCH_STALL.id);
+    await openCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER });
+    expect(useCartStore.getState().entryFor(LUNCH_STALL.id).cartId).toBe('cart_mock_1');
+    expect(requests().map((c) => `${c.method} ${c.url.split('?')[0]}`)).toEqual(['GET /api/carts/current', 'POST /api/carts', 'GET /api/carts/current']);
+    expect(requests().every((c) => c.auth === 'Bearer id-token-1')).toBe(true);
+  });
+
+  it('claims guest carts at sign-in: converts one, merges another, forgets a refused one, keeps a failed one', async () => {
+    const { apiClient, fetchImpl } = client(() => new Date('2026-11-23T10:15:00+07:00'));
+    // Signed in earlier: the buyer already has a customer cart at the morning stall (open with lunch at 10:15).
+    signIn();
+    await addToStallCart(apiClient, { stall: MORNING_STALL, cluster: CLUSTER, variantId: 'var_mock_02_1' });
+    const customerCart = useCartStore.getState().cartIdFor(MORNING_STALL.id);
+    useSessionStore.getState().signOut();
+    useCartStore.setState(useCartStore.getInitialState(), true);
+    // As a guest: a cart at the morning stall (to be merged) and one at the lunch stall (to be converted).
+    await addToStallCart(apiClient, { stall: MORNING_STALL, cluster: CLUSTER, variantId: 'var_mock_02_1', quantity: 2 });
+    await addToStallCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER, variantId: 'var_mock_07_1' });
+    const lunchGuest = useCartStore.getState().cartIdFor(LUNCH_STALL.id);
+    useCartStore.getState().setCart('stl_refused', 'cart_unknown', 'tok_refused');
+
+    signIn();
+    expect(await claimGuestCarts(apiClient, 'cus_1')).toEqual({ claimed: 2, forgotten: 1, kept: 0 });
+    const { cartsByStall } = useCartStore.getState();
+    expect(cartsByStall).toEqual({ [MORNING_STALL.id]: { cartId: customerCart, guestToken: null }, [LUNCH_STALL.id]: { cartId: lunchGuest, guestToken: null } });
+    expect((await fetchCart(apiClient, cartsByStall[MORNING_STALL.id])).items.map((i) => i.quantity)).toEqual([3]);
+
+    // A network failure keeps the entry, token included, for the next try.
+    useCartStore.getState().setCart('stl_later', 'cart_later', 'tok_later');
+    fetchImpl.mockImplementationOnce(() => Promise.reject(new TypeError('Failed to fetch')));
+    expect(await claimGuestCarts(apiClient, 'cus_1')).toEqual({ claimed: 0, forgotten: 0, kept: 1 });
+    expect(useCartStore.getState().entryFor('stl_later')).toEqual({ cartId: 'cart_later', guestToken: 'tok_later' });
+  });
+});
+
+describe('toCart (PROVISIONAL, R10)', () => {
+  it('reads whole VND amounts only and drops malformed lines', () => {
+    const cart = toCart({
+      id: 'c1',
+      currencyCode: 'VND',
+      completedAt: null,
+      items: [
+        { id: 'l1', variantId: 'v1', title: 'A', quantity: 2, unitPrice: '45000.00', currencyCode: 'VND', thumbnail: 'http://x/a.jpg' },
+        { id: 'l2', variantId: 'v2', title: 'B', quantity: 0, unitPrice: 1 },
+        { id: 'l3', variantId: 'v3', title: 'C', quantity: 1, unitPrice: 4.5 },
+      ],
+      totals: { merchandiseSubtotal: 94500, total: '94500', totalsComplete: true, incompleteReasons: ['x', 3] },
+    });
+    expect(cart.items.map((i) => [i.id, i.unitPrice, i.imageUrl])).toEqual([['l1', 45000, null], ['l3', null, null]]);
+    expect(cart).toMatchObject({ lineCount: 3, completed: false, totals: { subtotal: 94500, total: 94500, complete: true, incompleteReasons: ['x'] } });
+    expect(toCart({ id: 'c2', currencyCode: 'USD', totals: { total: 5 } }).totals.total).toBeNull();
+    expect(toCart({ id: 'c3', completedAt: '2026-11-24T00:00:00Z' }).completed).toBe(true);
+    expect(toCart(null)).toBeNull();
+  });
+});

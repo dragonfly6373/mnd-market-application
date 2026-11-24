@@ -87,9 +87,10 @@ export function FulfillmentFilter({ value, onChange }) {
 /**
  * One listing. The image is decorative: the title next to it names the dish. `renderStallName(listing)`
  * lets the app turn the stall name into its router link (E02-T03). On a stall's own page (`inStall`) the
- * stall name and its open badge are left out: the page header shows them once.
+ * stall name and its open badge are left out: the page header shows them once. `renderAction(listing)`
+ * adds the app's control at the end of the card, such as add to cart (E02-T04).
  */
-export function ListingCard({ listing, renderStallName, inStall = false }) {
+export function ListingCard({ listing, renderStallName, renderAction, inStall = false }) {
   const price = listing.price === null ? '' : formatVnd(listing.price);
   return (
     <article className="listing-card">
@@ -107,6 +108,7 @@ export function ListingCard({ listing, renderStallName, inStall = false }) {
           {price && <span className="listing-card__price">{price}</span>}
           {!inStall && <span className={listing.operatingNow ? 'badge badge--open' : 'badge'}>{listing.operatingNow ? 'Đang bán' : 'Chưa mở bán'}</span>}
         </p>
+        {renderAction?.(listing)}
       </div>
     </article>
   );
@@ -117,7 +119,7 @@ export function ListingCard({ listing, renderStallName, inStall = false }) {
  * thêm". A polite status line announces the result count after each change. `renderStallName` and
  * `inStall` go to each ListingCard; `inStall` also words the empty state for one stall.
  */
-export function ListingResults({ listings, isLoading, error, onRetry, hasMore, isLoadingMore, onLoadMore, filtered, onClearFilters, renderStallName, inStall = false }) {
+export function ListingResults({ listings, isLoading, error, onRetry, hasMore, isLoadingMore, onLoadMore, filtered, onClearFilters, renderStallName, renderAction, inStall = false }) {
   if (isLoading) return <LoadingState label="Đang tải món…" />;
   if (error && !listings?.length) return <ErrorState error={error} onRetry={onRetry} />;
   if (!listings?.length) {
@@ -145,7 +147,7 @@ export function ListingResults({ listings, isLoading, error, onRetry, hasMore, i
       <ul className="listing-grid" aria-label="Món ăn">
         {listings.map((listing) => (
           <li key={listing.id}>
-            <ListingCard listing={listing} renderStallName={renderStallName} inStall={inStall} />
+            <ListingCard listing={listing} renderStallName={renderStallName} renderAction={renderAction} inStall={inStall} />
           </li>
         ))}
       </ul>

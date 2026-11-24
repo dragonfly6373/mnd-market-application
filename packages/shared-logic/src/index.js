@@ -37,6 +37,21 @@ export {
 } from './listings/listings.js';
 export { SLOT_CATEGORY_HANDLES, defaultCategoryFor } from './listings/slot-categories.js';
 export { stallKeys, stallPath, toStallProfile, fetchStall, useStall, useStallDetail } from './stalls/stalls.js';
+export {
+  cartKeys,
+  CART_TOKEN_HEADER,
+  toCart,
+  fetchCart,
+  openCart,
+  addToStallCart,
+  setLineQuantity,
+  removeLine,
+  claimGuestCarts,
+  useCart,
+  useAddToCart,
+  useCartLineActions,
+  useGuestCartClaim,
+} from './carts/carts.js';
 export { useHomeDiscovery, readDiscoveryParams, writeDiscoveryParams, ALL_CATEGORIES } from './listings/use-home-discovery.js';
 export { formatVnd, formatDistance } from './utils/format.js';
 export { getTimeSlot, toMarketTime, TimeSlotCode, MARKET_TIME_ZONE } from './utils/time-slot.js';

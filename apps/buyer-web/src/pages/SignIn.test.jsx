@@ -19,7 +19,7 @@ function binding({ complete = () => Promise.resolve({ idToken: ID_TOKEN, returnT
   return { available: true, start: vi.fn(() => new Promise(() => {})), complete: vi.fn(complete), clearStale: vi.fn() };
 }
 
-function renderAt(path, { signIn = binding(), callbackUrl = null, login = () => json(LOGIN), customer = () => json({ id: 'cus_1', email: 'buyer@example.test' }, 201) } = {}) {
+function renderAt(path, { signIn = binding(), callbackUrl = null, login = () => json(LOGIN), customer = () => json({ id: 'cus_1', email: 'buyer@example.test' }, 201), cart = null } = {}) {
   const mock = createStorefrontMockFetch();
   const calls = [];
   const fetchImpl = vi.fn(async (url, init) => {
@@ -27,6 +27,7 @@ function renderAt(path, { signIn = binding(), callbackUrl = null, login = () => 
     calls.push({ path: pathname, auth: init.headers.get('Authorization') });
     if (pathname === '/api/auth/login') return login();
     if (pathname === '/api/me/customer') return customer();
+    if (cart && pathname === `/api/carts/${cart.id}`) return json(cart);
     return mock(url, init);
   });
   const router = createMemoryRouter(routes, { initialEntries: [path] });
@@ -154,13 +155,15 @@ describe('buyer-web sign-in callback (ADR-004 D3, D6)', () => {
 describe('buyer-web session expiry (ADR-004 D5)', () => {
   it('a 401 for the session shows a notice, signs out, and keeps the guest cart IDs', async () => {
     const user = userEvent.setup();
-    useCartStore.getState().setCart('stl_mock_lunch', 'cart_guest_1');
+    useCartStore.getState().setCart('stl_mock_lunch', 'cart_guest_1', 'tok_guest_1');
     useSessionStore.getState().signIn('expired-token');
-    const { router } = renderAt('/');
+    const cart = { id: 'cart_guest_1', currencyCode: 'VND', completedAt: null, items: [{ id: 'l1', variantId: 'v1', title: 'Cơm', quantity: 2, unitPrice: 45000, currencyCode: 'VND' }], totals: { total: 90000, totalsComplete: true } };
+    const { router } = renderAt('/', { cart });
+    expect(await screen.findByRole('link', { name: /^Giỏ hàng\s?2\s?món$/ })).toBeTruthy();
     await screen.findByText('Tài khoản');
     useSessionStore.getState().expireSession('expired-token');
     expect(await screen.findByText('Phiên đăng nhập đã hết hạn.')).toBeTruthy();
-    expect(useCartStore.getState().cartIdFor('stl_mock_lunch')).toBe('cart_guest_1');
+    expect(useCartStore.getState().entryFor('stl_mock_lunch')).toEqual({ cartId: 'cart_guest_1', guestToken: 'tok_guest_1' });
     await user.click(screen.getByRole('link', { name: 'Đăng nhập lại' }));
     expect(router.state.location.pathname).toBe('/sign-in');
     expect(screen.getByText('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')).toBeTruthy();

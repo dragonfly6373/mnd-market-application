@@ -60,7 +60,7 @@ describe('useCartStore', () => {
     cart.setCart('stl_a', 'cart_1');
     cart.setCart('stl_b', 'cart_2');
     expect(useCartStore.getState()).toMatchObject({
-      cartIdByStall: { stl_a: 'cart_1', stl_b: 'cart_2' },
+      cartsByStall: { stl_a: { cartId: 'cart_1', guestToken: null }, stl_b: { cartId: 'cart_2', guestToken: null } },
       currentStallId: 'stl_b',
     });
     expect(useCartStore.getState().cartIdFor('stl_a')).toBe('cart_1');
@@ -72,13 +72,27 @@ describe('useCartStore', () => {
     cart.setCart('stl_b', 'cart_2');
     cart.setCart('stl_a', 'cart_1');
     useCartStore.getState().startNewCart('stl_b');
-    expect(useCartStore.getState()).toMatchObject({ cartIdByStall: { stl_b: 'cart_2' }, currentStallId: 'stl_b' });
+    expect(useCartStore.getState()).toMatchObject({ cartsByStall: { stl_b: { cartId: 'cart_2', guestToken: null } }, currentStallId: 'stl_b' });
   });
 
   it('forgetCart removes the pointer and clears the current stall when it was current', () => {
     useCartStore.getState().setCart('stl_a', 'cart_1');
     useCartStore.getState().forgetCart('stl_a');
-    expect(useCartStore.getState()).toMatchObject({ cartIdByStall: {}, currentStallId: null });
+    expect(useCartStore.getState()).toMatchObject({ cartsByStall: {}, currentStallId: null });
+  });
+
+  it('keeps a guest cart token with its cart, drops it after a claim, and forgets it with "start a new cart" (ADR-005 D2)', () => {
+    const cart = useCartStore.getState();
+    cart.setCart('stl_a', 'cart_g', 'tok_guest_a');
+    expect(useCartStore.getState().entryFor('stl_a')).toEqual({ cartId: 'cart_g', guestToken: 'tok_guest_a' });
+    useCartStore.getState().markClaimed('stl_a', 'cart_merged');
+    expect(useCartStore.getState().entryFor('stl_a')).toEqual({ cartId: 'cart_merged', guestToken: null });
+    useCartStore.getState().markClaimed('stl_none', 'cart_x');
+    expect(useCartStore.getState().entryFor('stl_none')).toBeNull();
+    useCartStore.getState().setCart('stl_a', 'cart_g2', 'tok_guest_a2');
+    useCartStore.getState().startNewCart('stl_b');
+    expect(useCartStore.getState()).toMatchObject({ cartsByStall: {}, currentStallId: 'stl_b' });
+    expect(() => useCartStore.getState().setCart('stl_a', 'cart_1', '')).toThrow(TypeError);
   });
 
   it('rejects empty IDs', () => {
@@ -121,25 +135,25 @@ describe('persistence', () => {
   it('loads the saved cluster and cart pointers on init', async () => {
     const storage = memoryStorage({
       [CLUSTER_STORAGE_KEY]: savedCluster({ cluster: EHOME }),
-      [CART_STORAGE_KEY]: saved({ cartIdByStall: { stl_a: 'cart_1' }, currentStallId: 'stl_a' }),
+      [CART_STORAGE_KEY]: saved({ cartsByStall: { stl_a: { cartId: 'cart_1', guestToken: 'tok_1' } }, currentStallId: 'stl_a' }, 2),
     });
     await initSharedLogic({ storage });
     expect(useClusterStore.getState().cluster).toEqual(EHOME);
-    expect(useCartStore.getState()).toMatchObject({ cartIdByStall: { stl_a: 'cart_1' }, currentStallId: 'stl_a' });
+    expect(useCartStore.getState()).toMatchObject({ cartsByStall: { stl_a: { cartId: 'cart_1', guestToken: 'tok_1' } }, currentStallId: 'stl_a' });
   });
 
-  it('writes only IDs and the cluster name, as cluster version 2', async () => {
+  it('writes only IDs, the cluster name, and the guest cart token (ADR-005 D2), never the session token', async () => {
     const storage = memoryStorage();
     await initSharedLogic({ storage });
     useClusterStore.getState().selectCluster(EHOME);
-    useCartStore.getState().setCart('stl_a', 'cart_1');
+    useCartStore.getState().setCart('stl_a', 'cart_1', 'tok_guest_1');
     useSessionStore.getState().signIn('jwt-secret-session');
     await flush();
 
     expect(JSON.parse(storage.data.get(CLUSTER_STORAGE_KEY))).toEqual({ state: { cluster: EHOME }, version: 2 });
     expect(JSON.parse(storage.data.get(CART_STORAGE_KEY))).toEqual({
-      state: { cartIdByStall: { stl_a: 'cart_1' }, currentStallId: 'stl_a' },
-      version: 1,
+      state: { cartsByStall: { stl_a: { cartId: 'cart_1', guestToken: 'tok_guest_1' } }, currentStallId: 'stl_a' },
+      version: 2,
     });
     expect([...storage.data.keys()].sort()).toEqual([CART_STORAGE_KEY, CLUSTER_STORAGE_KEY]);
     expect([...storage.data.values()].join()).not.toContain('jwt-secret-session');
@@ -147,15 +161,15 @@ describe('persistence', () => {
 
   it.each([
     ['corrupt JSON', { [CLUSTER_STORAGE_KEY]: '{not json', [CART_STORAGE_KEY]: 'nope' }],
-    ['another version', { [CLUSTER_STORAGE_KEY]: savedCluster({ cluster: EHOME }, 99), [CART_STORAGE_KEY]: saved({ cartIdByStall: { a: 'b' } }, 0) }],
+    ['another version', { [CLUSTER_STORAGE_KEY]: savedCluster({ cluster: EHOME }, 99), [CART_STORAGE_KEY]: saved({ cartIdByStall: { a: 'b' }, currentStallId: 'a' }, 1) }],
     ['malformed state', {
       [CLUSTER_STORAGE_KEY]: savedCluster({ cluster: { ...EHOME, regionId: 7 } }),
-      [CART_STORAGE_KEY]: saved({ cartIdByStall: ['x'], currentStallId: 42 }),
+      [CART_STORAGE_KEY]: saved({ cartsByStall: { a: { cartId: 7 }, b: 'x' }, currentStallId: 42 }, 2),
     }],
   ])('falls back to defaults on %s', async (_label, contents) => {
     await initSharedLogic({ storage: memoryStorage(contents) });
     expect(useClusterStore.getState().cluster).toBeNull();
-    expect(useCartStore.getState()).toMatchObject({ cartIdByStall: {}, currentStallId: null });
+    expect(useCartStore.getState()).toMatchObject({ cartsByStall: {}, currentStallId: null });
   });
 
   it('drops a version 1 cluster with its key and overwrites it, so the buyer picks again (ADR-003 D2)', async () => {
@@ -178,9 +192,12 @@ describe('persistence', () => {
 
   it('keeps only well-formed cart entries', async () => {
     const storage = memoryStorage({
-      [CART_STORAGE_KEY]: saved({ cartIdByStall: { stl_a: 'cart_1', stl_b: 7, '': 'cart_x' }, currentStallId: 'stl_a' }),
+      [CART_STORAGE_KEY]: saved(
+        { cartsByStall: { stl_a: { cartId: 'cart_1', guestToken: 'tok_a' }, stl_b: { cartId: 7 }, stl_c: { cartId: 'cart_3', guestToken: 9 }, '': { cartId: 'cart_x' } }, currentStallId: 'stl_a' },
+        2,
+      ),
     });
     await initSharedLogic({ storage });
-    expect(useCartStore.getState().cartIdByStall).toEqual({ stl_a: 'cart_1' });
+    expect(useCartStore.getState().cartsByStall).toEqual({ stl_a: { cartId: 'cart_1', guestToken: 'tok_a' }, stl_c: { cartId: 'cart_3', guestToken: null } });
   });
 });

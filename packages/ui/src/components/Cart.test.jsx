@@ -1,0 +1,97 @@
+import { ApiRequestError, ErrorKind } from '@mnd-market/shared-logic';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { axeViolations } from '../testing/a11y.js';
+import { AddToCart, CartView, cartErrorCopy, stallSwitchConfirmOptions } from './Cart.jsx';
+
+const NBSP = ' ';
+const listing = (variants) => ({ id: 'p1', title: 'Cơm tấm', imageUrl: null, price: 45000, stallId: 's1', stallName: 'Lan', operatingNow: true, fulfillmentModes: [], variants });
+const CART = {
+  id: 'c1',
+  completed: false,
+  lineCount: 3,
+  items: [
+    { id: 'l1', variantId: 'v1', productId: 'p1', title: 'Cơm tấm', variantTitle: 'Phần đặc biệt', imageUrl: null, quantity: 1, unitPrice: 55000 },
+    { id: 'l2', variantId: 'v2', productId: 'p2', title: 'Cơm gà', variantTitle: '', imageUrl: null, quantity: 2, unitPrice: 45000 },
+  ],
+  totals: { subtotal: 145000, total: 145000, complete: true, incompleteReasons: [] },
+};
+const offline = new ApiRequestError({ status: 0, kind: ErrorKind.NETWORK });
+
+describe('AddToCart (ADR-005 D4)', () => {
+  it('adds a single variant directly, names the dish, and can be disabled', async () => {
+    const onAdd = vi.fn();
+    const { rerender, container } = render(<AddToCart listing={listing([{ id: 'v1', title: '', price: 45000 }])} onAdd={onAdd} />);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Thêm Cơm tấm vào giỏ' }));
+    expect(onAdd).toHaveBeenCalledWith('v1');
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
+    rerender(<AddToCart listing={listing([{ id: 'v1', title: '', price: 45000 }])} onAdd={onAdd} disabled />);
+    expect(screen.getByRole('button', { name: 'Thêm Cơm tấm vào giỏ' }).disabled).toBe(true);
+  });
+
+  it('asks which variant when there are several, and shows nothing without one', async () => {
+    const onAdd = vi.fn();
+    const user = userEvent.setup();
+    const { rerender, container } = render(
+      <AddToCart listing={listing([{ id: 'v1', title: 'Phần thường', price: 45000 }, { id: 'v2', title: 'Phần đặc biệt', price: 55000 }])} onAdd={onAdd} />,
+    );
+    const select = screen.getByRole('combobox', { name: 'Chọn loại Cơm tấm' });
+    expect([...select.options].map((o) => o.textContent)).toEqual([`Phần thường · 45.000${NBSP}₫`, `Phần đặc biệt · 55.000${NBSP}₫`]);
+    await user.selectOptions(select, 'v2');
+    await user.click(screen.getByRole('button', { name: 'Thêm Cơm tấm vào giỏ' }));
+    expect(onAdd).toHaveBeenCalledWith('v2');
+    expect(await axeViolations(container)).toEqual([]);
+    rerender(<AddToCart listing={listing([])} onAdd={onAdd} />);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('CartView (ADR-005 D3, D7)', () => {
+  it('shows the backend lines and totals, and changes quantities or removes a line', async () => {
+    const onQuantity = vi.fn();
+    const onRemove = vi.fn();
+    const user = userEvent.setup();
+    const { container } = render(<CartView cart={CART} onQuantity={onQuantity} onRemove={onRemove} />);
+    const lines = within(screen.getByRole('list', { name: 'Món trong giỏ' })).getAllByRole('listitem');
+    expect(lines).toHaveLength(2);
+    expect(within(lines[0]).getByText('Phần đặc biệt')).toBeTruthy();
+    expect(lines[0].querySelector('.cart-line__price').textContent).toBe(`55.000${NBSP}₫`);
+    expect(screen.getByText('Tổng cộng').nextSibling.textContent).toBe(`145.000${NBSP}₫`);
+    await user.click(screen.getByRole('button', { name: 'Tăng số lượng Cơm tấm (Phần đặc biệt)' }));
+    expect(onQuantity).toHaveBeenLastCalledWith('l1', 2);
+    await user.click(screen.getByRole('button', { name: 'Giảm số lượng Cơm gà' }));
+    expect(onQuantity).toHaveBeenLastCalledWith('l2', 1);
+    await user.click(screen.getByRole('button', { name: 'Xoá Cơm gà khỏi giỏ' }));
+    expect(onRemove).toHaveBeenCalledWith('l2');
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('keeps the last cart read-only when offline, and explains an empty cart or a closed stall', () => {
+    const { rerender } = render(<CartView cart={CART} error={offline} onRetry={() => {}} onQuantity={() => {}} onRemove={() => {}} />);
+    expect(screen.getByText('Không có kết nối mạng')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /số lượng|Xoá/ }).every((b) => b.disabled)).toBe(true);
+
+    rerender(<CartView cart={{ ...CART, items: [], lineCount: 0 }} />);
+    expect(screen.getByText('Giỏ hàng trống')).toBeTruthy();
+    rerender(<CartView cart={null} />);
+    expect(screen.getByText('Giỏ hàng trống')).toBeTruthy();
+
+    const closed = new ApiRequestError({ status: 409, kind: ErrorKind.CONFLICT, errors: [{ code: 'stallNotOperating', message: 'x' }] });
+    rerender(<CartView cart={{ ...CART, totals: { ...CART.totals, complete: false } }} actionError={closed} onQuantity={() => {}} onRemove={() => {}} />);
+    expect(screen.getByText('Gian hàng chưa mở bán')).toBeTruthy();
+    expect(screen.getByText('Tổng tiền sẽ được cập nhật trước khi đặt hàng.')).toBeTruthy();
+    expect(cartErrorCopy(offline).title).toBe('Không có kết nối mạng');
+  });
+
+  it('words the stall-switch dialog with both stalls, Keep as the safe action (ADR-001 D6)', () => {
+    expect(stallSwitchConfirmOptions({ currentStallName: 'Bếp Cô Ba', targetStallName: 'Cơm Nhà Lan' })).toEqual({
+      title: 'Giỏ hàng đang có món của Bếp Cô Ba',
+      description: 'Mỗi giỏ hàng chỉ gồm món của một gian hàng. Tạo giỏ hàng mới cho Cơm Nhà Lan sẽ bỏ giỏ hàng hiện tại.',
+      cancelLabel: 'Giữ giỏ hàng hiện tại',
+      confirmLabel: 'Tạo giỏ hàng mới',
+      destructive: true,
+    });
+  });
+});

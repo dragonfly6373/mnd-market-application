@@ -59,8 +59,17 @@ describe('adapters', () => {
   const raw = { productId: 'p1', title: ' Phở ', thumbnail: 'https://img.example.vn/p1.jpg', price: { amount: '45000', currencyCode: 'VND' }, stall: { id: 's1', name: 'Tâm', operatingNow: true }, fulfillmentModes: ['PICKUP', 'DRONE'] };
 
   it('reads a listing, keeping only a whole VND price, an https image, and known fulfillment modes', () => {
-    expect(toListingCard(raw)).toEqual({ id: 'p1', title: 'Phở', imageUrl: 'https://img.example.vn/p1.jpg', price: '45000', stallId: 's1', stallName: 'Tâm', operatingNow: true, fulfillmentModes: ['PICKUP'] });
+    expect(toListingCard(raw)).toEqual({ id: 'p1', title: 'Phở', imageUrl: 'https://img.example.vn/p1.jpg', price: '45000', stallId: 's1', stallName: 'Tâm', operatingNow: true, fulfillmentModes: ['PICKUP'], variants: [] });
     expect(toListingCard({ ...raw, price: { amount: 4.5, currencyCode: 'VND' } }).price).toBeNull();
+    // R11: orderable variants only, each with a whole VND price.
+    const variants = [
+      { id: 'v1', title: ' Nhỏ ', price: { amount: 40000, currencyCode: 'VND' } },
+      { id: 'v2', title: 'Lớn', price: { amount: 45000.5, currencyCode: 'VND' } },
+      { id: '', title: 'X', price: { amount: 1, currencyCode: 'VND' } },
+      { id: 'v4', title: null, price: { amount: 1, currencyCode: 'USD' } },
+      { id: 'v5', title: null, price: { amount: 50000, currencyCode: 'VND' } },
+    ];
+    expect(toListingCard({ ...raw, variants }).variants).toEqual([{ id: 'v1', title: 'Nhỏ', price: 40000 }, { id: 'v5', title: '', price: 50000 }]);
     expect(toListingCard({ ...raw, price: { amount: 45000, currencyCode: 'USD' } }).price).toBeNull();
     expect(toListingCard({ ...raw, thumbnail: 'http://img.example.vn/p1.jpg' }).imageUrl).toBeNull();
     expect(toListingCard({ ...raw, stall: null })).toBeNull();

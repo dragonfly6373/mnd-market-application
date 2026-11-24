@@ -7,7 +7,7 @@
 - **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D7; [ADR-003](../../adr/003-backend-storefront-contracts.md) D4; [ADR-004](../../adr/004-web-sign-in-session.md) D1–D8 (approved 2026-11-23); [SAD](../../specs/02-1_SAD_Storefront.md) §4 J8, §5.1, §12
 - **Backend Contracts:** Backend OIDC sign-in with self-registration ([backend ADR-049](../../backend-api/adr/049-buyer-self-registration-zalo-mini-app-sign-in.md) D1, E02-T24 built); `POST /me/customer` (D5, E06-T13 built, approved 2026-11-23); [IAM SAD §16](../../backend-api/specs/02-1_SAD_IAM_Management.md)
 - **Prerequisites:** E02-T13 (approved 2026-11-23, `b73ed07`); may run alongside E02-T01..T04
-- **Status:** ready for review
+- **Status:** approved (2026-11-24)
 
 ## Objective
 `buyer-web` sign-in through the backend's OIDC issuer (ADR-004 D1, D2): a header entry, and one app function that checkout (E02-T06) will call with its return path; the redirect callback at `/auth/callback`; `POST /auth/login` with only `AUTHENTICATED` handled and the other outcomes explained (D3); session in memory only (`useSessionStore`), with no device token kept and the PKCE state in `sessionStorage` for the round trip only (D4); `POST /me/customer` once, keeping `customerId` in memory (D6); sign-out and session expiry (`expireSession`, D5). Excludes the Mini App (E02-T09) and the guest cart claim, which moved to E02-T04 (ADR-004 D7).
@@ -140,3 +140,11 @@
     - Signed-in requests are unaffected: the user bearer goes in `Authorization`, and `/auth/login` is public.
     - The proposal (RULES §9 rule 5) goes to the user at review.
 - **Next:** user review, and a decision on the API-key header conflict.
+
+### 2026-11-24 (Session 1, close)
+- **Approved:** by the user on 2026-11-24 ("Approved"). Commit `2e84b99`.
+- **Open after close:**
+  - A real sign-in needs the environment's `VITE_OIDC_ISSUER` and `VITE_OIDC_CLIENT_ID`, the redirect URI registered at the provider, and `iam.self-registration.enabled` at the backend (ADR-004 consequences); checked at E02-T08.
+  - The API-key header conflict goes to the backend as R9 (`MARKET-REQ-2026-11-24-storefront-key-header.md`), per the user's approval of the recommendation.
+  - E02-T04 claims the guest carts when `customerId` appears (ADR-004 D7); E02-T06 sends buyers to `signInPath()` on `403 signInRequired`; E02-T09 reuses `completeSignIn` in the Mini App.
+- **Next:** none; the user selects the next task.

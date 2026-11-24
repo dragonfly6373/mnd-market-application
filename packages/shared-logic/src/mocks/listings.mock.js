@@ -50,6 +50,21 @@ const PRODUCTS = [
   ['p_mock_24', 'stl_mock_sunview', 'Bún bò Huế', 50000, 'cat_mock_noodles'],
 ].map(([productId, stallId, title, amount, categoryId], index) => ({ productId, stallId, title, amount, categoryId, createdOrder: index }));
 
+// R11 (ADR-005 D4): each product's orderable variants. Most have one; two offer a choice.
+const EXTRA_VARIANTS = {
+  p_mock_03: [['Ly nhỏ', 20000], ['Ly lớn', 25000]],
+  p_mock_06: [['Phần thường', 45000], ['Phần đặc biệt', 55000]],
+};
+for (const product of PRODUCTS) {
+  const choices = EXTRA_VARIANTS[product.productId] ?? [[null, product.amount]];
+  product.variants = choices.map(([title, amount], i) => ({ id: `var_${product.productId.slice(2)}_${i + 1}`, title, price: { amount, currencyCode: 'VND' } }));
+}
+
+/** Every mock variant by ID, for the provisional cart mock: `{ variantId, productId, stallId, title, variantTitle, amount }`. */
+export const MOCK_VARIANTS = new Map(
+  PRODUCTS.flatMap((p) => p.variants.map((v) => [v.id, { variantId: v.id, productId: p.productId, stallId: p.stallId, title: p.title, variantTitle: v.title, amount: v.price.amount }])),
+);
+
 const envelope = (data, meta = null) => ({ data, meta, errors: [] });
 const failure = (status, code, message) => ({ status, body: { data: null, meta: null, errors: [{ code, message }] } });
 const withKey = (handler) => (request) =>
@@ -100,6 +115,7 @@ export function listingRoutes({ clusters = [], categories = MOCK_CATEGORIES } = 
         thumbnail: null,
         price: { amount: product.amount, currencyCode: 'VND' },
         categoryIds: [product.categoryId],
+        variants: product.variants,
         stall: { id: stall.id, name: stall.name, operatingNow: open },
         fulfillmentModes: stall.modes,
       }));

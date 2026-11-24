@@ -44,7 +44,7 @@ Order: E02-T13 first, then T01 → T07. E02-T14 can run at any point before T08.
   - `403 signInRequired` leads to sign-in, then a retry.
   - Checkout, authorize, then the completion route returns the order ID (ADR-003 D5).
   - Backend: E07-T18, E07-T19, E07-T20.
-- [ ] **E02-T07: Payment instructions (J6).** [Brief](active/E02-T07-payment-instructions.md) (ready for review; ADR-007 approved 2026-11-24, R13 pending). For the order ID: the backend's QR, amount and reference with a copy action, and the "the stall confirms" message; cash instructions for COD. Backend: E07-T18, E08-T15.
+- [ ] **E02-T07: Payment instructions (J6).** [Brief](active/E02-T07-payment-instructions.md) (ready for review; ADR-007 approved 2026-11-24, amended by ADR-009 D2 (approved 2026-11-25); R13 pending). For the order ID: the backend's QR, amount and reference with a copy action, and the "the stall confirms" message; cash instructions for COD. Backend: E07-T18, E08-T15.
 - [ ] **E02-T14: First paint from the HTML (ADR-001 D14).** [Brief](backlog/E02-T14-fcp-app-shell.md).
   - `buyer-web` paints an app-shell skeleton from `index.html`, with critical CSS generated at build time from the `packages/styles` tokens (ADR-001 D12).
   - Target: `measure:fcp` median under 1,000 ms (baseline 1,784 ms, SAD §13).
@@ -66,6 +66,13 @@ Order: E02-T13 first, then T01 → T07. E02-T14 can run at any point before T08.
 - [ ] **E02-T12: Order notifications by Web Push (`buyer-web`).** A service worker, a subscription after an explicit buyer action, and preferences. The Mini App has none (ADR-003 D7). Backend: E15-T04, E15-T08, E08-T16.
 - [ ] **E02-T15: Mini App clusters nearest first (J1 follow-up).** The Mini App asks `zmp-sdk` for a location token and an access token after an explicit tap, and sends both in the body of `POST /local-market/clusters/nearby`; on `422 LOCATION_TOKEN_INVALID` or `503 LOCATION_UNAVAILABLE` it keeps the alphabetical list. The tokens and the position are never stored or logged. Backend: E02-T28, E19-T12 (backend ADR-054, the answer to R7). Added 2026-11-24 (user decision, backend recheck).
 
+### Stall profile and payment additions (ADR-008, ADR-009; approved 2026-11-25)
+Plan: [stall-profile-plan](../plans/stall-profile-plan.md) for E02-T16..T18; E02-T19's plan is in the [VietQR deep link summary](../specs/VIETQR_DEEPLINK_PROCESSING_SUMMARY.md). None of them is part of the E02-T08 gate.
+- [ ] **E02-T16: Delivery-area badge (J3).** [Brief](backlog/E02-T16-delivery-area-badge.md). "Giao trong <cluster name>" for a self-delivering stall, on both apps (ADR-008 D1). Backend: none new (E19-T04 profile; mock meanwhile).
+- [ ] **E02-T17: Dine-in seating and the stall's delivery note (J3).** "Có chỗ ngồi tại quầy · <n> chỗ" and the note under the delivery mode, on both apps (ADR-008 D2). Backend: R14, then its task.
+- [ ] **E02-T18: Stall photo gallery and full-screen viewer (J3).** Staff-approved photos from the profile; a scroll-snap gallery and a `<dialog>` viewer in `@mnd-market/ui`, with no library (ADR-008 D3, D4, D6). Backend: R15, then its task.
+- [ ] **E02-T19: Banking-app buttons on the payment screen (J6).** Text buttons from the backend's `bankApps`, and an in-app browser hint, on `buyer-web` (ADR-009 D3, D4); the Mini App with E02-T09. Backend: R16 (with R13), E07-T18, E08-T15.
+
 ## Verification Gates
 - Each task: lint, test, build; UI checked at phone width; Mini App checked in the Zalo simulator or a device when it changes.
 - E02-T08: the Phase B exit gate in the plan.
@@ -77,3 +84,4 @@ Order: E02-T13 first, then T01 → T07. E02-T14 can run at any point before T08.
   - Rescoped E02-T01 and T04–T12.
   - Phase B opened with Epic 01 complete, and its briefs are staged in `backlog/`.
   - Revision approved by the user 2026-11-23.
+- 2026-11-25: extended with E02-T16..T19 from the intake of `input/StallProfile_Configuration.md` ([ADR-008](../adr/008-stall-profile-capabilities.md)) and `input/VietQR_DeepLink_Integration.md` ([ADR-009](../adr/009-vietqr-payment-conveniences.md)), E02-T16's brief is staged in `backlog/`; R14–R16 written. ADR-008, ADR-009, the plan, and this extension approved by the user 2026-11-25.

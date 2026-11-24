@@ -4,7 +4,7 @@
 - **Owner:** not assigned, and Claude Code
 - **Branch:** `main`
 - **Parent Epic:** [Epic 02](../02-buyer-journey.md); master index [tasks/README.md](../README.md)
-- **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D8; [ADR-003](../../adr/003-backend-storefront-contracts.md) D5; [ADR-006](../../adr/006-checkout-client-flow.md) D7; [ADR-007](../../adr/007-payment-instructions-client.md) D1–D8 (approved 2026-11-24); [ADR-009](../../adr/009-vietqr-payment-conveniences.md) D2 (PROPOSED 2026-11-25; supersedes ADR-007 D3 in part); [SAD](../../specs/02-1_SAD_Storefront.md) §4 J6, §7, §12
+- **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D8; [ADR-003](../../adr/003-backend-storefront-contracts.md) D5; [ADR-006](../../adr/006-checkout-client-flow.md) D7; [ADR-007](../../adr/007-payment-instructions-client.md) D1–D8 (approved 2026-11-24); [ADR-009](../../adr/009-vietqr-payment-conveniences.md) D2 (approved 2026-11-25; supersedes ADR-007 D3 in part); [SAD](../../specs/02-1_SAD_Storefront.md) §4 J6, §7, §12
 - **Backend Contracts:** `GET /me/orders/{orderId}` (backend E08-T06-B, built; [backend ADR-048](../../backend-api/adr/048-market-buyer-storefront-client.md) D5); `GET /orders/{orderId}/payment-instructions` ([backend ADR-047](../../backend-api/adr/047-local-market-residential-mvp.md) D7; E07-T18, E08-T15), approved, not built, response fields undocumented. **Blocker for the real contract:** R13 `MARKET-REQ-2026-11-24-payment-instructions-response.md` (pending; provisional mock)
 - **Prerequisites:** E02-T06 (approved 2026-11-24, `949a96e`, `9d6803e`)
 - **Status:** ready for review
@@ -103,5 +103,5 @@
   - `ui/styles/_payment.scss`: the code is `min(100%, 18.75rem)`.
   - `buyer-web/_layout.scss`: the page is at most 36 rem wide.
   - Tests: `Payment.test.jsx` (amount copy, button list), `e2e/checkout.spec.js`.
-- **Blockers/Decisions:** ADR-009 is proposed; this change follows the user's explicit decision of 2026-11-25.
+- **Blockers/Decisions:** this change follows the user's explicit decision of 2026-11-25; ADR-009 was approved the same day.
 - **Next:** user review.

@@ -9,7 +9,7 @@
 | 01 | [Monorepo Foundation](completed/01-monorepo-foundation.md) | COMPLETE (2026-11-23) | A | ADR-001 (approved) |
 | 02 | [Buyer Journey](02-buyer-journey.md) | APPROVED (2026-11-23); revised for ADR-003 (approved 2026-11-23) | B, C | Epic 01 (complete); backend E19-T02, E19-T04, E07-T18..T20, E08-T15, E06-T13 (Phase B); E02-T25, E08-T06-B, E19-T11, E15-T04/T08, E08-T16, E02-T28, E19-T12 (Phase C); R10, R11, R12 pending |
 
-Plan: [storefront-plan.md](../plans/storefront-plan.md).
+Plans: [storefront-plan.md](../plans/storefront-plan.md); [stall-profile-plan.md](../plans/stall-profile-plan.md) (APPROVED 2026-11-25, Epic 02 E02-T16..T18). E02-T19's plan is in the [VietQR deep link summary](../specs/VIETQR_DEEPLINK_PROCESSING_SUMMARY.md).
 
 ## Backend Requests in Flight
 
@@ -28,6 +28,9 @@ Plan: [storefront-plan.md](../plans/storefront-plan.md).
 | R11 | `MARKET-REQ-2026-11-24-listing-variants.md` | E02-T04 real contract: orderable `variants` on listing items (provisional mock until accepted); E02-T08 | Accepted: backend ADR-057 (2026-11-24): `variants [{id, title, price {amount, currencyCode}}]` on every listing item, as requested (our mock already matches); no stock; built with backend E19-T04 (not started); file deleted |
 | R12 | `MARKET-REQ-2026-11-24-stall-checkout-details.md` | E02-T06 real contract: fulfillment mode, block and unit, note, and offered payment methods on the cart (provisional mock until accepted); E02-T08 | Accepted: backend ADR-058 (2026-11-24): `PUT /carts/{cartId}/fulfillment` as requested, block and unit at most 64 characters, a pickup with an address is `400` on `address`; **changed:** no details is the generic `409` with `incompleteReasons: ["fulfillment_missing"]` (not `fulfillmentRequired`), a new `409 fulfillmentModeUnavailable`, and at claim the guest's details replace the account cart's; no recipient phone, no delivery fee; built with backend E07-T22, E03-T13, E08-T17 (not started); mock and client aligned in E02-T06; file deleted |
 | R13 | `MARKET-REQ-2026-11-24-payment-instructions-response.md` | E02-T07 real contract: the fields of `GET /orders/{orderId}/payment-instructions` (payload, amount, reference, payee, state), access, the states after confirmation or cancellation, `no-store` (provisional mock until answered); E02-T08 | Pending (E02-T07, user decision 2026-11-24) |
+| R14 | `MARKET-REQ-2026-11-25-stall-dine-in-and-delivery-note.md` | E02-T17: `dineIn {available, seats}` and `deliveryNote` on the stall settings and the public profile (ADR-008 D2) | Pending (intake of `input/StallProfile_Configuration.md`, user decision 2026-11-25) |
+| R15 | `MARKET-REQ-2026-11-25-stall-serving-area-photos.md` | E02-T18: stall photos uploaded by staff, metadata stripped, approved by platform staff, `photos` on the profile (ADR-008 D3) | Pending (same intake, user decision 2026-11-25) |
+| R16 | `MARKET-REQ-2026-11-25-banking-app-links.md` | E02-T19: `bankApps [{id, name, url, fillsForm}]` in the payment instructions, built by Payment; extends R13 (ADR-009 D1) | Pending (intake of `input/VietQR_DeepLink_Integration.md`, user decision 2026-11-25) |
 
 Check each outcome in the backend `adr/INDEX.md` at session start when a dependent task is next. The R1–R5 outcomes are adopted by [ADR-003](../adr/003-backend-storefront-contracts.md) (approved 2026-11-23); each Epic 02 task then names its backend tasks.
 

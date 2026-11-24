@@ -7,7 +7,7 @@
 - **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D9; [ADR-003](../../adr/003-backend-storefront-contracts.md) D6; [SAD](../../specs/02-1_SAD_Storefront.md) §4 J3, §8
 - **Backend Contracts:** `GET /local-market/stalls/{stallId}` ([Local Market SAD §8](../../backend-api/specs/02-14_SAD_Local_Market.md); backend E19-T04), approved, not built: provisional mock. **Blocker for the real contract:** R8 `MARKET-REQ-2026-11-23-stall-products.md` (pending): the listings `stallId` filter and `clusterId` on the profile
 - **Prerequisites:** E02-T02 (approved 2026-11-23, `4403795`)
-- **Status:** ready for review
+- **Status:** approved (2026-11-23)
 
 ## Objective
 Stall screen: name, public location label (block and unit), today's hours, operating now, fulfillment modes, and products with add-to-cart entry points (wired in E02-T04). No phone ever; the Zalo contact element comes in E02-T11, so a `contact` field in the response is ignored here.
@@ -98,3 +98,11 @@ Stall screen: name, public location label (block and unit), today's hours, opera
     - the stall page does not require a selected cluster (shared links work).
   - Provisional: the profile fields wait for E19-T04, and the product list and `clusterId` for R8.
 - **Next:** user review.
+
+### 2026-11-23 (Session 1, close)
+- **Approved:** by the user on 2026-11-23 ("approved"). Commit `0261e1d`.
+- **Open after close:**
+  - R8 (listings `stallId` filter, `clusterId` on the profile, and its two questions) is pending. When it is answered and E19-T04 lands, check `toStallProfile()` and the `stallId` request against the real contract.
+  - E02-T04 adds the add-to-cart buttons and disables them from `stall.operatingNow`; E02-T11 adds Contact via Zalo.
+  - The real Zalo client check belongs to E02-T08.
+- **Next:** none; the user selects the next task.

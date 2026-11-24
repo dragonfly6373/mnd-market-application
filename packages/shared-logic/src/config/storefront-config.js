@@ -28,3 +28,26 @@ export function resolveStorefrontConfig({ publishableKey, baseUrl } = {}) {
   const base = typeof baseUrl === 'string' && baseUrl.trim() !== '' ? baseUrl.trim() : '/api';
   return { ok: true, publishableKey: key, baseUrl: base };
 }
+
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * The web sign-in configuration (ADR-004 D2): the backend's OIDC issuer and this client's ID, both public.
+ * Sign-in is optional per environment: without both values, or with an issuer that is not `https` (plain
+ * `http` only on this machine), it is unavailable and the rest of the storefront works.
+ * @param {{ issuer?: string, clientId?: string }} [values] VITE_OIDC_ISSUER, VITE_OIDC_CLIENT_ID
+ * @returns {{ available: true, issuer: string, clientId: string } | { available: false }}
+ */
+export function resolveSignInConfig({ issuer, clientId } = {}) {
+  const id = typeof clientId === 'string' ? clientId.trim() : '';
+  if (id === '' || /\s/.test(id) || typeof issuer !== 'string') return { available: false };
+  let url;
+  try {
+    url = new URL(issuer.trim());
+  } catch {
+    return { available: false };
+  }
+  const secure = url.protocol === 'https:' || (url.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname));
+  if (!secure || url.username || url.password || url.search || url.hash) return { available: false };
+  return { available: true, issuer: url.href.replace(/\/$/, ''), clientId: id };
+}

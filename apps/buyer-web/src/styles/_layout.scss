@@ -187,3 +187,90 @@
 .stall-page__section-title {
   font-size: var(--font-size-lg);
 }
+
+// Account entry in the header (E02-T05). Below the mobile breakpoint only the icon shows; the text stays as
+// the accessible name.
+.app-account {
+  position: relative;
+}
+
+.app-account__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-pill);
+  color: var(--color-primary-strong);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+  cursor: pointer;
+  list-style: none;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  .mdi {
+    font-size: var(--font-size-xl);
+  }
+}
+
+.app-account__label {
+  @include mx.below(mobile) {
+    @include mx.visually-hidden;
+  }
+}
+
+.app-account__menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: var(--layer-nav);
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.app-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  width: min(var(--content-max-width), 100% - 2 * var(--gutter));
+  margin: var(--space-3) auto 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-warning);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-warning);
+
+  a {
+    color: var(--color-primary-strong);
+  }
+}
+
+.app-notice__close {
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+.sign-in__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.sign-in__notice {
+  display: flex;
+  gap: var(--space-2);
+  color: var(--color-warning);
+}

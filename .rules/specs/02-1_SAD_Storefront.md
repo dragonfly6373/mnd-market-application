@@ -135,7 +135,7 @@ Packages contain no Zalo SDK or router code. Only `ui` contains React DOM compon
 
 ## 4. User Journeys and Screens
 
-**Naming (user decision, 2026-11-23):** every path is in English. This covers client routes (`/clusters`, `/stalls/:stallId`), query parameters, and the requests we write to the backend. Only the text buyers read is in Vietnamese. Existing routes: `/` (home), `/clusters` (picker, E02-T01), `/stalls/:stallId` (stall detail, E02-T03), and `*` (not found).
+**Naming (user decision, 2026-11-23):** every path is in English. This covers client routes (`/clusters`, `/stalls/:stallId`), query parameters, and the requests we write to the backend. Only the text buyers read is in Vietnamese. Existing routes: `/` (home), `/clusters` (picker, E02-T01), `/stalls/:stallId` (stall detail, E02-T03), `/sign-in` and `/auth/callback` (web sign-in, E02-T05), and `*` (not found).
 
 | # | Journey | Screens | Backend contract |
 |---|---|---|---|
@@ -146,7 +146,7 @@ Packages contain no Zalo SDK or router code. Only `ui` contains React DOM compon
 | J5 | Checkout | Sign-in if needed (J8), then fulfillment (self-delivery address in the cluster, or pickup at the stall), payment method (`cod`, `vietqr_direct`), note | `/carts/{cartId}/checkout`, `/checkout/authorize`, then the completion route that returns the order ID (backend ADR-048 D7, D11; E07-T20; ADR-003 D5) |
 | J6 | Pay | VietQR image, amount, transfer reference, "the stall will confirm" message; cash instructions for COD | `GET /orders/{orderId}/payment-instructions` |
 | J7 | My orders | Order list and detail with buyer status wording (§7); stall name from the stall lookup; no cancel, contact instead | `GET /me/orders[/{orderId}]`, `GET /local-market/stalls?storeId=` (backend ADR-048 D5, D6, D9; E08-T06-B) |
-| J8 | Sign in | Web: Google, asked at checkout or from the header. Mini App: Zalo with an optional phone token. Then the customer profile. | backend OIDC (self-registration, backend E02-T24); `POST /auth/zalo-mini-app` (E02-T25); `POST /me/customer` (E06-T13) (backend ADR-049; ADR-003 D4) |
+| J8 | Sign in | **Web (E02-T05, ADR-004):** "Đăng nhập" in the header (icon only below 480 px) opens `/sign-in?returnTo=<path>`; "Tiếp tục với Google" redirects to the backend's OIDC issuer; `/auth/callback` completes it and returns to the path. Signed in, the header shows "Tài khoản" with "Đăng xuất". **Handled outcomes (user decision 2026-11-23, ADR-004 D3):** `AUTHENTICATED` only. Explained instead: `DEVICE_VERIFICATION_PENDING` ("Tài khoản này cần xác minh thêm"), `MFA_PENDING` ("… dùng xác thực hai lớp"), a refused account (`401`/`403`, "Không thể đăng nhập bằng tài khoản này"), a cancelled or failed redirect ("Đăng nhập chưa hoàn tất"); a failed `POST /me/customer` keeps the session and offers a retry. A `401` for the session shows "Phiên đăng nhập đã hết hạn."; a reload signs out. Without an issuer configured, `/sign-in` explains that sign-in is not available. **Mini App:** Zalo with an optional phone token (E02-T09). Then the customer profile. | backend OIDC `POST /auth/login` (self-registration, backend E02-T24); `POST /auth/zalo-mini-app` (E02-T25); `POST /me/customer` (E06-T13) (backend ADR-049; ADR-003 D4; ADR-004) |
 
 Every screen has loading, empty, error, and offline states. A stall that stops operating while a cart is open is reported from the backend's cart refusal, not predicted by the client.
 
@@ -158,7 +158,7 @@ Every screen has loading, empty, error, and offline states. A stall that stops o
 |---|---|---|
 | `useClusterStore` | Selected cluster ID, name, `salesChannelId`, `regionId`; no key. The storefront key is app configuration, `VITE_STOREFRONT_PUBLISHABLE_KEY` (ADR-003 D2; E01-T04's per-cluster key is replaced). | Yes, browser or Mini App storage, wrapped so a failed read falls back to the picker |
 | `useCartStore` | Map of stall ID → backend cart ID; the current stall | Yes, IDs only |
-| `useSessionStore` | Signed-in state and the in-memory access token | No |
+| `useSessionStore` | Signed-in state (`anonymous`, `signed-in`, `expired`), the in-memory bearer (the backend `sessionToken`, or the OIDC ID token for a buyer without a verified phone), and `customerId` from `POST /me/customer` (ADR-004 D4, D6) | No |
 
 Prices, lines, and totals are never kept in a client store. They come from the cart query.
 
@@ -192,6 +192,12 @@ The first handle that `GET /categories` returns for the cluster's channel become
 
 - Call `await initSharedLogic({ storage })` once before rendering. `storage` is any `getItem`/`setItem`/`removeItem` backend (the Mini App passes its own); the default is the browser's `localStorage`. Persisted stores use `skipHydration`, so nothing is loaded before this call. Storage failures never throw; the app keeps working in memory.
 - Persisted keys: `mnd-market.cluster`, version 2 (E02-T13), which holds `{ id, name, salesChannelId, regionId }`, and `mnd-market.cart`, version 1. Another version or malformed data is dropped, not migrated. The version 1 cluster with its per-cluster key is dropped and overwritten, so the buyer picks the cluster again (ADR-003 D2). `selectCluster()` refuses a cluster without all four fields.
+- **Sign-in (E02-T05, ADR-004).**
+  - `completeSignIn(apiClient, { idToken })` posts `/auth/login`, starts the session only for `AUTHENTICATED`, then calls `loadCustomer(apiClient)` (`POST /me/customer`). It returns `{ ok: true }` or `{ ok: false, problem }`, where `problem` is a `SignInProblem` (`unavailable`, `verification-required`, `mfa-required`, `account-refused`, `customer-failed`, `failed` with `error`). No device token or challenge is kept. The Mini App (E02-T09) calls it with its own token.
+  - `signInPath(returnTo)` builds `/sign-in?returnTo=`; `safeReturnPath()` keeps only same-origin paths that are not sign-in routes. Checkout (E02-T06) navigates to `signInPath('/checkout…')` on `403 signInRequired`.
+  - Other code reads `useSessionStore` `status` and `customerId`; E02-T04 claims the guest carts when `customerId` appears (ADR-004 D7).
+  - `resolveSignInConfig({ issuer: import.meta.env.VITE_OIDC_ISSUER, clientId: import.meta.env.VITE_OIDC_CLIENT_ID })`: `https` issuer (or `http://localhost`) and a client ID, else `{ available: false }`.
+  - `buyer-web` only: `src/platform/oidc.js` is the one importer of `oidc-client-ts`, loaded on demand in its own chunk; `takeCallbackUrl()` in `main.jsx` takes `code` and `state` out of the address bar before rendering.
 - **Configuration (E02-T13, ADR-003 D2, D3).** Each app calls `resolveStorefrontConfig({ publishableKey: import.meta.env.VITE_STOREFRONT_PUBLISHABLE_KEY, baseUrl: import.meta.env.VITE_API_BASE_URL })` before anything else. It reads each value by name, so no other `VITE_*` value reaches the bundle.
   - The result is `{ ok: true, publishableKey, baseUrl }`, where `baseUrl` defaults to `/api`.
   - Otherwise it is `{ ok: false, problem }`, where `problem` is a `ConfigProblem` (`missing-key`, `invalid-key`). The app then renders only `ConfigurationError` from `@mnd-market/ui`: no picker and no request.
@@ -268,7 +274,8 @@ The first handle that `GET /categories` returns for the cluster's channel become
 | VietQR payment instructions | backend ADR-047 D7, E07-T18, E08-T15 | Approved, not built |
 | Response envelope `{ data, meta, errors }` | `common/api/ApiResponse.java` | Built |
 | Buyer self-registration (Google) | backend ADR-049 D1, E02-T24 | Approved and built (E02-T24 approved 2026-11-23) |
-| Customer profile `POST /me/customer` | backend ADR-049 D5, E06-T13 | Approved, in progress |
+| Customer profile `POST /me/customer` | backend ADR-049 D5, E06-T13 | Built (E06-T13 approved 2026-11-23); used by E02-T05 |
+| Login `POST /auth/login` (`AUTHENTICATED`, `DEVICE_VERIFICATION_PENDING`, `MFA_PENDING`) | IAM SAD §9, §13; backend `LoginResponse` | Built; used by E02-T05 (ADR-004 D3) |
 | Zalo Mini App sign-in | backend ADR-049 D2, D3, E02-T25; identity link E02-T26 | Approved, not built |
 | Buyer order list and detail | backend ADR-048 D5, D6, E08-T06-B | Approved, not built |
 | Order-status Web Push | backend ADR-050, E15-T04, E15-T08, E08-T16 | Approved, not built |
@@ -304,7 +311,7 @@ R1–R5 were answered by backend ADR-048–050 (ADR-003 D1; mapping in [the back
 ## 12. Security and Personal Data
 
 - No secret in any app, package, bundle, or `VITE_*` variable (ADR-001 D13). The Zalo app ID is public config.
-- Tokens are kept in memory only. Browser storage holds only the cluster selection and cart IDs.
+- Tokens are kept in memory only. Browser storage holds only the cluster selection and cart IDs, plus one exception (ADR-004 D4): during a web sign-in redirect, `oidc-client-ts` keeps its request state (PKCE verifier, `state`, nonce) in `sessionStorage` under `mnd-market.oidc.`, consumed and deleted at `/auth/callback`; stale entries are cleared at start-up. The backend's `deviceToken` is neither stored nor sent. A browser check records every storage write during sign-in and asserts that no token is ever written.
 - The buyer's location (E02-T01) is asked for only after an explicit tap. It is sent as rounded `lat`/`lng` and kept only in component state and the in-memory query cache. It is never stored or logged.
 - Delivery addresses (block and unit) and notes are sent to the backend and not cached outside the query cache.
 - No personal data in client logs or error reports. This includes a stall's `zaloUserId` (ADR-003 D6).

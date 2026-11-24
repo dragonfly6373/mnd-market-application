@@ -1,12 +1,13 @@
 // buyer-web entry: check the configuration, load the persisted cluster and cart pointers, then render
 // (Storefront SAD §5.4). The only file that imports the style entry.
-import { createQueryClient, createStorefrontApiClient, initSharedLogic, resolveStorefrontConfig } from '@mnd-market/shared-logic';
+import { createQueryClient, createStorefrontApiClient, initSharedLogic, resolveSignInConfig, resolveStorefrontConfig } from '@mnd-market/shared-logic';
 import { ConfigurationError } from '@mnd-market/ui';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter } from 'react-router';
 import { App } from './app/App.jsx';
 import { routes } from './app/routes.jsx';
+import { UNAVAILABLE_SIGN_IN, createOidcSignIn, takeCallbackUrl } from './platform/oidc.js';
 import './styles/main.scss';
 
 // Checked before anything loads: without a usable storefront key the app shows only the configuration
@@ -15,6 +16,13 @@ const config = resolveStorefrontConfig({
   publishableKey: import.meta.env.VITE_STOREFRONT_PUBLISHABLE_KEY,
   baseUrl: import.meta.env.VITE_API_BASE_URL,
 });
+// Sign-in is optional per environment (ADR-004 D2). The redirect's `code` and `state` leave the address bar
+// before anything renders (D4); stale request state from an abandoned sign-in is cleared.
+const signInConfig = resolveSignInConfig({ issuer: import.meta.env.VITE_OIDC_ISSUER, clientId: import.meta.env.VITE_OIDC_CLIENT_ID });
+const signIn = signInConfig.available ? createOidcSignIn(signInConfig) : UNAVAILABLE_SIGN_IN;
+const callbackUrl = takeCallbackUrl();
+if (!callbackUrl) signIn.clearStale();
+
 // Development only: the provisional backend for routes that are not built yet (Storefront SAD §9). In a
 // production build `import.meta.env.DEV` is false, so this branch and its import are removed.
 function loadFetch(baseUrl) {
@@ -40,6 +48,8 @@ if (!config.ok) {
           router={createBrowserRouter(routes)}
           queryClient={createQueryClient()}
           apiClient={createStorefrontApiClient({ baseUrl: config.baseUrl, publishableKey: config.publishableKey, fetchImpl })}
+          signIn={signIn}
+          callbackUrl={callbackUrl}
         />
       </StrictMode>,
     );

@@ -32,13 +32,13 @@ Order: E02-T13 first, then T01 → T07. E02-T14 can run at any point before T08.
   - Backend: none (the key value is per-environment configuration from the backend team).
 - [x] **E02-T01: Cluster picker (J1).** **Complete (approved 2026-11-23):** [brief](completed/E02-T01-cluster-picker.md); commits `32bd4a4`, `8d21a45`; `yarn test` 215/215, `yarn lint`, `yarn check:deps` and `yarn build` pass, `yarn test:e2e` 22/22 web and 10/10 Zalo; provisional mock until backend E19-T04. Clusters nearest first on the web, with optional location permission; alphabetical in the Mini App until R7; persists the selected cluster with its `salesChannelId` and `regionId`. Backend: E19-T02, E19-T04 (backend ADR-048 D2); R7.
 - [x] **E02-T02: Home discovery and listings (J2).** **Complete (approved 2026-11-23):** [brief](completed/E02-T02-home-discovery.md); commit `4403795`; `yarn test` 246/246, `yarn lint`, `yarn check:deps` and `yarn build` pass, `yarn test:e2e` 26/26 web and 11/11 Zalo; provisional mock until backend E19-T04. Time-slot heading and default chip, category chips, search `q`, `at=HH:mm`, fulfillment filter, paginated listings. Backend: E19-T04.
-- [ ] **E02-T03: Stall detail (J3).** [Brief](active/E02-T03-stall-detail.md) (active). Name, location label, today's hours, operating now, fulfillment modes, products. No phone; contact comes in E02-T11. Backend: E19-T04; R8 (stall products, requested 2026-11-23).
-- [ ] **E02-T04: Cart and stall-switch dialog (J4).** [Brief](backlog/E02-T04-cart.md). Guest and customer carts per stall, created in the cluster's `salesChannelId`; add, change quantity, remove; backend totals; the D6 dialog. Backend: `/carts` (built), E07-T19.
-- [ ] **E02-T05: Web Google sign-in (J8 web).** [Brief](backlog/E02-T05-web-sign-in.md).
-  - Asked for at checkout, and available from the header (ADR-003 D4); the session is kept in memory.
-  - Calls `POST /me/customer` and claims the guest cart.
-  - Handles the login states that IAM SAD §16 defines.
-  - Backend: OIDC configuration, E02-T24 (built), E06-T13.
+- [x] **E02-T03: Stall detail (J3).** **Complete (approved 2026-11-23):** [brief](completed/E02-T03-stall-detail.md); commit `0261e1d`; `yarn test` 265/265, `yarn lint`, `yarn check:deps` and `yarn build` pass, `yarn test:e2e` 30/30 web and 12/12 Zalo; provisional mock until backend E19-T04 and R8. Name, location label, today's hours, operating now, fulfillment modes, products. No phone; contact comes in E02-T11. Backend: E19-T04; R8 (stall products, requested 2026-11-23).
+- [ ] **E02-T04: Cart and stall-switch dialog (J4).** [Brief](backlog/E02-T04-cart.md). Guest and customer carts per stall, created in the cluster's `salesChannelId`; add, change quantity, remove; backend totals; the D6 dialog; claims the guest carts at sign-in (moved from E02-T05, ADR-004 D7). Backend: `/carts` and the claim (built), E07-T19.
+- [ ] **E02-T05: Web Google sign-in (J8 web).** [Brief](active/E02-T05-web-sign-in.md) (active).
+  - Asked for at checkout, and available from the header (ADR-003 D4); the session is kept in memory (ADR-004 D4, D5).
+  - Redirect sign-in with `oidc-client-ts` against the backend's issuer; handles `AUTHENTICATED` only and explains the other outcomes (ADR-004 D1–D3).
+  - Calls `POST /me/customer` (ADR-004 D6). The guest cart claim moved to E02-T04 (D7).
+  - Backend: OIDC configuration, E02-T24 (built), E06-T13 (built).
 - [ ] **E02-T06: Checkout (J5).** [Brief](backlog/E02-T06-checkout.md).
   - Fulfillment mode; a cluster delivery address (block and unit) or pickup; payment method `cod` or `vietqr_direct`; a note.
   - `403 signInRequired` leads to sign-in, then a retry.

@@ -16,6 +16,7 @@
     "@mnd-market/shared-logic": "0.0.0",
     "@mnd-market/styles": "0.0.0",
     "@mnd-market/ui": "0.0.0",
+    "oidc-client-ts": "3.5.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-router": "7.18.5"

@@ -1,10 +1,11 @@
 // App shell (Storefront SAD §4): header, content, and the main navigation, which sits at the bottom of the
 // screen below the tablet breakpoint and in the header from it. E02 adds the cart, orders, and account items.
 // The header shows the selected cluster and links to the picker (E02-T01), and the shell re-reads that
-// cluster once per start, so one the backend no longer returns is cleared.
-import { useClusterStore, useSelectedClusterCheck } from '@mnd-market/shared-logic';
+// cluster once per start, so one the backend no longer returns is cleared. The account entry (E02-T05,
+// ADR-004 D8) signs in or out; it never shows the buyer's name, email, or phone.
+import { SessionStatus, signInPath, useClusterStore, useSelectedClusterCheck, useSessionStore } from '@mnd-market/shared-logic';
 import { Icon } from '@mnd-market/ui';
-import { Link, NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
 export const NAV_ITEMS = [{ to: '/', label: 'Trang chủ', icon: 'home-outline', end: true }];
 
@@ -29,6 +30,7 @@ export function AppLayout() {
               <Icon name="chevron-down" />
             </Link>
           )}
+          <AccountEntry />
           <nav className="app-nav" aria-label="Điều hướng chính">
             <ul className="app-nav__list">
               {NAV_ITEMS.map((item) => (
@@ -43,9 +45,56 @@ export function AppLayout() {
           </nav>
         </div>
       </header>
+      <SessionExpiredNotice />
       <main id="main" className="app-main" tabIndex={-1}>
         <Outlet />
       </main>
+    </div>
+  );
+}
+
+const here = (location) => `${location.pathname}${location.search}`;
+
+/** "Đăng nhập" when signed out; "Tài khoản" with "Đăng xuất" when signed in (memory only, ADR-004 D5). */
+function AccountEntry() {
+  const location = useLocation();
+  const status = useSessionStore((state) => state.status);
+  if (status === SessionStatus.SIGNED_IN) {
+    return (
+      <details className="app-account">
+        <summary className="app-account__toggle">
+          <Icon name="account-circle" />
+          <span className="app-account__label">Tài khoản</span>
+        </summary>
+        <div className="app-account__menu">
+          <button type="button" className="button button--secondary" onClick={() => useSessionStore.getState().signOut()}>
+            Đăng xuất
+          </button>
+        </div>
+      </details>
+    );
+  }
+  return (
+    <Link to={signInPath(here(location))} className="app-account__toggle">
+      <Icon name="account-circle-outline" />
+      <span className="app-account__label">Đăng nhập</span>
+    </Link>
+  );
+}
+
+/** After a 401 for the session (ADR-004 D5). The guest cart IDs are untouched. */
+function SessionExpiredNotice() {
+  const location = useLocation();
+  const status = useSessionStore((state) => state.status);
+  if (status !== SessionStatus.EXPIRED) return null;
+  return (
+    <div className="app-notice" role="status">
+      <Icon name="information-outline" />
+      <span>Phiên đăng nhập đã hết hạn.</span>
+      <Link to={signInPath(here(location))}>Đăng nhập lại</Link>
+      <button type="button" className="app-notice__close" aria-label="Đóng thông báo" onClick={() => useSessionStore.getState().signOut()}>
+        <Icon name="close" />
+      </button>
     </div>
   );
 }

@@ -93,6 +93,12 @@
   }
 }
 
+// An empty chip outline while the categories load: the same box as a chip, so the row keeps its height.
+.chip--placeholder {
+  inline-size: 5rem;
+  background: transparent;
+}
+
 .listing-grid {
   display: grid;
   // An explicit shrinkable column: an implicit one grows to the widest content, such as a variant <select>.

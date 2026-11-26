@@ -40,3 +40,36 @@ test('morning: default chip, listings, a filter in the URL under the basename, a
   await expect.poll(() => testInfo.api.filter((c) => c.path.includes('/listings')).length).toBe(2);
   expect(params[0].get('at')).toBe('07:45');
 });
+
+// E02-T20: while the categories load, the row keeps its place with empty chip outlines and no control, so
+// the fulfillment chips below it do not move when the chips arrive.
+test('the category row keeps its height while the categories load, and nothing below it moves', async ({ page }, testInfo) => {
+  await page.goto(`${BASE}/clusters`);
+  await expect(page.getByRole('button', { name: /^Ehome 3/ })).toBeVisible();
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route(/\/api\/categories/, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  const boxes = () =>
+    page.evaluate(() => Object.fromEntries(['.chip-group--scroll', '[aria-label="Cách nhận món"]'].map((s) => [s, document.querySelector(s).getBoundingClientRect().toJSON()])));
+
+  await page.getByRole('button', { name: /^Ehome 3/ }).click();
+  await expect(page.getByRole('button', { name: 'Tự đến lấy' })).toBeVisible();
+  await expect(page.locator('.chip--placeholder')).toHaveCount(3);
+  await expect(page.getByRole('group', { name: 'Danh mục món' })).toHaveCount(0);
+  expect(await page.locator('.chip-group--scroll').getAttribute('aria-hidden')).toBe('true');
+  expect(await page.locator('.chip-group--scroll button').count()).toBe(0);
+  await page.evaluate(() => document.fonts.ready);
+  const loading = await boxes();
+  await page.screenshot({ path: testInfo.outputPath('home-categories-loading.png') });
+
+  release();
+  await expect(page.getByRole('button', { name: 'Ăn sáng', pressed: true })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Món ăn' }).getByRole('listitem')).toHaveCount(2);
+  const loaded = await boxes();
+  expect(loaded['.chip-group--scroll'].height).toBe(loading['.chip-group--scroll'].height);
+  expect(loaded['[aria-label="Cách nhận món"]'].y).toBe(loading['[aria-label="Cách nhận món"]'].y);
+  expect(await axeViolations(page)).toEqual([]);
+});

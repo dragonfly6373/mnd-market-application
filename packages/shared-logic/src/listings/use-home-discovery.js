@@ -85,6 +85,9 @@ export function useHomeDiscovery({ cluster, searchParams, setSearchParams, now =
       },
     },
     categories: {
+      // The first load only (`isLoading`, not `isPending`: a query without a channel never loads). Home
+      // keeps the row's space meanwhile (E02-T20).
+      isLoading: categories.isLoading,
       items: categories.data ?? [],
       selectedId: categoryId,
       onSelect: (id) => update({ category: id ?? ALL_CATEGORIES }),

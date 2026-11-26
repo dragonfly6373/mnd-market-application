@@ -62,6 +62,21 @@ describe('CategoryChips and FulfillmentFilter', () => {
     expect(onChange).toHaveBeenLastCalledWith(Fulfillment.SELF_DELIVERY);
     expect(await axeViolations(container)).toEqual([]);
   });
+
+  it('keep the category row with empty outlines and no control while loading, and show no row without categories (E02-T20)', async () => {
+    const onSelect = vi.fn();
+    const { container, rerender } = render(<CategoryChips categories={[]} selectedId={null} onSelect={onSelect} isLoading />);
+    const row = container.querySelector('.chip-group--scroll');
+    expect(row.getAttribute('aria-hidden')).toBe('true');
+    expect(row.querySelectorAll('.chip--placeholder')).toHaveLength(3);
+    expect(row.querySelectorAll('button, a, [tabindex]')).toHaveLength(0);
+    expect(row.textContent).toBe('');
+    expect(screen.queryByRole('group')).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
+
+    rerender(<CategoryChips categories={[]} selectedId={null} onSelect={onSelect} />);
+    expect(container.innerHTML).toBe('');
+  });
 });
 
 describe('ListingCard', () => {

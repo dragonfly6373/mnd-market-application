@@ -100,6 +100,27 @@ describe('buyer-web home discovery', () => {
     await waitFor(() => expect(titles()).toHaveLength(5));
   });
 
+  it('keeps the category row while the categories load, and drops it for a cluster without categories (E02-T20)', async () => {
+    const mock = createStorefrontMockFetch();
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    const fetchImpl = vi.fn(async (url, init) => {
+      if (new URL(String(url), 'http://x').pathname !== '/api/categories') return mock(url, init);
+      await held;
+      return new Response(JSON.stringify({ data: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    const { container, listingCalls } = renderHome('/', { fetchImpl });
+    expect(await screen.findByRole('group', { name: 'Cách nhận món' })).toBeTruthy();
+    expect(container.querySelectorAll('.chip--placeholder')).toHaveLength(3);
+    expect(screen.queryByRole('group', { name: 'Danh mục món' })).toBeNull();
+    expect(listingCalls()).toHaveLength(0);
+
+    release();
+    await waitFor(() => expect(titles()).toHaveLength(5));
+    expect(container.querySelector('.chip-group--scroll')).toBeNull();
+    expect(listingCalls().every((u) => !u.searchParams.has('categoryId'))).toBe(true);
+  });
+
   it('falls back to all categories when the categories cannot load, and shows an offline error with a retry', async () => {
     const mock = createStorefrontMockFetch();
     let offline = true;

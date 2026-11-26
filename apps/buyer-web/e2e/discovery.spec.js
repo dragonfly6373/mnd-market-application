@@ -62,3 +62,34 @@ test('all categories at 17:00: twenty cards from the two open stalls, then "Xem 
   await expect(page.getByRole('button', { name: 'Xem thêm' })).toHaveCount(0);
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
 });
+
+// E02-T20: while the categories load, the row keeps its place with empty chip outlines and no control, so
+// the fulfillment chips below it do not move when the chips arrive (ADR-010 D4, CLS 0).
+test('the category row keeps its height while the categories load, and nothing below it moves', async ({ page }, testInfo) => {
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route(/\/api\/categories/, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  const boxes = () =>
+    page.evaluate(() => Object.fromEntries(['.chip-group--scroll', '[aria-label="Cách nhận món"]'].map((s) => [s, document.querySelector(s).getBoundingClientRect().toJSON()])));
+
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Giao tận nơi' })).toBeVisible();
+  await expect(page.locator('.chip--placeholder')).toHaveCount(3);
+  await expect(page.getByRole('group', { name: 'Danh mục món' })).toHaveCount(0);
+  expect(await page.locator('.chip-group--scroll').getAttribute('aria-hidden')).toBe('true');
+  expect(await page.locator('.chip-group--scroll button').count()).toBe(0);
+  await page.evaluate(() => document.fonts.ready);
+  const loading = await boxes();
+  await page.screenshot({ path: testInfo.outputPath('home-categories-loading.png') });
+
+  release();
+  await expect(page.getByRole('button', { name: 'Cơm', pressed: true })).toBeVisible();
+  await expect.poll(() => titles(page)).toHaveLength(4);
+  const loaded = await boxes();
+  expect(loaded['.chip-group--scroll'].height).toBe(loading['.chip-group--scroll'].height);
+  expect(loaded['[aria-label="Cách nhận món"]'].y).toBe(loading['[aria-label="Cách nhận món"]'].y);
+  expect(await axeViolations(page)).toEqual([]);
+});

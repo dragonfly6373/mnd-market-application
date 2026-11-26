@@ -49,15 +49,13 @@ test('paints the shell from the HTML alone, without the main stylesheet', async 
 
 // Two starts on the home route: a first visit (no cluster yet, so home opens the picker and no navigation
 // item is current) and a returning buyer (a chosen cluster, so home renders and "Trang chủ" is current).
-// `frameOnly`: home's own content still moves once when the cluster's category row arrives above the
-// fulfillment chips (E02-T02, before this task); there only the frame must not shift, and the total is
-// recorded as an annotation.
+// For the returning buyer the category row keeps its height while the categories load (E02-T20), so home's
+// own content does not move either.
 const STARTS = [
-  { name: 'a first visit', heading: 'Chọn chợ của bạn', frameOnly: false, prepare: async () => {} },
+  { name: 'a first visit', heading: 'Chọn chợ của bạn', prepare: async () => {} },
   {
     name: 'a returning buyer',
     heading: 'Ehome 3',
-    frameOnly: true,
     prepare: async (page) => {
       await page.goto('/clusters');
       await page.getByRole('button', { name: /^Ehome 3/ }).click();
@@ -89,7 +87,7 @@ for (const start of STARTS) {
     }
   });
 
-  test(`mounting the app over the shell shifts no layout (CLS 0), on ${start.name}`, async ({ page }, testInfo) => {
+  test(`mounting the app over the shell shifts no layout (CLS 0), on ${start.name}`, async ({ page }) => {
     await start.prepare(page);
     await page.addInitScript(() => {
       // A shift is the frame's when one of its sources is the header, the navigation, the main area itself,
@@ -113,7 +111,6 @@ for (const start of STARTS) {
     const shifts = await page.evaluate(() => window.__layoutShifts);
     const total = (list) => list.reduce((sum, shift) => sum + shift.value, 0);
     expect(total(shifts.filter((shift) => shift.frame))).toBe(0);
-    if (start.frameOnly) testInfo.annotations.push({ type: 'home content CLS', description: total(shifts).toFixed(4) });
-    else expect(total(shifts)).toBe(0);
+    expect(total(shifts)).toBe(0);
   });
 }

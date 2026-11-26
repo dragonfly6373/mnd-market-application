@@ -45,10 +45,11 @@ Order: E02-T13 first, then T01 → T07. E02-T14 can run at any point before T08.
   - Checkout, authorize, then the completion route returns the order ID (ADR-003 D5).
   - Backend: E07-T18, E07-T19, E07-T20.
 - [x] **E02-T07: Payment instructions (J6).** **Complete (approved 2026-11-25):** [brief](completed/E02-T07-payment-instructions.md); commits `018116d`, `dc7f0f5`; `yarn test` 348/348, `yarn lint`, `yarn check:deps` and `yarn build` pass, `yarn test:e2e` 40/40 web and 13/13 Zalo; `GET /me/orders/{orderId}` built, R13 (instructions), E08-T15 and E07-T18 provisional. `/orders/{orderId}/payment`: the order first; for VietQR the backend's payload drawn unchanged with `uqr` (decoded back with `jsqr` on screen and from the saved PNG), amount, payee and reference with copy and a manual fallback, "Lưu ảnh mã QR"; cash instructions; confirmed, cancelled, unavailable and signed-out states (ADR-007, ADR-009 D2). Web only; the Mini App follows in E02-T09.
-- [ ] **E02-T14: First paint from the HTML (ADR-001 D14).** [Brief](active/E02-T14-fcp-app-shell.md) (ready for review; ADR-010 approved 2026-11-26; FCP median 616 ms).
+- [x] **E02-T14: First paint from the HTML (ADR-001 D14).** [Brief](completed/E02-T14-fcp-app-shell.md) (approved 2026-11-26; ADR-010; FCP median 616 ms, budget 1,000 ms).
   - `buyer-web` paints an app-shell skeleton from `index.html`, with critical CSS generated at build time from the `packages/styles` tokens (ADR-001 D12).
   - Target: `measure:fcp` median under 1,000 ms (baseline 1,784 ms, SAD §13).
   - Backend: none.
+- [ ] **E02-T20: Home category row without layout shift (J2 follow-up).** [Brief](active/E02-T20-home-category-row-shift.md). Found by E02-T14 (user added it 2026-11-26). The category row appears only after the categories load and pushes the content below it (CLS about 0.012 on desktop for a returning buyer). It will keep its space while loading, on both apps. Backend: none.
 - [ ] **E02-T08: Phase 1 acceptance gate.** [Brief](backlog/E02-T08-phase-1-gate.md).
   - J1–J6 on the web and J1–J4 in the Mini App, against the real backend with mocks off. Mini App checkout comes with E02-T09 (ADR-001 §5 default 5).
   - Verify the D6 dialog.
@@ -86,3 +87,4 @@ Plan: [stall-profile-plan](../plans/stall-profile-plan.md) for E02-T16..T18; E02
   - Revision approved by the user 2026-11-23.
 - 2026-11-25: extended with E02-T16..T19 from the intake of `input/StallProfile_Configuration.md` ([ADR-008](../adr/008-stall-profile-capabilities.md)) and `input/VietQR_DeepLink_Integration.md` ([ADR-009](../adr/009-vietqr-payment-conveniences.md)), E02-T16's brief is staged in `backlog/`; R14–R16 written. ADR-008, ADR-009, the plan, and this extension approved by the user 2026-11-25.
 - 2026-11-26: backend answers. R13 was accepted with one change (backend ADR-060 D7: the payload, payee and reference are withheld once confirmed or cancelled), which the client and the mock now handle. That fix comes after the closed E02-T07, so it is recorded here and in `adr/INDEX.md`, since completed briefs are write-once. R14 was accepted (ADR-062): E02-T17 can start behind a mock. R15 was accepted with changes (ADR-063), and R17 was written for photo access, so E02-T18 waits. R16 was deferred (ADR-061), so E02-T19 is deferred.
+- 2026-11-26: E02-T14 approved. Added E02-T20 (home category-row shift, found by E02-T14). Removed stale duplicates of the approved Epic 01 briefs from `tasks/active/` (E01-T01) and `tasks/backlog/` (E01-T02..T07); the approved copies are in `tasks/completed/`.

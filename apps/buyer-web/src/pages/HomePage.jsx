@@ -28,7 +28,7 @@ function Discovery({ cluster }) {
       </div>
       <TimeSlotHeading slot={discovery.slot} />
       <SearchBox {...discovery.search} />
-      {discovery.categories.items.length > 0 && <CategoryChips categories={discovery.categories.items} selectedId={discovery.categories.selectedId} onSelect={discovery.categories.onSelect} />}
+      <CategoryChips categories={discovery.categories.items} isLoading={discovery.categories.isLoading} selectedId={discovery.categories.selectedId} onSelect={discovery.categories.onSelect} />
       <FulfillmentFilter {...discovery.fulfillment} />
       <ListingResults {...discovery.results} renderStallName={stallLink} />
     </section>

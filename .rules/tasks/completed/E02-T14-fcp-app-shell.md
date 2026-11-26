@@ -7,7 +7,7 @@
 - **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D3, D12, D14; [ADR-010](../../adr/010-first-paint-app-shell.md) D1–D6 (APPROVED 2026-11-26); [SAD](../../specs/02-1_SAD_Storefront.md) §11, §13 (Phase A baseline)
 - **Backend Contracts:** none
 - **Prerequisites:** Epic 01 complete (2026-11-23); no Phase B dependency
-- **Status:** ready for review
+- **Status:** approved (2026-11-26)
 
 ## Objective
 Make `buyer-web` paint from `index.html` alone (ADR-010): an inline app shell (header, a loading line, the navigation bar, bottom on phones) with the real layout's class names, and critical CSS generated at build time from the same layout partial and the `packages/styles` tokens, so no colour or size is hand-copied (ADR-001 D12). The main stylesheet stops blocking rendering. React replaces the shell on mount without layout shift. Measure with `yarn workspace @mnd-market/buyer-web measure:fcp`. If the generated-CSS approach needs a styling rule change, stop and propose it (RULES §9).
@@ -61,3 +61,7 @@ Make `buyer-web` paint from `index.html` alone (ADR-010): an inline app shell (h
   - Inline CSS goes right before the stylesheet link, not at the start of `<head>`: this keeps `<meta charset>` in the first 1,024 bytes and the cascade order unchanged.
   - Found, not fixed (outside this task): for a returning buyer, home's category row appears above the fulfillment chips only after the categories load (`HomePage.jsx`, E02-T02), shifting the content below it (CLS about 0.012 on desktop). Proposed follow-up: reserve the row while the categories load.
 - **Next:** user review.
+
+### 2026-11-26 (Close)
+- **Approved** by the user on 2026-11-26 (commit `0db8243`). Closed per RULES §12; the close-out goes into the next task's first commit.
+- **Follow-up:** the home category-row shift (see the checkpoint above) is [E02-T20](../active/E02-T20-home-category-row-shift.md), added to Epic 02 by the user on 2026-11-26.

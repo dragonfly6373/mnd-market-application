@@ -68,8 +68,25 @@ function ChipGroup({ label, options, selected, onSelect, className = '' }) {
   );
 }
 
-/** Category chips, "Tất cả" first; `selectedId` null means all. Scrolls sideways inside itself. */
-export function CategoryChips({ categories, selectedId, onSelect }) {
+const PLACEHOLDER_CHIPS = 3;
+
+/**
+ * Category chips, "Tất cả" first; `selectedId` null means all. Scrolls sideways inside itself. While
+ * `isLoading`, empty chip outlines keep the row's height so nothing below moves when the chips arrive
+ * (E02-T20, ADR-010 D4); they are hidden from assistive technology and offer no control. Without
+ * categories there is no row.
+ */
+export function CategoryChips({ categories, selectedId, onSelect, isLoading = false }) {
+  if (isLoading) {
+    return (
+      <div className="chip-group chip-group--scroll" aria-hidden="true">
+        {Array.from({ length: PLACEHOLDER_CHIPS }, (_, index) => (
+          <span key={index} className="chip chip--placeholder" />
+        ))}
+      </div>
+    );
+  }
+  if (!categories.length) return null;
   const options = [{ value: null, label: 'Tất cả' }, ...categories.map((c) => ({ value: c.id, label: c.name }))];
   return <ChipGroup className="chip-group--scroll" label="Danh mục món" options={options} selected={selectedId ?? null} onSelect={onSelect} />;
 }

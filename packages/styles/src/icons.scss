@@ -6,6 +6,7 @@
 @use "sass:map";
 @use "sass:string";
 @use "vendor/mdi-icons" as mdi;
+@use "icon-box";
 
 $used: (
   // navigation and shell
@@ -30,17 +31,6 @@ $used: (
     @error "Unknown Material Design Icon \"#{$name}\" (MDI #{mdi.$version}).";
   }
   @return map.get(mdi.$icons, $name);
-}
-
-.mdi {
-  display: inline-block;
-  flex-shrink: 0;
-  font: normal normal normal var(--icon-size) / 1 "Material Design Icons";
-  text-rendering: auto;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  vertical-align: -0.2em;
-  speak: never;
 }
 
 .mdi::before {

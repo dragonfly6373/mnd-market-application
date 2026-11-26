@@ -1,0 +1,5 @@
+// First-paint styles (ADR-010 D2): compiled at build time by build/first-paint.js and inlined in
+// index.html, so the shell paints before any external stylesheet. Tokens, base, and the icon box from the
+// styles package, then the app frame. Nothing here is hand-written: add frame rules to _frame.scss.
+@use "@mnd-market/styles/critical";
+@use "frame";

@@ -30,7 +30,7 @@ E02-T03 stall page (approved) ── E02-T16 delivery-area badge (D1; no backend
 
 ## 3. Work Breakdown Structure
 ### Current Phase: Stall profile additions
-- [ ] E02-T16: Delivery-area badge: "Giao trong <cluster name>" for a stall that self-delivers, on both apps (ADR-008 D1; SAD §4 J3). [Brief](../tasks/active/E02-T16-delivery-area-badge.md).
+- [x] E02-T16: Delivery-area badge: "Giao trong <cluster name>" for a stall that self-delivers, on both apps (ADR-008 D1; SAD §4 J3). [Brief](../tasks/completed/E02-T16-delivery-area-badge.md).
 - [ ] E02-T17: Dine-in seating badge and the stall's delivery note on both apps (ADR-008 D2; after R14).
 - [ ] E02-T18: Photo gallery under the stall header and a full-screen `<dialog>` viewer, in `@mnd-market/ui`, on both apps (ADR-008 D3, D4, D6; after R15).
 

@@ -13,6 +13,10 @@
       "sass": "./src/index.scss",
       "default": "./src/index.scss"
     },
+    "./critical": {
+      "sass": "./src/critical.scss",
+      "default": "./src/critical.scss"
+    },
     "./breakpoints": {
       "sass": "./src/_breakpoints.scss",
       "default": "./src/_breakpoints.scss"

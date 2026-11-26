@@ -1,0 +1,14 @@
+// The box of an icon (ADR-001 D12, ADR-010 D2), apart from its glyph. An icon is always 1em square, so
+// its space is reserved before the icon font arrives, and in the first-paint shell, which has no glyphs.
+.mdi {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  font: normal normal normal var(--icon-size) / 1 "Material Design Icons";
+  text-rendering: auto;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  vertical-align: -0.2em;
+  speak: never;
+}

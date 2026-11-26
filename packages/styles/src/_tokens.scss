@@ -1,6 +1,6 @@
 // Design tokens (ADR-001 D12, Storefront SAD §11). Components use these custom properties, never
 // literal colours, sizes, or z-index values. If no token fits, add one here. This module emits the
-// :root block, so only the package entry (index.scss) uses it; breakpoints live in _breakpoints.scss.
+// :root block, so only the package entries (index.scss, critical.scss) use it; breakpoints live in _breakpoints.scss.
 
 :root {
   // Colour: palette from the storefront proposal (SAD §11). Text and filled buttons meet WCAG AA 4.5:1 on

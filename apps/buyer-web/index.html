@@ -8,7 +8,29 @@
     <title>MND Market</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!--
+      First paint (ADR-010 D1): a static copy of the app frame, laid out by the inlined shell CSS (built from
+      src/styles/_frame.scss), so the page paints before any script or external stylesheet. React replaces it
+      on mount. It uses AppLayout's class names; e2e/first-paint.spec.js checks that its header and navigation
+      sit where the mounted ones do. Nothing in it is interactive, and the navigation is hidden from
+      assistive technology until the real one replaces it.
+    -->
+    <div id="root">
+      <div class="app-shell">
+        <header class="app-header">
+          <div class="app-header__inner">
+            <span class="app-brand"><span class="mdi app-brand__icon" aria-hidden="true"></span><span>MND Market</span></span>
+            <nav class="app-nav" aria-hidden="true">
+              <ul class="app-nav__list">
+                <li><span class="app-nav__link"><span class="mdi"></span><span class="app-nav__label" data-label="Trang chủ">Trang chủ</span></span></li>
+                <li><span class="app-nav__link"><span class="mdi"></span><span class="app-nav__label" data-label="Giỏ hàng">Giỏ hàng</span></span></li>
+              </ul>
+            </nav>
+          </div>
+        </header>
+        <main class="app-main"><p class="app-loading" role="status">Đang tải…</p></main>
+      </div>
+    </div>
     <noscript>Vui lòng bật JavaScript để dùng MND Market.</noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>

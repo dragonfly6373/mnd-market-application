@@ -1,11 +1,13 @@
-// buyer-web entry: check the configuration, load the persisted cluster and cart pointers, then render
-// (Storefront SAD §5.4). The only file that imports the style entry.
+// buyer-web entry: check the configuration, load the persisted cluster and cart pointers, apply the main
+// stylesheet, then render over the first-paint shell (Storefront SAD §5.4, ADR-010). The only file that
+// imports the style entry.
 import { createQueryClient, createStorefrontApiClient, initSharedLogic, resolveSignInConfig, resolveStorefrontConfig } from '@mnd-market/shared-logic';
 import { ConfigurationError } from '@mnd-market/ui';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter } from 'react-router';
 import { App } from './app/App.jsx';
+import { applyAppStyles } from './app/app-styles.js';
 import { routes } from './app/routes.jsx';
 import { UNAVAILABLE_SIGN_IN, createOidcSignIn, takeCallbackUrl } from './platform/oidc.js';
 import './styles/main.scss';
@@ -34,14 +36,19 @@ function loadFetch(baseUrl) {
 
 const root = createRoot(document.getElementById('root'));
 
+// The shell in index.html stays on screen until the main stylesheet applies (ADR-010 D3).
+const styles = applyAppStyles();
+
 if (!config.ok) {
-  root.render(
-    <StrictMode>
-      <ConfigurationError problem={config.problem} />
-    </StrictMode>,
+  styles.then(() =>
+    root.render(
+      <StrictMode>
+        <ConfigurationError problem={config.problem} />
+      </StrictMode>,
+    ),
   );
 } else {
-  Promise.all([initSharedLogic(), loadFetch(config.baseUrl)]).then(([, fetchImpl]) => {
+  Promise.all([initSharedLogic(), loadFetch(config.baseUrl), styles]).then(([, fetchImpl]) => {
     root.render(
       <StrictMode>
         <App

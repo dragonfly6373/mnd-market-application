@@ -86,6 +86,7 @@ describe('@mnd-market/styles', () => {
     const options = { importers, fatalDeprecations: FATAL };
     const entry = sass.compileString('@use "pkg:@mnd-market/styles";', options).css;
     expect(entry.match(/:root\s*{/g)).toHaveLength(1);
+    expect(sass.compileString('@use "pkg:@mnd-market/styles/critical";', options).css).toContain(':root');
     const component = sass.compileString(
       '@use "pkg:@mnd-market/styles/mixins" as mx; @use "pkg:@mnd-market/styles/breakpoints" as bp;' +
         '.c { @include mx.from(desktop) { max-width: bp.$breakpoint-tablet; } }',
@@ -116,6 +117,18 @@ describe('@mnd-market/styles', () => {
     expect(failing).toEqual([]);
     // Non-text brand colour (icons, borders) needs 3:1 on the surface.
     expect(contrast('color-primary', 'color-surface')).toBeGreaterThanOrEqual(3);
+  });
+
+  it('offers a first-paint subset: tokens, base, and the icon box, with no font or glyphs (ADR-010 D2)', () => {
+    const { css, warnings } = compile('@use "critical";');
+    expect(warnings).toEqual([]);
+    expect(css.match(/:root\s*{/g)).toHaveLength(1);
+    expect(css).toMatch(/:focus-visible\s*{/);
+    expect(css).toMatch(/\.mdi {[^}]*width: 1em;[^}]*height: 1em;/);
+    expect(css).not.toContain('@font-face');
+    expect(css).not.toMatch(/\.mdi-[a-z]/);
+    // The full entry has the same icon box, once.
+    expect(compile().css.match(/\.mdi {/g)).toHaveLength(1);
   });
 
   it('keeps the focus ring and honours reduced motion', () => {

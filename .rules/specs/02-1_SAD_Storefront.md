@@ -338,6 +338,12 @@ R1–R5 were answered by backend ADR-048–050 (ADR-003 D1; mapping in [the back
 - Contrast (E01-T05): text colours meet WCAG AA 4.5:1 on `--color-bg` and `--color-surface`, and `styles.test.js` enforces it. The brand orange `#ff5722` (3.16:1 on white) is for icons, borders, and accents only. Text, links, and filled buttons use `--color-primary-strong` `#bf360c` (hover `--color-primary-strong-hover` `#a52e0a`). To pass, muted text moved from `#757575` to `#6b6b6b` and warning from `#b26a00` to `#975a00`.
 - Each app has one style entry. It `@use`s `@mnd-market/styles`, then `@mnd-market/ui/styles` (ADR-002), then its own partials, which use tokens only.
 - MDI: the font files are vendored in `packages/styles/fonts/` with their licence. `icons.scss` emits only the icons listed in its `$used` list; an unknown name fails the build.
+- An icon's box is 1em square (`_icon-box.scss`, the `.mdi` rule), so its space is reserved before the icon font arrives (ADR-010 D2).
+- **First paint (ADR-010, E02-T14):**
+  - `buyer-web`'s frame rules (the shell, header, brand, navigation, main area, and the phone bottom bar) live in `apps/buyer-web/src/styles/_frame.scss`. `_layout.scss` uses it for the app; `src/styles/shell.scss` uses it with `@mnd-market/styles/critical` (tokens, base, icon box; no font or glyph classes) for the shell. Header, navigation, or main-area layout changes go into `_frame.scss`.
+  - `apps/buyer-web/build/first-paint.js` (a Vite plugin) compiles `shell.scss`, fails the build on a literal colour outside `:root` or more than 8 kB, and inlines it in `index.html` just before the stylesheet link. In the build it marks the link `media="print" data-app-styles`, with a `<noscript>` copy. `src/app/app-styles.js` switches it to `all` and waits for it before React's first render.
+  - `index.html` holds a static shell with `AppLayout`'s class names: the brand, the navigation labels (hidden from assistive technology, nothing interactive), and "Đang tải…". `e2e/first-paint.spec.js` checks that its header and navigation boxes equal the mounted ones within 1 px at 360 px and on desktop, for a first visit and a returning buyer, and that the mount shifts nothing. A new navigation item goes into both `NAV_ITEMS` and the shell.
+  - A navigation label (`.app-nav__label` with `data-label`) is as wide as its bold form, so the navigation does not move when the current page changes.
 
 ## 12. Security and Personal Data
 
@@ -378,6 +384,14 @@ Each phase gate records: the `buyer-web` production bundle sizes and FCP from a 
     - first paint follows the JS at about 1,780 ms.
   - **Reason:** the HTML has no content, and on this profile even the external CSS alone ends after 1.0 s. Meeting the budget needs a first paint from the HTML itself, with an inline shell and critical CSS. Shrinking the JS alone will not do it.
 - **`buyer-zalo-app` cold start:** not measured. It needs a real device and the user's Zalo account.
+
+### First paint from the HTML (E02-T14, 2026-11-26)
+
+- Before the task: median **2,064 ms** (runs 2,080, 2,064, 2,044, 2,068, 2,060), with the same script and profile as the baseline.
+- After ADR-010 (`yarn workspace @mnd-market/buyer-web build && yarn workspace @mnd-market/buyer-web measure:fcp`): median **616 ms** over 5 runs (runs 624, 612, 616, 616, 628), **within the 1.0 s budget**. Two further runs of 5 gave medians of 616 ms and 620 ms.
+  - The first paint is the shell, right after the HTML arrives (about 570 ms on this profile). It no longer waits for the external CSS or the JavaScript.
+  - `index.html` is 8,261 bytes (2,977 gzip), of which the inline shell CSS is 5,224 bytes (budget 8 kB). The external CSS is 24.33 kB (4.90 kB gzip).
+- Layout shift: CLS 0 when the app mounts over the shell, on the home route for a first visit, at 360 px and on desktop. For a returning buyer the frame shifts nothing, but home's own content moves once (about 0.012 on desktop) when the cluster's category row arrives above the fulfillment chips; that row has been shown only after its data loads since E02-T02.
 
 
 ## 14. Open Questions

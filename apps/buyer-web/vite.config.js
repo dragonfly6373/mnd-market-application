@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 import { loadLocalEnv } from '../../scripts/local-env.js';
+import { firstPaint } from './build/first-paint.js';
 
 // Local settings come from the repository root's local.env (scripts/local-env.js); real environment
 // variables win. Only VITE_* values reach the bundle; API_PROXY_TARGET is dev-server config only.
@@ -17,8 +18,9 @@ export default defineConfig(({ mode }) => {
   const apiProxyTarget = env.API_PROXY_TARGET || 'http://localhost:8081';
 
   return {
-    // Automatic JSX runtime (no `import React`) and Fast Refresh in dev.
-    plugins: [react()],
+    // Automatic JSX runtime (no `import React`) and Fast Refresh in dev. firstPaint inlines the shell CSS
+    // and makes the main stylesheet non-blocking (ADR-010).
+    plugins: [react(), firstPaint()],
     server: {
       // Same-origin API in dev: /api/* -> backend /*. Anchored, so a route such as /api-help is not proxied.
       proxy: {
@@ -37,7 +39,7 @@ export default defineConfig(({ mode }) => {
     test: {
       name: 'buyer-web',
       environment: 'jsdom',
-      include: ['src/**/*.test.{js,jsx}'],
+      include: ['src/**/*.test.{js,jsx}', 'build/**/*.test.js'],
       setupFiles: ['src/test/setup.js'],
       restoreMocks: true,
       unstubGlobals: true,

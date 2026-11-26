@@ -7,7 +7,7 @@
 - **Specs & ADRs:** [ADR-008](../../adr/008-stall-profile-capabilities.md) D1, D5 (approved 2026-11-25); [SAD](../../specs/02-1_SAD_Storefront.md) §4 J3
 - **Backend Contracts:** `GET /local-market/stalls/{stallId}` with `fulfillmentModes` and `clusterId` ([backend ADR-051](../../backend-api/adr/051-stall-menu-listing-filter.md) D5; E19-T04, approved, not built; provisional stall mock); `GET /local-market/clusters/{clusterId}` for the cluster name (E19-T02, approved, not built; provisional cluster mock). No new backend change.
 - **Prerequisites:** E02-T03 (approved 2026-11-23); ADR-008 (approved 2026-11-25)
-- **Status:** ready for review
+- **Status:** approved (2026-11-26)
 
 ## Objective
 On the stall page of both apps, a stall that offers `SELF_DELIVERY` shows its mode as "Giao trong <cluster name>" (icon `map-marker-radius`) instead of "Giao tận nơi". The cluster is the one the profile names (`clusterId`). The selected cluster's name is used when it is the same cluster, otherwise the cluster read. While no name is known, the label stays "Giao tận nơi". Pickup stays "Tự đến lấy". Excludes dine-in and the delivery note (E02-T17) and photos (E02-T18).
@@ -60,3 +60,6 @@ On the stall page of both apps, a stall that offers `SELF_DELIVERY` shows its mo
   - This commit also carries the E02-T07 close-out and the removal of the two processed inputs.
 - **Blockers/Decisions:** none. Local choice: the Mini App check opens Chè Cô Tư by URL, since at 21:15 it is not on the first page of the home listings.
 - **Next:** user review.
+
+### 2026-11-26 (Close)
+- **Approved** by the user on 2026-11-26 (commit `2ca3452`). Closed per RULES §12; the close-out goes into E02-T14's first commit.

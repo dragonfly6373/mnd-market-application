@@ -1,0 +1,6 @@
+// First-paint subset of @mnd-market/styles (ADR-010 D2): the tokens, the base, and the icon box, with no
+// font and no glyph classes. Only an app's first-paint shell entry uses it; the app's style entry still
+// uses "@mnd-market/styles", which includes all of this.
+@use "tokens";
+@use "base";
+@use "icon-box";

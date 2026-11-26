@@ -57,7 +57,9 @@ export function AppLayout() {
                 <li key={item.to}>
                   <NavLink to={item.to} end={item.end} className="app-nav__link">
                     <Icon name={item.icon} />
-                    <span>{item.label}</span>
+                    <span className="app-nav__label" data-label={item.label}>
+                      {item.label}
+                    </span>
                     {item.cart && <CartCount count={cartCount} />}
                   </NavLink>
                 </li>

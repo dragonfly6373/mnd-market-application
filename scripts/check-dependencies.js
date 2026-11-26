@@ -32,7 +32,7 @@ export const ALLOWED = {
   ui: { js: ['shared-logic'], sass: ['@mnd-market/styles/mixins', '@mnd-market/styles/breakpoints'] },
   app: {
     js: ['shared-logic', 'ui'],
-    sass: ['@mnd-market/styles', '@mnd-market/styles/mixins', '@mnd-market/styles/breakpoints', '@mnd-market/ui/styles'],
+    sass: ['@mnd-market/styles', '@mnd-market/styles/critical', '@mnd-market/styles/mixins', '@mnd-market/styles/breakpoints', '@mnd-market/ui/styles'],
   },
 };
 

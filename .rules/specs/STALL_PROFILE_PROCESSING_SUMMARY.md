@@ -11,7 +11,7 @@
 - the [Storefront SAD](02-1_SAD_Storefront.md) §4 J3, §9, §12 (changes APPROVED 2026-11-25);
 - the [implementation plan](../plans/stall-profile-plan.md) (APPROVED 2026-11-25);
 - [Epic 02](../tasks/02-buyer-journey.md), extended with E02-T16 (brief in `tasks/backlog/`), E02-T17, E02-T18;
-- backend requests: R14 `MARKET-REQ-2026-11-25-stall-dine-in-and-delivery-note.md` and R15 `MARKET-REQ-2026-11-25-stall-serving-area-photos.md`, both pending.
+- backend requests: R14 `MARKET-REQ-2026-11-25-stall-dine-in-and-delivery-note.md` (accepted, backend ADR-062) and R15 `MARKET-REQ-2026-11-25-stall-serving-area-photos.md` (accepted with changes, backend ADR-063). Then R17 `MARKET-REQ-2026-11-26-stall-photo-image-access.md` (pending) for loading photos from an `<img>`.
 
 **Input file status:** kept in `.rules/input/`. ADR-008, the plan, the SAD changes, and the epic extension were approved on 2026-11-25 (RULES §12 a), and this summary records the mapping (b). Removed 2026-11-25 after the user confirmed (c); readable at `git show c0b7f5a:.rules/input/StallProfile_Configuration.md`.
 

@@ -12,14 +12,16 @@
 - **ADRs:** [ADR-008](../adr/008-stall-profile-capabilities.md) D1–D6 (APPROVED 2026-11-25)
 - **Backend Dependencies:**
   - Approved, not built: `GET /local-market/stalls/{stallId}` (backend E19-T04, ADR-051 D5). Every task here runs on the provisional stall mock until then.
-  - Requested (pending): R14 `MARKET-REQ-2026-11-25-stall-dine-in-and-delivery-note.md`; R15 `MARKET-REQ-2026-11-25-stall-serving-area-photos.md`.
+  - R14: accepted as requested (backend ADR-062; E19-T14 after E19-T04, not built).
+  - R15: accepted with changes (backend ADR-063; E19-T15, E19-T16, not built).
+  - R17 `MARKET-REQ-2026-11-26-stall-photo-image-access.md` (pending): how an `<img>` loads a photo without the key header.
 
 ## 2. Dependency Graph & Critical Path
 
 ```text
 E02-T03 stall page (approved) ── E02-T16 delivery-area badge (D1; no backend change)
                                    ├─ R14 accepted + its backend task ── E02-T17 dine-in and delivery note (D2)
-                                   └─ R15 accepted + its backend task ── E02-T18 photo gallery and viewer (D3, D4)
+                                   └─ R15 accepted (ADR-063) + R17 answered ── E02-T18 photo gallery and viewer (D3, D4)
 ```
 
 - **No critical path into the phase 1 gate (E02-T08).** These tasks improve J3 but are not in the ADR-001 D1 success criteria. E02-T16 may run before or after E02-T08.
@@ -44,5 +46,6 @@ E02-T03 stall page (approved) ── E02-T16 delivery-area badge (D1; no backend
   - No merchant phone, Zalo ID outside the query cache, or other personal data stored.
 
 ## 5. Decisions & Progress
+- 2026-11-26: R14 accepted (backend ADR-062), so E02-T17 can start behind a mock of its shape. R15 accepted with changes (ADR-063: `photos [{id, caption, url, width, height, sizes}]`, JPEG 800/1600). Its image route needs the storefront key, which an `<img>` cannot send, so R17 was written and E02-T18 waits for it. E02-T16 ready for review.
 - 2026-11-25: Approved by the user, with ADR-008 and the SAD changes.
 - 2026-11-25: Proposed from the intake of `input/StallProfile_Configuration.md` with the user's answers (dine-in information only; staff-approved photos). R14 and R15 written.

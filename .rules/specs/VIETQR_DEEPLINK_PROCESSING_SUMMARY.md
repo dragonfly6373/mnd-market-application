@@ -11,7 +11,7 @@
 - the [Storefront SAD](02-1_SAD_Storefront.md) §4 J6, §7, §9 (changes APPROVED 2026-11-25);
 - the plan below. This proposal produces one new task, so its plan lives here (RULES §8);
 - [Epic 02](../tasks/02-buyer-journey.md), with E02-T07 amended and E02-T19 added;
-- backend request: R16 `MARKET-REQ-2026-11-25-banking-app-links.md` (pending), which extends R13 (pending).
+- backend request: R16 `MARKET-REQ-2026-11-25-banking-app-links.md`, **deferred** by backend ADR-061 (2026-11-25: no `bankApps` in phase 1; third-party link services rejected). R13 was accepted by backend ADR-060.
 
 **Input file status:** kept in `.rules/input/`. ADR-009, its plan (below), the SAD changes, and the epic change were approved on 2026-11-25 (RULES §12 a), and this summary records the mapping (b). Removed 2026-11-25 after the user confirmed (c); readable at `git show c0b7f5a:.rules/input/VietQR_DeepLink_Integration.md`.
 
@@ -45,7 +45,7 @@
   - E02-T07 approved.
 - **Tasks:**
   - E02-T07 (amended, done 2026-11-25): amount copy, 300 px code (ADR-009 D2).
-  - E02-T19: banking-app buttons and the in-app browser hint (ADR-009 D3, D4). It stays a checklist line in Epic 02 until R16 is accepted.
+  - E02-T19: banking-app buttons and the in-app browser hint (ADR-009 D3, D4). **Deferred (2026-11-26)** with backend ADR-061, until its revisit condition (D4) is met. It stays a checklist line in Epic 02.
 - **Gates:**
   - unit tests for the button wording by `fillsForm`, and for the hint only with a button and a known in-app user agent;
   - a browser check that no URL is composed on the client (every link equals a `bankApps[].url`);

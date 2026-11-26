@@ -2,9 +2,10 @@
 // - Built (backend E08-T06-B; backend ADR-048 D5): `GET /me/orders/{orderId}` → `BuyerOrderDetail`, for the
 //   buyer's IAM session only. Only the fields below are read; the delivery address and the lines are not
 //   (E02-T10).
-// - PROVISIONAL (R13, MARKET-REQ-2026-11-24-payment-instructions-response; backend E08-T15 and E07-T18
-//   approved, not built): `GET /orders/{orderId}/payment-instructions` → `{ qrPayload, amount, reference,
-//   payee, state }` for a `vietqr_direct` order.
+// - PROVISIONAL (backend ADR-060, our R13; E08-T15 and E07-T18 approved, not built):
+//   `GET /orders/{orderId}/payment-instructions` → `{ orderId, displayId, providerId, qrPayload, amount,
+//   reference, payee, state }` for a `vietqr_direct` order. Outside `pending_collection`, `qrPayload`, `payee`
+//   and `reference` are null (D7); `reference` is the display ID in digits (D4).
 // The payee's bank account is a household seller's data: kept in the query cache only, never logged, never in
 // a URL or a query key (ADR-007 D7).
 import { useQuery } from '@tanstack/react-query';
@@ -61,15 +62,21 @@ export async function fetchOrder(apiClient, orderId, { signal } = {}) {
 }
 
 /**
- * PROVISIONAL (R13): the instructions, or null when the response cannot be shown as received: no payload, no
- * reference, or an amount that is not whole VND (ADR-007 D6). The payload is kept exactly as sent: never
- * trimmed, parsed, or rebuilt (D2).
+ * PROVISIONAL (backend ADR-060): the instructions. While the collection awaits payment they need a payload, a
+ * reference and a whole-VND amount, or the result is null (not showable as received, ADR-007 D6). In any
+ * other known state the backend withholds the payload, payee and reference (ADR-060 D7): the result then
+ * carries the state only, with `qrPayload` null. The payload is kept exactly as sent: never trimmed, parsed,
+ * or rebuilt (D2).
  * @returns {{ qrPayload: string, amount: number, reference: string, displayId: string|null,
  *   payee: { bankName: string|null, bankBin: string|null, accountNumber: string|null, accountName: string|null },
  *   state: string|null } | null}
  */
 export function toPaymentInstructions(raw) {
   if (raw === null || typeof raw !== 'object') return null;
+  const reported = text(raw.state);
+  if (PAYMENT_STATES.includes(reported) && reported !== PaymentState.PENDING_COLLECTION) {
+    return { qrPayload: null, amount: null, reference: null, displayId: text(raw.displayId) || null, payee: null, state: reported };
+  }
   const qrPayload = typeof raw.qrPayload === 'string' && raw.qrPayload !== '' && raw.qrPayload === raw.qrPayload.trim() ? raw.qrPayload : null;
   const amount = raw.amount?.currencyCode === 'VND' ? vnd(raw.amount.amount) : null;
   const reference = typeof raw.reference === 'string' && raw.reference.trim() !== '' ? raw.reference : null;
@@ -144,5 +151,5 @@ export function paymentViewFor(order, instructions) {
   if (!instructions) return PaymentView.UNAVAILABLE;
   if (instructions.state === PaymentState.CAPTURED) return PaymentView.CAPTURED;
   if (instructions.state === PaymentState.CANCELED) return PaymentView.CANCELED;
-  return instructions.state === PaymentState.PENDING_COLLECTION ? PaymentView.VIETQR : PaymentView.PROCESSING;
+  return instructions.state === PaymentState.PENDING_COLLECTION && instructions.qrPayload ? PaymentView.VIETQR : PaymentView.PROCESSING;
 }

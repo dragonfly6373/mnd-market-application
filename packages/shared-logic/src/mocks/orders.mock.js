@@ -1,9 +1,9 @@
 // Order routes for development and tests (ADR-007). Fictional data only.
 // - `GET /me/orders/{orderId}` mirrors the BUILT backend (E08-T06-B, `BuyerOrderDetail`): an IAM session
 //   only (an API key alone is `403`), `404` for an unknown order.
-// - PROVISIONAL `GET /orders/{orderId}/payment-instructions` (R13, MARKET-REQ-2026-11-24-payment-instructions-
-//   response; backend E08-T15, E07-T18): `{ orderId, displayId, providerId, qrPayload, amount, reference, payee,
-//   state }` for a `vietqr_direct` order, `404` for any other provider.
+// - PROVISIONAL `GET /orders/{orderId}/payment-instructions` (backend ADR-060, our R13; E08-T15, E07-T18):
+//   `{ orderId, displayId, providerId, qrPayload, amount, reference, payee, state }` for a `vietqr_direct` order,
+//   `404` for any other provider; outside `pending_collection`, `qrPayload`, `payee` and `reference` are null.
 // Orders come from the cart mock's completion (see carts.mock.js), plus seeded orders in settled states.
 // The payee is fictional: bank BIN 970000 is not assigned to a bank, so the code cannot move money.
 
@@ -87,15 +87,16 @@ export function orderRoutes({ book }) {
       if (error) return error;
       if (order.providerId !== 'vietqr_direct') return failure(404, 'NOT_FOUND', 'No payment instructions for this order');
       const reference = order.displayId;
+      const awaiting = order.paymentState === 'pending_collection';
       return {
         body: envelope({
           orderId: order.id,
           displayId: order.displayId,
           providerId: order.providerId,
-          qrPayload: vietQrPayload({ bankBin: MOCK_PAYEE.bankBin, accountNumber: MOCK_PAYEE.accountNumber, amount: order.total, reference }),
+          qrPayload: awaiting ? vietQrPayload({ bankBin: MOCK_PAYEE.bankBin, accountNumber: MOCK_PAYEE.accountNumber, amount: order.total, reference }) : null,
           amount: { amount: order.total, currencyCode: 'VND' },
-          reference,
-          payee: { ...MOCK_PAYEE },
+          reference: awaiting ? reference : null,
+          payee: awaiting ? { ...MOCK_PAYEE } : null,
           state: order.paymentState,
         }),
       };

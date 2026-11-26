@@ -97,6 +97,13 @@ describe('buyer-web payment screen (ADR-007)', () => {
     expect(await screen.findByRole('img', { name: /^Mã VietQR/ })).toBeTruthy();
   });
 
+  it('says the stall confirmed when the instructions report it after the order read (backend ADR-060 D7)', async () => {
+    renderAt('/orders/ord_1/payment', { instructions: [{ ...INSTRUCTIONS, qrPayload: null, payee: null, reference: null, state: 'captured' }] });
+    expect(await screen.findByText('Gian hàng đã xác nhận nhận tiền')).toBeTruthy();
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.queryByText('Chưa có thông tin chuyển khoản')).toBeNull();
+  });
+
   it('shows a confirmed or cancelled order without its code (mock orders)', async () => {
     const paid = renderAt('/orders/order_mock_paid/payment', { order: null });
     expect(await screen.findByText('Gian hàng đã xác nhận nhận tiền')).toBeTruthy();

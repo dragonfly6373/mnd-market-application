@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErrorKind, createStorefrontApiClient } from '../api/storefront-api.js';
 import { addToStallCart } from '../carts/carts.js';
 import { placeOrder } from '../checkout/checkout.js';
-import { MOCK_PAYEE, createStorefrontMockFetch, crc16, vietQrPayload } from '../mocks/index.js';
+import { MOCK_PAYEE, createOrderBook, createStorefrontMockFetch, crc16, orderRoutes, vietQrPayload } from '../mocks/index.js';
 import { useCartStore } from '../stores/cart-store.js';
 import { useSessionStore } from '../stores/session-store.js';
 import { PaymentView, fetchOrder, fetchPaymentInstructions, needsPaymentInstructions, paymentViewFor, toOrder, toPaymentInstructions } from './orders.js';
@@ -68,6 +68,27 @@ describe('the order and its instructions (mock)', () => {
   });
 });
 
+describe('instructions after confirmation or cancellation (backend ADR-060 D7)', () => {
+  it('withholds the payload, payee and reference once the collection is no longer awaiting payment (mock)', () => {
+    const book = createOrderBook();
+    book.record({ id: 'ord_x', storeId: 'st_mock_lunch', providerId: 'vietqr_direct', total: 90000, fulfillmentMode: 'DELIVERY' });
+    const read = () => orderRoutes({ book })['GET /orders/:orderId/payment-instructions']({ params: { orderId: 'ord_x' }, headers: new Headers({ Authorization: 'Bearer t' }) }).body.data;
+    expect(read()).toMatchObject({ state: 'pending_collection', reference: expect.any(String), payee: MOCK_PAYEE });
+    book.orders.get('ord_x').paymentState = 'captured';
+    expect(read()).toMatchObject({ state: 'captured', qrPayload: null, payee: null, reference: null, amount: { amount: 90000, currencyCode: 'VND' } });
+  });
+
+  it('reads a withheld response as its state, so the screen says confirmed or cancelled, not unavailable', () => {
+    const order = { providerId: 'vietqr_direct', paymentState: 'pending_collection', buyerStatus: 'awaiting_payment_confirmation' };
+    const captured = toPaymentInstructions({ displayId: '1043', qrPayload: null, payee: null, reference: null, amount: { amount: 90000, currencyCode: 'VND' }, state: 'captured' });
+    expect(captured).toEqual({ qrPayload: null, amount: null, reference: null, displayId: '1043', payee: null, state: 'captured' });
+    expect(paymentViewFor(order, captured)).toBe(PaymentView.CAPTURED);
+    expect(paymentViewFor(order, toPaymentInstructions({ qrPayload: null, payee: null, reference: null, state: 'canceled' }))).toBe(PaymentView.CANCELED);
+    // Awaiting payment without a payload is still not showable.
+    expect(toPaymentInstructions({ qrPayload: null, amount: { amount: 90000, currencyCode: 'VND' }, reference: '1043', state: 'pending_collection' })).toBeNull();
+  });
+});
+
 describe('toOrder and toPaymentInstructions', () => {
   it('reads the order whitelist only, whole VND', () => {
     const order = toOrder({ id: 'o1', displayId: '7', currencyCode: 'VND', totals: { currencyCode: 'VND', total: '45000.00' }, payment: { providerId: 'cod', state: 'weird' }, fulfillment: { mode: 'PICKUP' }, deliveryAddress: { address1: 'Block A2' }, items: [{ title: 'x' }] });
@@ -91,7 +112,7 @@ describe('toOrder and toPaymentInstructions', () => {
 
 describe('paymentViewFor (ADR-007 D3, D5, D6)', () => {
   const vietqr = { providerId: 'vietqr_direct', paymentState: 'pending_collection', buyerStatus: 'awaiting_payment_confirmation' };
-  const ready = { state: 'pending_collection' };
+  const ready = { state: 'pending_collection', qrPayload: '000201' };
   it.each([
     ['VietQR awaiting, with instructions', vietqr, ready, PaymentView.VIETQR],
     ['VietQR awaiting, instructions missing or malformed', vietqr, null, PaymentView.UNAVAILABLE],

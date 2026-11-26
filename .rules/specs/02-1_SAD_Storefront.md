@@ -244,7 +244,7 @@ The first handle that `GET /categories` returns for the cluster's channel become
 - **Orders and payment (E02-T07, ADR-007).**
   - `useOrder(orderId)` reads `GET /me/orders/{orderId}` once the session is signed in. `toOrder()` keeps `{ id, displayId, total, providerId, paymentState, buyerStatus, fulfillmentMode }` only, not the address or the lines (E02-T10).
   - `usePaymentInstructions(orderId, { enabled })` is cached under `[...orderKeys.detail(id), 'payment-instructions']`. It is enabled only when `needsPaymentInstructions(order)`: a `vietqr_direct` order in `pending_collection` and not cancelled.
-  - `toPaymentInstructions()` (R13, provisional) keeps `qrPayload` byte for byte. It returns null for a missing or padded payload, an amount that is not whole VND, or a blank reference.
+  - `toPaymentInstructions()` (backend ADR-060, provisional) keeps `qrPayload` byte for byte. When the state is known and is not `pending_collection`, the backend withholds the payload, payee and reference (D7). The result then carries only the state, so the screen shows confirmed or cancelled. It returns null for a missing or padded payload, an amount that is not whole VND, or a blank reference.
   - `paymentViewFor(order, instructions)` gives `PaymentView`: `vietqr`, `cash`, `captured`, `canceled`, `processing`, or `unavailable`. The instructions' state wins over the order's.
   - `@mnd-market/ui`: `QrCode` (one SVG path, 4-module quiet zone, level M), `qrModules`, `qrPngBlob`, `CopyValue` (a `writeText` prop for the Mini App's clipboard), `VietQrPayment`, `CashPayment`, `PaymentStatus`. `uqr` 0.1.3 is bundled only in the lazy payment route.
   - Tests decode the drawn code with `jsqr` 1.4.0 (a dev dependency): from the SVG in unit tests, and from the screen and the saved PNG in the browser.
@@ -297,10 +297,10 @@ The first handle that `GET /categories` returns for the cluster's channel become
 | Cart read with lines and totals | [backend ADR-056](../backend-api/adr/056-cart-read-lines-totals.md) (our R10); E07-T21 | Approved 2026-11-24, not built; provisional mock aligned (E02-T06) |
 | Orderable variants on listing items | [backend ADR-057](../backend-api/adr/057-listing-orderable-variants.md) (our R11); with E19-T04 | Approved 2026-11-24, not built; provisional mock matches |
 | Checkout completion into an order | backend ADR-048 D11, E07-T20 | Approved, not built |
-| VietQR payment instructions | backend ADR-047 D7, E07-T18, E08-T15; fields in our `MARKET-REQ-2026-11-24-payment-instructions-response` (R13) | Approved, not built; R13 requested (E02-T07); provisional mock |
-| Stall dine-in seating and delivery note on the profile | our `MARKET-REQ-2026-11-25-stall-dine-in-and-delivery-note` (R14) | Requested (E02-T17, ADR-008 D2) |
-| Staff-approved stall photos on the profile | our `MARKET-REQ-2026-11-25-stall-serving-area-photos` (R15) | Requested (E02-T18, ADR-008 D3) |
-| Banking-app links in the payment instructions | our `MARKET-REQ-2026-11-25-banking-app-links` (R16; extends R13) | Requested (E02-T19, ADR-009 D1) |
+| VietQR payment instructions | [backend ADR-060](../backend-api/adr/060-vietqr-payment-instructions-response.md) (our R13); E07-T18, E08-T15 | Approved 2026-11-25, not built; provisional mock aligned (2026-11-26) |
+| Stall dine-in seating and delivery note on the profile | [backend ADR-062](../backend-api/adr/062-stall-dine-in-and-delivery-note.md) (our R14); E19-T14 | Approved 2026-11-25, not built |
+| Staff-approved stall photos on the profile | [backend ADR-063](../backend-api/adr/063-stall-serving-area-photos.md) (our R15); E19-T15, E19-T16; image access: our `MARKET-REQ-2026-11-26-stall-photo-image-access` (R17) | Approved 2026-11-25, not built; R17 requested |
+| Banking-app links in the payment instructions | [backend ADR-061](../backend-api/adr/061-banking-app-links-deferred.md) (our R16) | Deferred by the backend (2026-11-25); no task |
 | Buyer order detail `GET /me/orders/{orderId}` | backend ADR-048 D5, E08-T06-B | Built (E08-T06-B approved 2026-11-23); used by E02-T07 behind a mock of the same shape |
 | Response envelope `{ data, meta, errors }` | `common/api/ApiResponse.java` | Built |
 | Buyer self-registration (Google) | backend ADR-049 D1, E02-T24 | Approved and built (E02-T24 approved 2026-11-23) |

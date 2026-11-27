@@ -38,6 +38,11 @@ describe('TimeSlotHeading and SearchBox', () => {
     expect(onClear).toHaveBeenCalledOnce();
     expect(await axeViolations(container)).toEqual([]);
   });
+
+  it('accepts at most the backend search length (100 characters, E02-T22)', () => {
+    render(<SearchBox value="" onChange={() => {}} onSubmit={() => {}} onClear={() => {}} />);
+    expect(screen.getByRole('searchbox', { name: 'Tìm món hoặc gian hàng' }).maxLength).toBe(100);
+  });
 });
 
 describe('CategoryChips and FulfillmentFilter', () => {

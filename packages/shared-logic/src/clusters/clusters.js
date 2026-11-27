@@ -1,10 +1,11 @@
 // Cluster discovery (Storefront SAD §4 J1, §5.4). Backend: `GET /local-market/clusters?lat=&lng=` and
-// `GET /local-market/clusters/{clusterId}` (Local Market SAD §8; backend E19-T04 with ADR-048 D2,
-// approved, not built).
-//
-// PROVISIONAL: the backend has not fixed the response fields. They are assumed to be its table columns in
-// camelCase (`id`, `name`, `ward`, `district`, `salesChannelId`, `regionId`, and an optional `distanceM`).
-// toClusterSummary() is the only code that reads them; change it when E19-T04 lands.
+// `GET /local-market/clusters/{clusterId}` (Local Market SAD §8; built by backend E19-T04 with ADR-048 D2,
+// approved 2026-11-26). A cluster is `{ id, code, name, province, district, ward, addressLine, latitude,
+// longitude, coverageRadiusM, salesChannelId, regionId }`, plus `distanceM` with a position; the detail adds
+// `adjacent`, which the storefront does not use yet. Without a position the order is by name, with one it
+// is nearest first. A cluster the storefront key does not reach is `404`, like an unknown one.
+// toClusterSummary() is the only code that reads the fields. Still PROVISIONAL: the Mini App's
+// `POST /local-market/clusters/nearby` (E19-T12, not built).
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ErrorKind } from '@mnd-market/api-client';

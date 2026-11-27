@@ -26,4 +26,7 @@ Close Phase B: run J1–J6 on the web and J1–J4 in the Mini App against the re
 - [ ] Run the required gates; record conventions in the SAD if later tasks depend on them
 
 ## Session Notes & Progress Ledger
-_No sessions yet._
+### 2026-11-27 (activation check, not activated)
+- **Verified:** local prerequisites E02-T01..T07, E02-T13, E02-T14 approved. Backend: E19-T02, E19-T04, E07-T20, E07-T21, E03-T13, E06-T13, E08-T06-B, E02-T24, E02-T27, E10-T04-B completed; **E07-T18, E07-T19, E08-T15 not started; E07-T22, E08-T17 in backlog**; E02-T25 not started.
+- **Blockers/Decisions:** J4–J6 cannot run against the real backend, so this gate was not activated (RULES §8). The user chose to add E02-T22 (align J1–J3 with E19-T02 and E19-T04) meanwhile. This gate also carries the real-Zalo-client checks: R6 `Origin`, `<dialog>` in the webview, and the stall photo host (E02-T18).
+- **Next:** recheck the backend tasks above before activating.

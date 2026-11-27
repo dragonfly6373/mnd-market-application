@@ -44,8 +44,8 @@ async function servePhotos(page, log, origin, photosByStall) {
 }
 
 /**
- * Answers the app's same-origin `/api/*` requests from the provisional backend mock (Storefront SAD §9),
- * since the cluster routes are not built yet. Records each request's method, path with query, and
+ * Answers the app's `/api/*` requests from the backend mock (Storefront SAD §9): the built routes in their
+ * documented shape, and the provisional ones, so no backend runs in these checks. Records each request's method, path with query, and
  * X-API-Key in `log`. Also serves the mock's photo host; those requests go to `photoLog`.
  */
 export async function serveMockApi(page, log = [], { clusters, now, photoLog = [] } = {}) {

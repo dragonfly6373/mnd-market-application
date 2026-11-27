@@ -1,16 +1,17 @@
 // Stall detail (Storefront SAD §4 J3, §5.4, §8; ADR-001 D9; ADR-003 D6).
-// - Profile: `GET /local-market/stalls/{stallId}` (Local Market SAD §8; backend E19-T04, approved, not built).
-// - Products: the cluster listings filtered by `stallId` (listings/listings.js), requested in
-//   MARKET-REQ-2026-11-23-stall-products (R8), together with `clusterId` on the profile.
+// - Profile: `GET /local-market/stalls/{stallId}` (Local Market SAD §8; built by backend E19-T04, approved
+//   2026-11-26): `{ id, storeId, clusterId, name, locationLabel, fulfillmentModes, todayHours { opening,
+//   closing }, operatingNow }`, served for a verified or suspended stall (a suspended one is never operating)
+//   and `404` otherwise. `clusterId` is backend ADR-051 D5 (the answer to R8).
+// - Products: the cluster listings filtered by `stallId` (listings/listings.js; backend ADR-051, built).
+// - `dineIn {available, seats}` and `deliveryNote` follow backend ADR-062 D3 (the answer to R14; built by
+//   E19-T14, approved 2026-11-27): information only, shown on the stall page (ADR-008 D2, E02-T17).
 //
-// PROVISIONAL: the backend has not fixed the profile fields. They are assumed to be its table columns in
-// camelCase (`id`, `storeId`, `clusterId`, `displayName`, `buildingBlock`, `unitLabel`, `fulfillmentModes`)
-// plus `todayHours` `{ opening, closing }` (`HH:mm`, null when the stall does not open today) and
-// `operatingNow`. toStallProfile() is the only code that reads them; change it when E19-T04 lands.
-// `dineIn {available, seats}` and `deliveryNote` follow backend ADR-062 D3 (the answer to R14; built by
-// E19-T14 after E19-T04, not built): information only, shown on the stall page (ADR-008 D2, E02-T17).
-// `photos` follows backend ADR-063 D10 and ADR-064 D6 (the answers to R15 and R17; built by E19-T16, not
-// started): approved photos only, in the stall's order, each with its 800 rendition and `sizes` (E02-T18).
+// Still PROVISIONAL:
+// - the time format of `todayHours` is not documented; `HH:mm` is assumed (MARKET-REQ-2026-11-27-
+//   storefront-contract-details, R18);
+// - `photos` follows backend ADR-063 D10 and ADR-064 D6 (the answers to R15 and R17; E19-T16, not built):
+//   approved photos only, in the stall's order, each with its 800 rendition and `sizes` (E02-T18).
 //
 // Personal data: the profile may carry `contact.zaloUserId` (after opt-in, E19-T11). It is not read here,
 // so it never reaches the query cache, the screen, or a log; Contact via Zalo comes in E02-T11. A merchant
@@ -27,7 +28,7 @@ export const stallKeys = createQueryKeys('stall');
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
-// Backend ADR-062 D2: seats 1–200; the note trimmed, at most 160 characters, no control characters.
+// Backend ADR-062 D2 (built, E19-T14): seats 1–200; the note trimmed, at most 160 characters, no control characters.
 const MAX_SEATS = 200;
 const MAX_NOTE_LENGTH = 160;
 // eslint-disable-next-line no-control-regex
@@ -101,16 +102,17 @@ export const stallPath = (stallId) => `/stalls/${encodeURIComponent(stallId)}`;
  * operatingNow, dineIn, deliveryNote, photos }`, or null when it cannot be shown. Only these fields are kept.
  */
 export function toStallProfile(raw) {
-  if (raw === null || typeof raw !== 'object' || !text(raw.id) || !text(raw.displayName)) return null;
+  if (raw === null || typeof raw !== 'object' || !text(raw.id) || !text(raw.name)) return null;
   const hours = raw.todayHours;
   const fulfillmentModes = Array.isArray(raw.fulfillmentModes) ? raw.fulfillmentModes.filter((m) => m === Fulfillment.SELF_DELIVERY || m === Fulfillment.PICKUP) : [];
   return {
     id: text(raw.id),
     storeId: text(raw.storeId) || null,
     clusterId: text(raw.clusterId) || null,
-    name: text(raw.displayName),
-    // The public location label (block and unit), shown because buyers collect there (Local Market SAD §10).
-    locationLabel: [text(raw.buildingBlock), text(raw.unitLabel)].filter(Boolean).join(', '),
+    name: text(raw.name),
+    // The public location label (block and unit, composed by the backend), shown because buyers collect
+    // there (Local Market SAD §10).
+    locationLabel: text(raw.locationLabel),
     fulfillmentModes,
     todayHours: hours && HHMM.test(hours.opening) && HHMM.test(hours.closing) ? { opening: hours.opening, closing: hours.closing } : null,
     operatingNow: raw.operatingNow === true,
@@ -138,7 +140,7 @@ export function useStall(stallId) {
 /**
  * The whole stall screen for both apps: the profile, then its products (all categories and fulfillment
  * modes, paged like the home listings). The products wait for the profile, which names the cluster; the
- * selected cluster is the fallback while the profile lacks `clusterId` (R8).
+ * selected cluster is the fallback for a profile without `clusterId`.
  * `clusterName` names the stall's own cluster for "Giao trong <cluster>" (ADR-008 D1): the selected
  * cluster's name when it is the same cluster (no request), otherwise the cluster read; null until known.
  * @param {{ stallId: string, fallbackClusterId?: string|null, now?: () => Date }} options `now` is for tests

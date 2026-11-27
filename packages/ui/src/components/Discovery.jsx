@@ -1,6 +1,6 @@
 // Home discovery building blocks (Storefront SAD §4 J2, E02-T02). Presentational: each app's home page
 // owns the URL state and the queries, and passes values and callbacks in.
-import { Fulfillment, formatVnd } from '@mnd-market/shared-logic';
+import { Fulfillment, SEARCH_MAX_LENGTH, formatVnd } from '@mnd-market/shared-logic';
 import { useId } from 'react';
 import { Icon } from './Icon.jsx';
 import { EmptyState, ErrorState, LoadingState } from './states.jsx';
@@ -42,6 +42,7 @@ export function SearchBox({ value, onChange, onSubmit, onClear }) {
         enterKeyHint="search"
         autoComplete="off"
         placeholder="Tìm món hoặc gian hàng"
+        maxLength={SEARCH_MAX_LENGTH}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />

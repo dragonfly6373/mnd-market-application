@@ -27,6 +27,7 @@ export {
   categoryKeys,
   Fulfillment,
   LISTING_PAGE_SIZE,
+  SEARCH_MAX_LENGTH,
   useListings,
   useCategories,
   fetchListingsPage,

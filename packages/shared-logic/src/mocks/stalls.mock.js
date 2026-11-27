@@ -1,14 +1,16 @@
-// PROVISIONAL mock of the public stall profile `GET /local-market/stalls/{stallId}` (backend Local Market
-// SAD §8; E19-T04, approved, not built), with `clusterId` as requested in MARKET-REQ-2026-11-23-stall-products
-// (R8). Field names follow the backend table in camelCase; see stalls/stalls.js toStallProfile().
-// "Operating now" uses the stall's default hours (Local Market SAD §5, fees off).
-// `dineIn` and `deliveryNote` follow backend ADR-062 D3 (R14; E19-T14, not built): a stall without the
-// setting has `{ available: false, seats: null }`, and the note is `null` while the stall does not offer
-// self-delivery, even when one is stored.
+// Mock of the public stall profile `GET /local-market/stalls/{stallId}` (backend Local Market SAD §8; built
+// by E19-T04, approved 2026-11-26), for development without a backend. The shape follows the built profile
+// `{ id, storeId, clusterId, name, locationLabel, fulfillmentModes, todayHours, operatingNow }`; see
+// stalls/stalls.js toStallProfile(). How the backend joins block and unit into `locationLabel` is not
+// documented, so the mock joins them with a comma. "Operating now" uses the stall's default hours (Local
+// Market SAD §5, fees off).
+// `dineIn` and `deliveryNote` follow backend ADR-062 D3 (built by E19-T14): a stall without the setting has
+// `{ available: false, seats: null }`, and the note is `null` while the stall does not offer self-delivery,
+// even when one is stored.
 import { toMarketTime } from '../utils/time-slot.js';
 import { MOCK_STALLS, isOpen } from './listings.mock.js';
 
-// `photos` follows backend ADR-063 D10 (R15; E19-T16, not built): approved photos only, in the stall's
+// PROVISIONAL: `photos` follows backend ADR-063 D10 (R15; E19-T16, not built): approved photos only, in the stall's
 // order; `url`, `width`, `height` are the 800 rendition and `sizes` lists 800 and 1600. The image host is
 // one fixed origin (ADR-064 D6). This one does not exist: browser checks answer it with fixture images, and
 // a development build with mocks shows the alt text.
@@ -40,9 +42,8 @@ export function toMockStallProfile(stall, at) {
     id: stall.id,
     storeId: stall.storeId,
     clusterId: stall.clusterId,
-    displayName: stall.name,
-    buildingBlock: stall.block,
-    unitLabel: stall.unit,
+    name: stall.name,
+    locationLabel: [stall.block, stall.unit].filter(Boolean).join(', '),
     fulfillmentModes: stall.modes,
     todayHours: { opening: stall.opens, closing: stall.closes },
     operatingNow: isOpen(stall, at),

@@ -1,10 +1,11 @@
-// PROVISIONAL mock of cluster listings (backend Local Market SAD §8, §9 phase 1; E19-T04, not built) and of
-// the built catalog route `GET /categories?channelId=` (Product SAD §3.3), for development without a
-// backend. Item fields follow listings/listings.js toListingCard(). Fictional stalls and dishes. The
-// `stallId` filter and the operating rule follow backend ADR-051 (the answer to R8, approved 2026-11-24, built
-// with E19-T04): the cluster-wide list shows only stalls operating at `at` (D3); with `stallId`, the stall's
-// whole menu is shown even when it is closed (D2); each item's stall carries `operatingNow` (the current
-// moment) and `operatingAt` (the requested `at`) (D4).
+// Mock of cluster listings (backend Local Market SAD §8, §9 phase 1; built by E19-T04, approved
+// 2026-11-26) and of the built catalog route `GET /categories?channelId=` (Product SAD §3.3), for
+// development without a backend. Items have the built shape (E19-T04, ADR-051 D4, ADR-057 D1); see
+// listings/listings.js toListingCard(). Fictional stalls and dishes. The `stallId` filter and the operating
+// rule follow backend ADR-051: the cluster-wide list shows only stalls operating at `at` (D3); with
+// `stallId`, the stall's whole menu is shown even when it is closed (D2); each item's stall carries
+// `operatingNow` (the current moment) and `operatingAt` (the requested `at`) (D4). Like the backend, a `q`
+// over 100 characters, an `at` that is not `HH:mm`, or a `limit` outside 1–50 is `400`.
 import { toMarketTime } from '../utils/time-slot.js';
 
 /** Categories as the catalog returns them; handles match listings/slot-categories.js. */
@@ -66,7 +67,7 @@ const PRODUCTS = [
   ['p_mock_34', 'stl_mock_dessert', 'Sữa chua trái cây', 25000, 'cat_mock_snacks'],
 ].map(([productId, stallId, title, amount, categoryId], index) => ({ productId, stallId, title, amount, categoryId, createdOrder: index }));
 
-// R11 (ADR-005 D4): each product's orderable variants. Most have one; two offer a choice.
+// Backend ADR-057 (R11, ADR-005 D4): each product's orderable variants. Most have one; two offer a choice.
 const EXTRA_VARIANTS = {
   p_mock_03: [['Ly nhỏ', 20000], ['Ly lớn', 25000]],
   p_mock_06: [['Phần thường', 45000], ['Phần đặc biệt', 55000]],
@@ -110,11 +111,12 @@ export function listingRoutes({ clusters = [], categories = MOCK_CATEGORIES, now
       const fulfillment = query.get('fulfillment') ?? 'ALL';
       const page = Number(query.get('page') ?? 0);
       const limit = Number(query.get('limit') ?? 20);
-      if (!AT.test(at) || !FULFILLMENT.includes(fulfillment) || !Number.isInteger(page) || page < 0 || !Number.isInteger(limit) || limit < 1 || limit > 50) {
+      const rawQ = query.get('q') ?? '';
+      if (!AT.test(at) || !FULFILLMENT.includes(fulfillment) || !Number.isInteger(page) || page < 0 || !Number.isInteger(limit) || limit < 1 || limit > 50 || rawQ.length > 100) {
         return failure(400, 'VALIDATION', 'Invalid listing query');
       }
       if (clusters.length && !clusters.some((c) => c.id === params.clusterId)) return failure(404, 'NOT_FOUND', 'Cluster not found');
-      const q = fold((query.get('q') ?? '').trim());
+      const q = fold(rawQ.trim());
       const categoryId = query.get('categoryId');
       const stallId = query.get('stallId');
       const stalls = new Map(STALLS.filter((s) => s.clusterId === params.clusterId && (!stallId || s.id === stallId)).map((s) => [s.id, s]));
@@ -132,7 +134,6 @@ export function listingRoutes({ clusters = [], categories = MOCK_CATEGORIES, now
         title: product.title,
         thumbnail: null,
         price: { amount: product.amount, currencyCode: 'VND' },
-        categoryIds: [product.categoryId],
         variants: product.variants,
         stall: { id: stall.id, name: stall.name, operatingNow: open, operatingAt: openAt },
         fulfillmentModes: stall.modes,

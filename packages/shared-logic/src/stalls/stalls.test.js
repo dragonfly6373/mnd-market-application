@@ -16,9 +16,8 @@ const RAW = {
   id: 'stl_1',
   storeId: 'st_1',
   clusterId: 'cl_1',
-  displayName: ' Bếp Cô Ba ',
-  buildingBlock: 'Block A',
-  unitLabel: 'Kiot 01',
+  name: ' Bếp Cô Ba ',
+  locationLabel: ' Block A, Kiot 01 ',
   fulfillmentModes: ['PICKUP', 'DRONE', 'SELF_DELIVERY'],
   todayHours: { opening: '05:30', closing: '10:30' },
   operatingNow: true,
@@ -42,7 +41,16 @@ const PHOTO = (n, extra = {}) => ({
   ...extra,
 });
 
-describe('toStallProfile (PROVISIONAL until E19-T04)', () => {
+describe('toStallProfile (backend E19-T04, E19-T14 built; photos PROVISIONAL)', () => {
+  it('reads the built profile fields, not the earlier guess at table columns (E02-T22)', () => {
+    const guessed = { ...RAW, displayName: RAW.name, buildingBlock: 'Block A', unitLabel: 'Kiot 01' };
+    delete guessed.name;
+    delete guessed.locationLabel;
+    expect(toStallProfile(guessed)).toBeNull();
+    expect(toStallProfile({ ...RAW, locationLabel: null }).locationLabel).toBe('');
+    expect(toStallProfile({ ...RAW, locationLabel: 42 }).locationLabel).toBe('');
+  });
+
   it('keeps only the public profile: no contact, Zalo user ID, or phone', () => {
     const profile = toStallProfile(RAW);
     expect(profile).toEqual({
@@ -121,9 +129,9 @@ describe('toStallProfile (PROVISIONAL until E19-T04)', () => {
 
   it('handles missing or malformed fields', () => {
     expect(toStallProfile(null)).toBeNull();
-    expect(toStallProfile({ ...RAW, displayName: ' ' })).toBeNull();
+    expect(toStallProfile({ ...RAW, name: ' ' })).toBeNull();
     expect(toStallProfile({ ...RAW, id: undefined })).toBeNull();
-    const partial = toStallProfile({ id: 'stl_2', displayName: 'X', unitLabel: 'Kiot 9', todayHours: { opening: '25:00', closing: '10:00' }, operatingNow: 'yes' });
+    const partial = toStallProfile({ id: 'stl_2', name: 'X', locationLabel: 'Kiot 9', todayHours: { opening: '25:00', closing: '10:00' }, operatingNow: 'yes' });
     expect(partial).toMatchObject({ storeId: null, clusterId: null, locationLabel: 'Kiot 9', fulfillmentModes: [], todayHours: null, operatingNow: false, dineIn: null, deliveryNote: null });
   });
 
@@ -176,7 +184,7 @@ describe('fetchStall against the provisional mock', () => {
   });
 });
 
-describe('listings for one stall (PROVISIONAL, R8)', () => {
+describe('listings for one stall (backend ADR-051, built)', () => {
   it('sends stallId and returns only that stall’s products, operating or not', async () => {
     const { apiClient, fetchImpl } = client();
     const result = await fetchListingsPage(apiClient, { clusterId: 'cl_mock_ehome3', stallId: 'stl_mock_morning', filters: {}, at: '12:30' });

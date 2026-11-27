@@ -25,8 +25,9 @@ const signIn = signInConfig.available ? createOidcSignIn(signInConfig) : UNAVAIL
 const callbackUrl = takeCallbackUrl();
 if (!callbackUrl) signIn.clearStale();
 
-// Development only: the provisional backend for routes that are not built yet (Storefront SAD §9). In a
-// production build `import.meta.env.DEV` is false, so this branch and its import are removed.
+// Development only: the mock backend (Storefront SAD §9), for routes that are not built and for working
+// without a backend. In a production build `import.meta.env.DEV` is false, so this branch and its import
+// are removed.
 function loadFetch(baseUrl) {
   if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === 'true') {
     return import('@mnd-market/shared-logic/mocks').then(({ createStorefrontMockFetch }) => createStorefrontMockFetch({ baseUrl }));

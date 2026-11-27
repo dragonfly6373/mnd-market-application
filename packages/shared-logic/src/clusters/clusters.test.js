@@ -19,6 +19,24 @@ beforeEach(() => {
   useClusterStore.setState(useClusterStore.getInitialState(), true);
 });
 
+describe('the built cluster shape (backend E19-T04, E02-T22)', () => {
+  it('reads a detail with every built field and its adjacent clusters, keeping only the summary', async () => {
+    const { apiClient } = client();
+    const summary = await fetchCluster(apiClient, 'cl_mock_ehome3');
+    expect(summary).toEqual({ id: 'cl_mock_ehome3', name: 'Ehome 3', salesChannelId: 'sc_mock_ehome3', regionId: 'reg_mock_vn', area: 'An Lạc, Bình Tân', distanceM: null });
+    for (const cluster of MOCK_CLUSTERS) {
+      expect(Object.keys(cluster).sort()).toEqual(
+        ['addressLine', 'code', 'coverageRadiusM', 'district', 'id', 'latitude', 'longitude', 'name', 'province', 'regionId', 'salesChannelId', 'ward'].sort(),
+      );
+    }
+  });
+
+  it('is refused by the mock, like the backend, when only one coordinate is given', async () => {
+    const { apiClient } = client();
+    await expect(apiClient.get('/local-market/clusters', { query: { lat: 10.7 } })).rejects.toMatchObject({ status: 400 });
+  });
+});
+
 describe('fetchClusters', () => {
   it('without a location, lists every cluster by name in Vietnamese order', async () => {
     const clusters = [raw('c1', 'Đông Hòa'), raw('c2', 'Dĩ An'), raw('c3', 'An Phú'), raw('c4', 'Khu 10'), raw('c5', 'Khu 9')];

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createStorefrontApiClient } from '../api/storefront-api.js';
 import { MOCK_CATEGORIES, createStorefrontMockFetch, fold } from '../mocks/index.js';
 import { TimeSlotCode, getTimeSlot } from '../utils/time-slot.js';
-import { Fulfillment, fetchCategories, fetchListingsPage, hasNextPage, toCategory, toListingCard, toListingFilters } from './listings.js';
+import { Fulfillment, SEARCH_MAX_LENGTH, fetchCategories, fetchListingsPage, hasNextPage, toCategory, toListingCard, toListingFilters } from './listings.js';
 import { SLOT_CATEGORY_HANDLES, defaultCategoryFor } from './slot-categories.js';
 import { readDiscoveryParams, writeDiscoveryParams } from './use-home-discovery.js';
 
@@ -95,6 +95,22 @@ describe('adapters', () => {
     expect(hasNextPage({ total: 41, page: 1, limit: 20 }, 1, 20)).toBe(true);
     expect(hasNextPage(null, 0, 20)).toBe(true);
     expect(hasNextPage(null, 0, 7)).toBe(false);
+  });
+
+  it('cuts the search text to the backend limit of 100 characters without splitting one (E19-T04, E02-T22)', () => {
+    expect(SEARCH_MAX_LENGTH).toBe(100);
+    const q = (value) => toListingFilters({ q: value }).q;
+    expect(q('ạ'.repeat(100))).toBe('ạ'.repeat(100));
+    expect(q('ạ'.repeat(130))).toBe('ạ'.repeat(100));
+    expect(q(`${'a'.repeat(99)}😀b`)).toBe('a'.repeat(99));
+    expect(q(`${'a'.repeat(99)} ${'b'.repeat(10)}`)).toBe('a'.repeat(99));
+  });
+
+  it('never sends a search the backend refuses', async () => {
+    const { apiClient, fetchImpl } = client();
+    const result = await page(apiClient, { q: 'bánh '.repeat(40) });
+    expect(new URL(urls(fetchImpl)[0], 'http://x').searchParams.get('q').length).toBeLessThanOrEqual(100);
+    expect(result.items).toEqual(expect.any(Array));
   });
 
   it('folds Vietnamese for search like the backend phase 1 rule', () => {

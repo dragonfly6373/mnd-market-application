@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test';
 import { axeViolations, horizontalOverflow, serveMockApi, storedKeys } from './checks.js';
 
 // The cluster picker (E02-T01, SAD §4 J1) against the production build, with /api answered by the
-// provisional mock (the backend routes are not built). ADR-003 D2: every request carries the key.
+// mock in the built backend shape (E19-T04; no backend runs in these checks). ADR-003 D2: every request
+// carries the key.
 const ALPHABETICAL = ['Cityland Park Hills', 'Ehome 3', 'Ehome 5', 'Sunview Town'];
 const NEAR_EHOME3 = { latitude: 10.7446, longitude: 106.614 };
 

@@ -1,6 +1,6 @@
 # Master Roadmap
 
-**Last Updated:** 2026-11-27 (R17 outcome).
+**Last Updated:** 2026-11-27 (R18 sent, E02-T22).
 
 ## Epic Index
 
@@ -32,6 +32,7 @@ Plans: [storefront-plan.md](../plans/storefront-plan.md); [stall-profile-plan.md
 | R15 | `MARKET-REQ-2026-11-25-stall-serving-area-photos.md` | E02-T18: stall photos uploaded by staff, metadata stripped, approved by platform staff, `photos` on the profile (ADR-008 D3) | Accepted with changes: backend ADR-063 (2026-11-25): JPEG and PNG in, JPEG 800 and 1600 px out, no metadata; at most 6; platform approval; PostgreSQL storage; `photos [{id, caption, url, width, height, sizes}]`; served at `GET /local-market/stall-photos/{photoId}/{size}` **under the storefront key rule, which an `<img>` cannot meet**, so R17 asks; backend E19-T15, E19-T16 (not started); file deleted |
 | R16 | `MARKET-REQ-2026-11-25-banking-app-links.md` | E02-T19: `bankApps [{id, name, url, fillsForm}]` in the payment instructions, built by Payment; extends R13 (ADR-009 D1) | **Deferred:** backend ADR-061 (2026-11-25): third-party link services rejected; no `bankApps` in phase 1, because no documented scheme fills the form for a named app; revisit when banks or NAPAS publish one (D4). No task. The file stays in the backend's `input/` as deferred |
 | R17 | `MARKET-REQ-2026-11-26-stall-photo-image-access.md` | E02-T18: an `<img>` sends no `X-API-Key`, so the photo route of backend ADR-063 D9 must be public or use signed URLs; also the CSP host and cross-origin headers | Accepted: backend ADR-064 (2026-11-26), option 1: the rendition route is public (no key, no session; a stale bearer is ignored), `Cross-Origin-Resource-Policy: cross-origin`, one-day public cache, `404` `no-store`; signed URLs rejected; the image host is one fixed `https` origin per environment (localhost allowed in development) for our CSP `img-src`; built with E19-T16 (not started); file deleted. E02-T18 activated 2026-11-27 |
+| R18 | `MARKET-REQ-2026-11-27-storefront-contract-details.md` | E02-T22, E02-T08: undocumented details of the built E19-T04 responses (`todayHours` format, `locationLabel` joining and null, money as number or string, null `thumbnail` and variant `title`, the cluster detail shape) and the `401` conflict between SAD §8 and the E19-T04 acceptance criteria | Sent 2026-11-27; clarification only, no contract change requested |
 
 Check each outcome in the backend `adr/INDEX.md` at session start when a dependent task is next. The R1–R5 outcomes are adopted by [ADR-003](../adr/003-backend-storefront-contracts.md) (approved 2026-11-23); each Epic 02 task then names its backend tasks.
 

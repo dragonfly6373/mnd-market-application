@@ -1,9 +1,11 @@
 // Home discovery (Storefront SAD §4 J2, §5.2, §5.3; ADR-001 D11).
-// - Listings: `GET /local-market/clusters/{clusterId}/listings?q=&categoryId=&at=&fulfillment=&page=&limit=`
-//   (Local Market SAD §8, §9; backend E19-T04, approved, not built). PROVISIONAL item fields: see
-//   toListingCard(), the only code that reads them. The `stallId` filter (stall detail, E02-T03) is
-//   requested in MARKET-REQ-2026-11-23-stall-products (R8) and is PROVISIONAL until accepted. The item's
-//   `variants` (ADR-005 D4) are requested in MARKET-REQ-2026-11-24-listing-variants (R11).
+// - Listings: `GET /local-market/clusters/{clusterId}/listings?stallId=&q=&categoryId=&at=&fulfillment=&page=&limit=`
+//   (Local Market SAD §8, §9; built by backend E19-T04, approved 2026-11-26). Items are `{ productId, title,
+//   thumbnail, price, variants, stall { id, name, operatingNow, operatingAt }, fulfillmentModes }`; see
+//   toListingCard(), the only code that reads them. The `stallId` filter is backend ADR-051 (the answer to
+//   R8) and `variants` backend ADR-057 (R11, ADR-005 D4), both built. `at` is strict `HH:mm`, `q` at most
+//   100 characters, `limit` 1–50; `meta.total` counts products before the price check, so a page can hold
+//   fewer than `limit` items.
 // - Categories: `GET /categories?channelId=&page=&limit=` (Product SAD §3.3; built). Items are
 //   `{ id, name, description, handle, parentCategoryId, rank }`.
 // - Paging: the backend `meta` is `{ total, page, limit }` with a zero-based page (PaginationMetadata).
@@ -19,6 +21,8 @@ export const categoryKeys = createQueryKeys('category');
 export const Fulfillment = Object.freeze({ ALL: 'ALL', SELF_DELIVERY: 'SELF_DELIVERY', PICKUP: 'PICKUP' });
 
 export const LISTING_PAGE_SIZE = 20;
+/** The longest `q` the backend accepts (E19-T04: at most 100 characters, `400` above). */
+export const SEARCH_MAX_LENGTH = 100;
 const CATEGORY_LIMIT = 100;
 const WHOLE_NUMBER = /^\d+$/;
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
@@ -30,7 +34,7 @@ function vndAmount(price) {
   return whole && price?.currencyCode === 'VND' ? amount : null;
 }
 
-/** PROVISIONAL (R11): the variants a buyer can order, each `{ id, title, price }`; one without a VND price is left out. */
+/** The variants a buyer can order (backend ADR-057), each `{ id, title, price }`; one without a VND price is left out. */
 function toVariants(raw) {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -44,9 +48,10 @@ export function toCategory(raw) {
 }
 
 /**
- * PROVISIONAL until backend E19-T04: one listing → the card's fields, or null when it cannot be shown.
- * Assumed fields: `productId`, `title`, `thumbnail`, `price` `{ amount, currencyCode }` (region currency,
- * a whole number), `stall` `{ id, name, operatingNow, operatingAt }` (backend ADR-051 D4), `fulfillmentModes`, and (R11) `variants`
+ * One listing (backend E19-T04, ADR-051 D4, ADR-057 D1) → the card's fields, or null when it cannot be
+ * shown: `productId`, `title`, `thumbnail` (a product image URL, absolute `https`, Product SAD §3.3, or
+ * empty), `price` `{ amount, currencyCode }` (the lowest variant price in the region currency, a whole
+ * number), `stall` `{ id, name, operatingNow, operatingAt }`, `fulfillmentModes`, and `variants`
  * `[{ id, title, price }]`.
  */
 export function toListingCard(raw) {
@@ -72,10 +77,23 @@ export function hasNextPage(meta, page, received) {
   return received >= LISTING_PAGE_SIZE;
 }
 
-/** Filters as the backend expects them: a trimmed `q`, a category id or nothing, a fulfillment value. */
+/** `value` cut to SEARCH_MAX_LENGTH UTF-16 units without splitting a character, then trimmed. */
+function searchText(value) {
+  let q = text(value);
+  if (q.length <= SEARCH_MAX_LENGTH) return q;
+  q = q.slice(0, SEARCH_MAX_LENGTH);
+  // A lone high surrogate at the end is half of a character.
+  if (/[\uD800-\uDBFF]$/.test(q)) q = q.slice(0, -1);
+  return q.trim();
+}
+
+/**
+ * Filters as the backend expects them: a trimmed `q` of at most SEARCH_MAX_LENGTH (a longer one, from an
+ * edited URL, is cut rather than refused), a category id or nothing, a fulfillment value.
+ */
 export function toListingFilters({ q, categoryId, fulfillment } = {}) {
   return {
-    q: text(q),
+    q: searchText(q),
     categoryId: text(categoryId) || null,
     fulfillment: Object.values(Fulfillment).includes(fulfillment) ? fulfillment : Fulfillment.ALL,
   };
@@ -116,7 +134,7 @@ export function useCategories(channelId) {
  * requested (including each refetch), and the next pages reuse it, so one list never mixes two times.
  * @param {{ clusterId: string|null, stallId?: string|null, filters?: { q?: string, categoryId?: string|null,
  *   fulfillment?: string }, enabled?: boolean, now?: () => Date }} options `stallId` limits the list to one
- *   stall (PROVISIONAL, R8); `now` is for tests
+ *   stall, shown even while it is closed (backend ADR-051 D2); `now` is for tests
  */
 export function useListings({ clusterId, stallId = null, filters, enabled = true, now = () => new Date() }) {
   const apiClient = useApiClient();

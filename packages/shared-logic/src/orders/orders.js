@@ -1,17 +1,29 @@
-// The order and its payment instructions for the payment screen (ADR-007 D1; Storefront SAD §4 J6, §7).
-// - Built (backend E08-T06-B; backend ADR-048 D5): `GET /me/orders/{orderId}` → `BuyerOrderDetail`, for the
-//   buyer's IAM session only. Only the fields below are read; the delivery address and the lines are not
-//   (E02-T10).
+// The buyer's orders (Storefront SAD §4 J6, J7, §7) and the payment instructions of one order (ADR-007 D1).
+// - Built (backend E08-T06-B; backend ADR-048 D5, D6; OMS SAD §14), for the buyer's IAM session only (an API
+//   key alone is `403`; another buyer's order, a draft or a deleted order is `404`):
+//   - `GET /me/orders?page=&limit=` → `BuyerOrderListItem[]`, newest first, `page` from 0, `limit` at most 50,
+//     paging in `meta {total, page, limit}`. The `status` filter is not used: it scans only the newest 500
+//     orders (`meta.truncated`).
+//   - `GET /me/orders/{orderId}` → `BuyerOrderDetail`.
+//   OMS SAD §14 names these fields by meaning; the JSON keys read here come from the backend's `Buyer*`
+//   records (evidence, not authority) until the SAD lists them (MARKET-REQ-2026-11-27-buyer-order-response-
+//   keys, R19). The address keys `address1` (block) and `address2` (unit) follow backend ADR-058 D3.
 // - PROVISIONAL (backend ADR-060, our R13; E08-T15 and E07-T18 approved, not built):
 //   `GET /orders/{orderId}/payment-instructions` → `{ orderId, displayId, providerId, qrPayload, amount,
 //   reference, payee, state }` for a `vietqr_direct` order. Outside `pending_collection`, `qrPayload`, `payee`
 //   and `reference` are null (D7); `reference` is the display ID in digits (D4).
+// Personal data: the buyer's own delivery address is kept in the query cache only, never logged, stored, or
+// put in a query key (SAD §12); the order cache is dropped whenever the session changes (useOrderCacheReset).
 // The payee's bank account is a household seller's data: kept in the query cache only, never logged, never in
-// a URL or a query key (ADR-007 D7).
-import { useQuery } from '@tanstack/react-query';
+// a URL or a query key (ADR-007 D7). A merchant phone, staff identity, `metadata`, the buyer's name and phone
+// on the address, and any other field are never read, whatever the response holds.
+import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { ErrorKind } from '@mnd-market/api-client';
 import { useApiClient } from '../api/storefront-api.js';
 import { createQueryKeys } from '../query/query-keys.js';
 import { SessionStatus, useSessionStore } from '../stores/session-store.js';
+import { stallByStoreKey, fetchStallByStore } from '../stalls/stalls.js';
 
 export const orderKeys = createQueryKeys('order');
 /** The instructions are cached under their order, by order ID only. */
@@ -34,23 +46,81 @@ function vnd(value) {
   return null;
 }
 
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+/** An ISO 8601 instant with an offset, as sent, or null. */
+const instant = (value) => (typeof value === 'string' && ISO_INSTANT.test(value) && Number.isFinite(Date.parse(value)) ? value : null);
+/** A whole, positive quantity (the backend's BigDecimal), or null. */
+const quantity = (value) => {
+  const n = vnd(value);
+  return n !== null && n > 0 ? n : null;
+};
+const fulfillmentModeOf = (raw) => {
+  const mode = raw?.fulfillment?.mode;
+  return mode === 'DELIVERY' || mode === 'PICKUP' ? mode : null;
+};
+
+/** One line → `{ title, variantTitle, quantity, unitPrice, subtotal }`; amounts are whole VND or null. Null without a title or quantity. */
+function toOrderLine(raw, isVnd) {
+  const title = text(raw?.title);
+  const count = quantity(raw?.quantity);
+  if (!title || count === null) return null;
+  return {
+    title,
+    variantTitle: text(raw.variantTitle) || null,
+    quantity: count,
+    unitPrice: isVnd ? vnd(raw.unitPrice) : null,
+    subtotal: isVnd ? vnd(raw.subtotal) : null,
+  };
+}
+
+/** The buyer's own delivery address → `{ block, unit }` (backend ADR-058 D3), or null. Nothing else on it is read. */
+function toDeliveryAddress(raw) {
+  if (raw === null || typeof raw !== 'object') return null;
+  const block = text(raw.address1);
+  const unit = text(raw.address2);
+  return block || unit ? { block: block || null, unit: unit || null } : null;
+}
+
 /**
- * `BuyerOrderDetail` → `{ id, displayId, total, providerId, paymentState, buyerStatus, fulfillmentMode }`, or
- * null without an ID. `total` is whole VND or null; an unknown payment state is null.
+ * `BuyerOrderDetail` → `{ id, displayId, storeId, total, providerId, paymentState, buyerStatus, fulfillmentMode,
+ * lines, deliveryAddress, createdAt, canceledAt }`, or null without an ID. `total` is whole VND or null; an
+ * unknown payment state is null; `buyerStatus` is kept as sent (buyerStatusLabel() words an unknown value).
  */
 export function toOrder(raw) {
   if (raw === null || typeof raw !== 'object' || !text(raw.id)) return null;
   const isVnd = (raw.totals?.currencyCode ?? raw.currencyCode) === 'VND';
   const state = text(raw.payment?.state);
-  const mode = raw.fulfillment?.mode;
+  const fulfillmentMode = fulfillmentModeOf(raw);
   return {
     id: raw.id,
     displayId: text(raw.displayId) || null,
+    storeId: text(raw.storeId) || null,
     total: isVnd ? vnd(raw.totals?.total) : null,
     providerId: text(raw.payment?.providerId) || null,
     paymentState: PAYMENT_STATES.includes(state) ? state : null,
     buyerStatus: text(raw.buyerStatus) || null,
-    fulfillmentMode: mode === 'DELIVERY' || mode === 'PICKUP' ? mode : null,
+    fulfillmentMode,
+    lines: (Array.isArray(raw.items) ? raw.items : []).map((line) => toOrderLine(line, isVnd)).filter(Boolean),
+    deliveryAddress: fulfillmentMode === 'PICKUP' ? null : toDeliveryAddress(raw.deliveryAddress),
+    createdAt: instant(raw.createdAt),
+    canceledAt: instant(raw.canceledAt),
+  };
+}
+
+/**
+ * `BuyerOrderListItem` → `{ id, displayId, storeId, total, buyerStatus, itemCount, createdAt }`, or null
+ * without an ID. Only these fields reach the query cache.
+ */
+export function toOrderSummary(raw) {
+  if (raw === null || typeof raw !== 'object' || !text(raw.id)) return null;
+  return {
+    id: raw.id,
+    displayId: text(raw.displayId) || null,
+    storeId: text(raw.storeId) || null,
+    total: raw.currencyCode === 'VND' ? vnd(raw.total) : null,
+    buyerStatus: text(raw.buyerStatus) || null,
+    itemCount: Number.isSafeInteger(raw.itemCount) && raw.itemCount >= 0 ? raw.itemCount : null,
+    createdAt: instant(raw.createdAt),
   };
 }
 
@@ -59,6 +129,96 @@ const orderPath = (orderId) => `/me/orders/${encodeURIComponent(orderId)}`;
 export async function fetchOrder(apiClient, orderId, { signal } = {}) {
   const { data } = await apiClient.get(orderPath(orderId), { signal });
   return toOrder(data);
+}
+
+/** Orders per page of the list (the backend default; at most 50). */
+export const ORDER_PAGE_SIZE = 20;
+
+/**
+ * One page of the buyer's orders, newest first. More pages exist while `(page + 1) * limit < total`; without
+ * usable `meta`, a full page means there may be more.
+ * @returns {Promise<{ orders: object[], page: number, hasMore: boolean }>}
+ */
+export async function fetchOrdersPage(apiClient, { page = 0, limit = ORDER_PAGE_SIZE, signal } = {}) {
+  const { data, meta } = await apiClient.get('/me/orders', { query: { page, limit }, signal });
+  const raw = Array.isArray(data) ? data : [];
+  const hasMore = meta && Number.isFinite(meta.total) && Number.isFinite(meta.limit) ? (page + 1) * meta.limit < meta.total : raw.length >= limit;
+  return { orders: raw.map(toOrderSummary).filter(Boolean), page, hasMore };
+}
+
+/** The buyer's orders, paged; waits for a session. The key holds no personal data. */
+export function useOrders() {
+  const apiClient = useApiClient();
+  const status = useSessionStore((s) => s.status);
+  return useInfiniteQuery({
+    queryKey: orderKeys.list({}),
+    queryFn: ({ pageParam, signal }) => fetchOrdersPage(apiClient, { page: pageParam, signal }),
+    initialPageParam: 0,
+    getNextPageParam: (last) => (last.hasMore ? last.page + 1 : undefined),
+    enabled: status === SessionStatus.SIGNED_IN,
+  });
+}
+
+const stallQuery = (apiClient, storeId) => ({
+  queryKey: stallByStoreKey(storeId),
+  queryFn: ({ signal }) => fetchStallByStore(apiClient, storeId, { signal }),
+  enabled: Boolean(storeId),
+  // A stall's name rarely changes; one read per screen visit is enough.
+  staleTime: 5 * 60 * 1000,
+});
+
+/**
+ * The order list screen (J7): the orders, each with its stall's name once known (`null` while loading, or
+ * when the store is not a stall or the lookup failed: the row then leaves the stall out). An order repeated
+ * on a later page (a new order shifted the pages) is shown once.
+ * @returns props for `OrderList` from `@mnd-market/ui`, minus the link renderer
+ */
+export function useOrderList() {
+  const apiClient = useApiClient();
+  const query = useOrders();
+  const seen = new Set();
+  const orders = (query.data?.pages ?? []).flatMap((page) => page.orders).filter((order) => !seen.has(order.id) && seen.add(order.id));
+  const storeIds = [...new Set(orders.map((order) => order.storeId).filter(Boolean))];
+  const stalls = useQueries({ queries: storeIds.map((storeId) => stallQuery(apiClient, storeId)) });
+  const names = new Map(storeIds.map((storeId, i) => [storeId, stalls[i]?.data?.name ?? null]));
+  return {
+    orders: query.data ? orders.map((order) => ({ ...order, stallName: names.get(order.storeId) ?? null })) : undefined,
+    isLoading: query.isPending,
+    error: query.error,
+    onRetry: () => query.refetch(),
+    hasMore: Boolean(query.hasNextPage),
+    isLoadingMore: query.isFetchingNextPage,
+    onLoadMore: () => query.fetchNextPage(),
+  };
+}
+
+/**
+ * The order detail screen (J7): the order, then its stall by store. The stall's own `404` or failure leaves
+ * `stall` null and never hides the order (ADR-048 D9).
+ * @returns {{ order: import('@tanstack/react-query').UseQueryResult, stall: { name: string, locationLabel: string } | null,
+ *   notFound: boolean }}
+ */
+export function useOrderDetail(orderId) {
+  const apiClient = useApiClient();
+  const order = useOrder(orderId);
+  const stall = useQuery(stallQuery(apiClient, order.data?.storeId ?? null));
+  return {
+    order,
+    stall: stall.data ? { name: stall.data.name, locationLabel: stall.data.locationLabel } : null,
+    // A response the client cannot read is shown as not found, like a 404.
+    notFound: order.error?.kind === ErrorKind.NOT_FOUND || (order.isSuccess && order.data === null),
+  };
+}
+
+/**
+ * Drops every order query (the list, the details with the buyer's address, and the payment instructions) when
+ * the session's token changes or ends, so a buyer who signs in on the same tab never sees an earlier buyer's
+ * orders. Mount once, inside the query client provider.
+ */
+export function useOrderCacheReset() {
+  const queryClient = useQueryClient();
+  const accessToken = useSessionStore((s) => s.accessToken);
+  useEffect(() => () => queryClient.removeQueries({ queryKey: orderKeys.all }), [accessToken, queryClient]);
 }
 
 /**
@@ -124,6 +284,35 @@ export function usePaymentInstructions(orderId, { enabled = true } = {}) {
     enabled: enabled && Boolean(orderId) && status === SessionStatus.SIGNED_IN,
   });
 }
+
+/** The backend's closed `buyerStatus` list (backend ADR-048 D6; OMS SAD §14). */
+export const BuyerStatus = Object.freeze({
+  AWAITING_PAYMENT_CONFIRMATION: 'awaiting_payment_confirmation',
+  PREPARING: 'preparing',
+  READY_FOR_PICKUP: 'ready_for_pickup',
+  OUT_FOR_DELIVERY: 'out_for_delivery',
+  COMPLETED: 'completed',
+  CANCELED: 'canceled',
+  ON_HOLD: 'on_hold',
+});
+
+// The buyer-facing wording (ADR-003 D5; user decision 2026-11-27, E02-T10).
+const BUYER_STATUS_LABELS = Object.freeze({
+  [BuyerStatus.AWAITING_PAYMENT_CONFIRMATION]: 'Chờ gian hàng xác nhận thanh toán',
+  [BuyerStatus.PREPARING]: 'Đang chuẩn bị',
+  [BuyerStatus.READY_FOR_PICKUP]: 'Sẵn sàng để nhận',
+  [BuyerStatus.OUT_FOR_DELIVERY]: 'Đang giao',
+  [BuyerStatus.COMPLETED]: 'Đã hoàn thành',
+  [BuyerStatus.CANCELED]: 'Đã huỷ',
+  [BuyerStatus.ON_HOLD]: 'Đang chờ xử lý',
+});
+/** Shown for a value outside the closed list, or none (ADR-003 D5). */
+export const UNKNOWN_BUYER_STATUS_LABEL = 'Đang xử lý';
+
+export const isKnownBuyerStatus = (value) => Object.hasOwn(BUYER_STATUS_LABELS, value ?? '');
+
+/** The Vietnamese wording of a `buyerStatus`; "Đang xử lý" for an unknown value. */
+export const buyerStatusLabel = (value) => (isKnownBuyerStatus(value) ? BUYER_STATUS_LABELS[value] : UNKNOWN_BUYER_STATUS_LABEL);
 
 /** Which payment screen an order gets (ADR-007 D3, D5, D6). */
 export const PaymentView = Object.freeze({

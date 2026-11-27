@@ -5,7 +5,22 @@ import { placeOrder } from '../checkout/checkout.js';
 import { MOCK_PAYEE, createOrderBook, createStorefrontMockFetch, crc16, orderRoutes, vietQrPayload } from '../mocks/index.js';
 import { useCartStore } from '../stores/cart-store.js';
 import { useSessionStore } from '../stores/session-store.js';
-import { PaymentView, fetchOrder, fetchPaymentInstructions, needsPaymentInstructions, paymentViewFor, toOrder, toPaymentInstructions } from './orders.js';
+import { fetchStallByStore } from '../stalls/stalls.js';
+import {
+  BuyerStatus,
+  ORDER_PAGE_SIZE,
+  PaymentView,
+  buyerStatusLabel,
+  fetchOrder,
+  fetchOrdersPage,
+  fetchPaymentInstructions,
+  isKnownBuyerStatus,
+  needsPaymentInstructions,
+  paymentViewFor,
+  toOrder,
+  toOrderSummary,
+  toPaymentInstructions,
+} from './orders.js';
 
 // ADR-007 D1, D3, D5, D6 against the order mock (built `GET /me/orders/{id}`; provisional R13).
 const LUNCH = new Date('2026-11-23T12:30:00+07:00');
@@ -37,7 +52,20 @@ describe('the order and its instructions (mock)', () => {
     const { apiClient } = client();
     const orderId = await orderWith(apiClient, 'vietqr_direct');
     const order = await fetchOrder(apiClient, orderId);
-    expect(order).toEqual({ id: orderId, displayId: '1043', total: 90000, providerId: 'vietqr_direct', paymentState: 'pending_collection', buyerStatus: 'awaiting_payment_confirmation', fulfillmentMode: 'DELIVERY' });
+    expect(order).toEqual({
+      id: orderId,
+      displayId: '1043',
+      storeId: 'st_mock_lunch',
+      total: 90000,
+      providerId: 'vietqr_direct',
+      paymentState: 'pending_collection',
+      buyerStatus: 'awaiting_payment_confirmation',
+      fulfillmentMode: 'DELIVERY',
+      lines: [{ title: 'Cơm gà xối mỡ', variantTitle: null, quantity: 2, unitPrice: 45000, subtotal: 90000 }],
+      deliveryAddress: { block: 'Block A2', unit: '04.12' },
+      createdAt: expect.stringMatching(/^2026-11-23T/),
+      canceledAt: null,
+    });
     expect(needsPaymentInstructions(order)).toBe(true);
 
     const instructions = await fetchPaymentInstructions(apiClient, orderId);
@@ -92,7 +120,8 @@ describe('instructions after confirmation or cancellation (backend ADR-060 D7)',
 describe('toOrder and toPaymentInstructions', () => {
   it('reads the order whitelist only, whole VND', () => {
     const order = toOrder({ id: 'o1', displayId: '7', currencyCode: 'VND', totals: { currencyCode: 'VND', total: '45000.00' }, payment: { providerId: 'cod', state: 'weird' }, fulfillment: { mode: 'PICKUP' }, deliveryAddress: { address1: 'Block A2' }, items: [{ title: 'x' }] });
-    expect(order).toEqual({ id: 'o1', displayId: '7', total: 45000, providerId: 'cod', paymentState: null, buyerStatus: null, fulfillmentMode: 'PICKUP' });
+    expect(order).toEqual({ id: 'o1', displayId: '7', storeId: null, total: 45000, providerId: 'cod', paymentState: null, buyerStatus: null, fulfillmentMode: 'PICKUP', lines: [], deliveryAddress: null, createdAt: null, canceledAt: null });
+    // A pickup order has no delivery address to show; a line without a quantity is left out.
     expect(JSON.stringify(order)).not.toMatch(/Block A2/);
     expect(toOrder({ id: 'o2', totals: { currencyCode: 'USD', total: 5 } }).total).toBeNull();
     expect(toOrder({})).toBeNull();
@@ -126,5 +155,111 @@ describe('paymentViewFor (ADR-007 D3, D5, D6)', () => {
     ['an unknown provider', { providerId: 'stripe', paymentState: 'pending_collection' }, undefined, PaymentView.PROCESSING],
   ])('%s', (_, order, instructions, view) => {
     expect(paymentViewFor(order, instructions)).toBe(view);
+  });
+});
+
+describe('the order detail fields (E02-T10)', () => {
+  const RAW = {
+    id: 'o1',
+    displayId: '1043',
+    storeId: 'st_1',
+    status: 'pending',
+    buyerStatus: 'out_for_delivery',
+    currencyCode: 'VND',
+    totals: { currencyCode: 'VND', total: '95000.00', merchandiseSubtotal: '95000.00' },
+    items: [
+      { title: ' Cơm tấm ', variantTitle: 'Phần đặc biệt', thumbnail: 'https://x/t.jpg', productId: 'p1', variantId: 'v1', quantity: '1.000', unitPrice: '55000.00', subtotal: '55000.00' },
+      { title: 'Trà tắc', variantTitle: null, quantity: 2, unitPrice: 20000, subtotal: 40000 },
+      { title: 'Bad', quantity: 0.5, unitPrice: 1, subtotal: 1 },
+      { title: '', quantity: 1 },
+    ],
+    payment: { providerId: 'cod', state: 'pending_collection' },
+    fulfillment: { mode: 'DELIVERY', state: 'shipped' },
+    deliveryAddress: { firstName: 'Lan', lastName: 'Trần', company: 'ACME', address1: ' Block A2 ', address2: '04.12', city: 'HCM', province: 'HCM', countryCode: 'vn', postalCode: '700000', phone: '+84912345678' },
+    createdAt: '2026-11-23T05:31:00Z',
+    updatedAt: '2026-11-23T05:40:00Z',
+    canceledAt: null,
+    metadata: { paymentCollectionId: 'pc_1' },
+    merchantPhone: '+84987654321',
+    staff: { id: 'u_1', name: 'Staff' },
+  };
+
+  it('keeps the lines, the block and unit of the address, and the times; nothing else', () => {
+    const order = toOrder(RAW);
+    expect(order.lines).toEqual([
+      { title: 'Cơm tấm', variantTitle: 'Phần đặc biệt', quantity: 1, unitPrice: 55000, subtotal: 55000 },
+      { title: 'Trà tắc', variantTitle: null, quantity: 2, unitPrice: 20000, subtotal: 40000 },
+    ]);
+    expect(order.deliveryAddress).toEqual({ block: 'Block A2', unit: '04.12' });
+    expect(order).toMatchObject({ storeId: 'st_1', total: 95000, buyerStatus: 'out_for_delivery', createdAt: '2026-11-23T05:31:00Z', canceledAt: null });
+    const kept = JSON.stringify(order);
+    for (const secret of ['Lan', 'Trần', 'ACME', '+849', 'HCM', '700000', 'pc_1', 'u_1', 'Staff', 'thumbnail', 'p1', 'v1']) expect(kept).not.toContain(secret);
+  });
+
+  it('drops amounts outside VND, an address with neither part, and a time that is not an ISO instant', () => {
+    const order = toOrder({ ...RAW, currencyCode: 'USD', totals: { currencyCode: 'USD', total: 5 }, deliveryAddress: { address1: ' ', address2: null, phone: '+84912345678' }, createdAt: 'yesterday', canceledAt: '2026-13-45T00:00:00Z' });
+    expect(order.total).toBeNull();
+    expect(order.lines.map((line) => [line.unitPrice, line.subtotal])).toEqual([[null, null], [null, null]]);
+    expect(order.deliveryAddress).toBeNull();
+    expect(order.createdAt).toBeNull();
+    expect(order.canceledAt).toBeNull();
+  });
+
+  it('reads a list row whitelist only', () => {
+    const row = toOrderSummary({ id: 'o1', displayId: '1043', storeId: 'st_1', status: 'pending', buyerStatus: 'preparing', currencyCode: 'VND', total: '90000.00', itemCount: 2, payment: { providerId: 'cod', state: 'pending_collection' }, createdAt: '2026-11-23T05:31:00+07:00', merchantPhone: '+84987654321', metadata: { x: 1 } });
+    expect(row).toEqual({ id: 'o1', displayId: '1043', storeId: 'st_1', total: 90000, buyerStatus: 'preparing', itemCount: 2, createdAt: '2026-11-23T05:31:00+07:00' });
+    expect(toOrderSummary({ id: 'o2', currencyCode: 'USD', total: 5, itemCount: -1 })).toMatchObject({ total: null, itemCount: null, displayId: null });
+    expect(toOrderSummary({ displayId: '1' })).toBeNull();
+  });
+});
+
+describe('buyer status wording (ADR-003 D5)', () => {
+  it('words the seven backend values, and any other value as "Đang xử lý"', () => {
+    expect(Object.values(BuyerStatus).map((value) => [value, buyerStatusLabel(value)])).toEqual([
+      ['awaiting_payment_confirmation', 'Chờ gian hàng xác nhận thanh toán'],
+      ['preparing', 'Đang chuẩn bị'],
+      ['ready_for_pickup', 'Sẵn sàng để nhận'],
+      ['out_for_delivery', 'Đang giao'],
+      ['completed', 'Đã hoàn thành'],
+      ['canceled', 'Đã huỷ'],
+      ['on_hold', 'Đang chờ xử lý'],
+    ]);
+    for (const value of ['shipped', '', null, undefined, 'toString', '__proto__']) {
+      expect(isKnownBuyerStatus(value)).toBe(false);
+      expect(buyerStatusLabel(value)).toBe('Đang xử lý');
+    }
+  });
+});
+
+describe('the order list and the stall by store (mock)', () => {
+  it('pages the orders newest first, 20 at a time, with the newly placed order on top', async () => {
+    const { apiClient, fetchImpl } = client();
+    const placed = await orderWith(apiClient, 'cod');
+    const first = await fetchOrdersPage(apiClient, { page: 0 });
+    expect(first.orders).toHaveLength(ORDER_PAGE_SIZE);
+    expect(first.hasMore).toBe(true);
+    expect(first.orders[0]).toMatchObject({ id: placed, displayId: '1043', storeId: 'st_mock_lunch', total: 90000, buyerStatus: 'awaiting_payment_confirmation', itemCount: 1 });
+    const second = await fetchOrdersPage(apiClient, { page: 1 });
+    expect(second.orders).toHaveLength(25 - ORDER_PAGE_SIZE);
+    expect(second.hasMore).toBe(false);
+    const times = [...first.orders, ...second.orders].map((order) => Date.parse(order.createdAt));
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+    const url = new URL(String(fetchImpl.mock.calls.at(-1)[0]), 'http://x');
+    expect(url.pathname).toBe('/api/me/orders');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ page: '1', limit: '20' });
+  });
+
+  it('refuses the list without a session and a limit over 50', async () => {
+    const { apiClient } = client();
+    await expect(fetchOrdersPage(apiClient)).rejects.toMatchObject({ status: 403 });
+    useSessionStore.getState().signIn('id-token-1');
+    await expect(fetchOrdersPage(apiClient, { limit: 51 })).rejects.toMatchObject({ kind: ErrorKind.VALIDATION });
+  });
+
+  it('finds a stall by its store, and 404s a store that is not a stall', async () => {
+    const { apiClient, fetchImpl } = client();
+    expect(await fetchStallByStore(apiClient, 'st_mock_lunch')).toMatchObject({ id: 'stl_mock_lunch', name: 'Cơm Nhà Lan', locationLabel: 'Block B, Kiot 03' });
+    expect(new URL(String(fetchImpl.mock.calls.at(-1)[0]), 'http://x').search).toBe('?storeId=st_mock_lunch');
+    await expect(fetchStallByStore(apiClient, 'st_mock_closed')).rejects.toMatchObject({ kind: ErrorKind.NOT_FOUND });
   });
 });

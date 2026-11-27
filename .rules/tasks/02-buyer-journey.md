@@ -64,7 +64,7 @@ Order: E02-T13 first, then T01 → T07. E02-T14 can run at any point before T08.
   - An `accountLinkAvailable` notice.
   - Turns on checkout and payment in the Mini App.
   - Backend: E02-T25, E06-T13; R6.
-- [ ] **E02-T10: My orders and buyer status wording (J7).** `GET /me/orders[/{orderId}]`, with the `buyerStatus` wording table and the stall from `GET /local-market/stalls?storeId=`; no cancel. Backend: E08-T06-B, E19-T04, E07-T20.
+- [x] **E02-T10: My orders and buyer status wording (J7).** [Brief](completed/E02-T10-my-orders.md) (approved 2026-11-27; R19 open). `GET /me/orders[/{orderId}]`, with the `buyerStatus` wording table and the stall from `GET /local-market/stalls?storeId=`; no cancel. Backend: E08-T06-B, E19-T04, E07-T20.
 - [ ] **E02-T11: Contact via Zalo.** Mini App: `openChat` with the stall's `zaloUserId`. Web: a hint (ADR-003 D6). Backend: E19-T11.
 - [ ] **E02-T12: Order notifications by Web Push (`buyer-web`).** A service worker, a subscription after an explicit buyer action, and preferences. The Mini App has none (ADR-003 D7). Backend: E15-T04, E15-T08, E08-T16.
 - [ ] **E02-T15: Mini App clusters nearest first (J1 follow-up).** The Mini App asks `zmp-sdk` for a location token and an access token after an explicit tap, and sends both in the body of `POST /local-market/clusters/nearby`; on `422 LOCATION_TOKEN_INVALID` or `503 LOCATION_UNAVAILABLE` it keeps the alphabetical list. The tokens and the position are never stored or logged. Backend: E02-T28, E19-T12 (backend ADR-054, the answer to R7). Added 2026-11-24 (user decision, backend recheck).

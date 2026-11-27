@@ -38,7 +38,7 @@ export {
   hasNextPage,
 } from './listings/listings.js';
 export { SLOT_CATEGORY_HANDLES, defaultCategoryFor } from './listings/slot-categories.js';
-export { stallKeys, stallPath, toStallProfile, fetchStall, useStall, useStallDetail } from './stalls/stalls.js';
+export { stallKeys, stallPath, stallByStoreKey, toStallProfile, fetchStall, fetchStallByStore, useStall, useStallDetail } from './stalls/stalls.js';
 export {
   cartKeys,
   CART_TOKEN_HEADER,
@@ -71,8 +71,19 @@ export {
   paymentInstructionsKey,
   PaymentState,
   toOrder,
+  toOrderSummary,
   fetchOrder,
+  fetchOrdersPage,
+  ORDER_PAGE_SIZE,
   useOrder,
+  useOrders,
+  useOrderList,
+  useOrderDetail,
+  useOrderCacheReset,
+  BuyerStatus,
+  UNKNOWN_BUYER_STATUS_LABEL,
+  isKnownBuyerStatus,
+  buyerStatusLabel,
   toPaymentInstructions,
   fetchPaymentInstructions,
   usePaymentInstructions,
@@ -81,7 +92,7 @@ export {
   paymentViewFor,
 } from './orders/orders.js';
 export { useHomeDiscovery, readDiscoveryParams, writeDiscoveryParams, ALL_CATEGORIES } from './listings/use-home-discovery.js';
-export { formatVnd, formatDistance } from './utils/format.js';
+export { formatVnd, formatDistance, formatMarketDateTime } from './utils/format.js';
 export { getTimeSlot, toMarketTime, TimeSlotCode, MARKET_TIME_ZONE } from './utils/time-slot.js';
 export {
   createStorefrontApiClient,

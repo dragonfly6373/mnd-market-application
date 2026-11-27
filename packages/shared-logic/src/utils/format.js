@@ -1,3 +1,5 @@
+import { MARKET_TIME_ZONE } from './time-slot.js';
+
 // Money display (ADR-001 §5.4). VND has no minor unit, so amounts are whole numbers. Backend amounts
 // may arrive as strings; they are formatted exactly, never through floating point.
 
@@ -26,4 +28,25 @@ export function formatDistance(metres) {
   if (typeof metres !== 'number' || !Number.isFinite(metres) || metres < 0) return '';
   if (metres < 1000) return `${Math.round(metres)} m`;
   return `${kilometres.format(metres / 1000)} km`;
+}
+
+const marketTime = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: MARKET_TIME_ZONE,
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/**
+ * An instant (ISO 8601 string) as market time, `HH:mm dd/MM/yyyy` (Asia/Ho_Chi_Minh), e.g.
+ * `2026-11-23T05:30:00Z` → `12:30 23/11/2026`. Returns '' for anything that is not a valid instant.
+ */
+export function formatMarketDateTime(instant) {
+  const time = typeof instant === 'string' ? Date.parse(instant) : NaN;
+  if (!Number.isFinite(time)) return '';
+  const part = Object.fromEntries(marketTime.formatToParts(time).map(({ type, value }) => [type, value]));
+  return `${part.hour}:${part.minute} ${part.day}/${part.month}/${part.year}`;
 }

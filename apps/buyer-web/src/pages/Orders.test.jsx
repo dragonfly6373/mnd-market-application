@@ -1,0 +1,189 @@
+import { createQueryClient, createStorefrontApiClient, useSessionStore } from '@mnd-market/shared-logic';
+import { createStorefrontMockFetch } from '@mnd-market/shared-logic/mocks';
+import { axeViolations } from '@mnd-market/ui/testing';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { createMemoryRouter } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../app/App.jsx';
+import { routes } from '../app/routes.jsx';
+
+// My orders (E02-T10; Storefront SAD §4 J7; ADR-003 D5) against the order mock (built E08-T06-B and E19-T04 shapes).
+const json = (data, status = 200, meta = null) => new Response(JSON.stringify({ data, meta, errors: status < 400 ? [] : [{ code: 'X', message: 'x' }] }), { status, headers: { 'Content-Type': 'application/json' } });
+
+/** `overrides` maps a path to a response maker; anything else goes to the mock backend. */
+function renderAt(path, { overrides = {} } = {}) {
+  const calls = [];
+  const mock = createStorefrontMockFetch();
+  const fetchImpl = vi.fn(async (url, init) => {
+    const parsed = new URL(String(url), 'http://x');
+    calls.push(`${parsed.pathname}${parsed.search}`);
+    const override = overrides[parsed.pathname];
+    return override ? override(parsed) : mock(url, init);
+  });
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  const queryClient = createQueryClient({ queries: { retryDelay: 0 } });
+  const view = render(<App router={router} queryClient={queryClient} apiClient={createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl })} />);
+  return { ...view, router, calls, queryClient };
+}
+
+const rows = () => within(screen.getByRole('list', { name: 'Đơn hàng' })).getAllByRole('link');
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  useSessionStore.setState(useSessionStore.getInitialState(), true);
+  useSessionStore.getState().signIn('id-token-1');
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('buyer-web order list (E02-T10)', () => {
+  it('lists the orders newest first with their stall names, and loads the next page', async () => {
+    const user = userEvent.setup();
+    const { calls, container } = renderAt('/orders');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Đơn hàng của tôi' })).toBeTruthy();
+    await waitFor(() => expect(rows()).toHaveLength(20));
+    await waitFor(() => expect(rows()[0].textContent).toContain('Cơm Nhà Lan'));
+    expect(rows()[0].textContent).toMatch(/^Đơn hàng #1002Cơm Nhà Lan12:32 23\/11\/2026Đã huỷ45\.000/);
+    expect(rows()[0].getAttribute('href')).toBe('/orders/order_mock_canceled');
+    expect(rows()[1].textContent).toMatch(/^Đơn hàng #1001Cơm Nhà Lan.*Đang chuẩn bị90\.000/);
+    // A store that is not a stall (404) leaves the row without a stall name.
+    const closed = rows().find((row) => row.getAttribute('href') === '/orders/order_mock_past_4');
+    expect(closed.textContent).toMatch(/^Đơn hàng #90412:00 19\/11\/2026/);
+    expect(calls.filter((c) => c.startsWith('/api/me/orders'))).toEqual(['/api/me/orders?page=0&limit=20']);
+    // One lookup per store, not per order.
+    const lookups = calls.filter((c) => c.startsWith('/api/local-market/stalls?'));
+    expect(lookups).toHaveLength(new Set(lookups).size);
+    expect(await axeViolations(container)).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'Xem thêm' }));
+    await waitFor(() => expect(rows()).toHaveLength(24));
+    expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
+    expect(calls).toContain('/api/me/orders?page=1&limit=20');
+  });
+
+  it('opens an order from its row', async () => {
+    const user = userEvent.setup();
+    const { router } = renderAt('/orders');
+    await waitFor(() => expect(rows()).toHaveLength(20));
+    await user.click(rows()[1]);
+    // Lazy routes: the location changes once the page module has loaded.
+    await waitFor(() => expect(router.state.location.pathname).toBe('/orders/order_mock_paid'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Đơn hàng #1001' })).toBeTruthy();
+  });
+
+  it('asks a signed-out buyer to sign in and requests nothing; the same on a 403', async () => {
+    useSessionStore.getState().signOut();
+    const first = renderAt('/orders');
+    const page = await screen.findByRole('region', { name: 'Đơn hàng của tôi' });
+    expect(within(page).getByRole('link', { name: 'Đăng nhập' }).getAttribute('href')).toBe('/sign-in?returnTo=%2Forders');
+    expect(first.calls.some((c) => c.includes('/me/orders'))).toBe(false);
+    first.unmount();
+
+    useSessionStore.getState().signIn('id-token-1');
+    renderAt('/orders', { overrides: { '/api/me/orders': () => json(null, 403) } });
+    expect(await screen.findByText('Đăng nhập để xem đơn hàng')).toBeTruthy();
+  });
+
+  it('shows an empty list with a way home, and an error with retry', async () => {
+    const user = userEvent.setup();
+    const empty = renderAt('/orders', { overrides: { '/api/me/orders': () => json([], 200, { total: 0, page: 0, limit: 20 }) } });
+    expect(await screen.findByText('Bạn chưa có đơn hàng nào')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Về trang chủ' }).getAttribute('href')).toBe('/');
+    empty.unmount();
+
+    let failing = true;
+    renderAt('/orders', { overrides: { '/api/me/orders': () => (failing ? json(null, 503) : json([], 200, { total: 0, page: 0, limit: 20 })) } });
+    expect(await screen.findByText('Hệ thống đang bận', {}, { timeout: 3000 })).toBeTruthy();
+    failing = false;
+    await user.click(screen.getByRole('button', { name: /Thử lại/ }));
+    expect(await screen.findByText('Bạn chưa có đơn hàng nào')).toBeTruthy();
+  });
+
+  it('shows an unknown status as "Đang xử lý" and warns in development with the value only', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const row = { id: 'ord_odd', displayId: '77', storeId: 'st_mock_lunch', status: 'pending', buyerStatus: 'teleported', currencyCode: 'VND', total: 1000, itemCount: 1, createdAt: '2026-11-23T05:00:00Z' };
+    renderAt('/orders', { overrides: { '/api/me/orders': () => json([row], 200, { total: 1, page: 0, limit: 20 }) } });
+    await waitFor(() => expect(rows()[0].textContent).toContain('Đang xử lý'));
+    expect(warn).toHaveBeenCalledWith('Unknown buyerStatus: "teleported"');
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/ord_odd|77|st_mock_lunch/);
+  });
+
+  it('opens from the account menu, and drops every order query when the session ends', async () => {
+    const user = userEvent.setup();
+    const { router, queryClient } = renderAt('/orders/order_mock_paid');
+    expect(await screen.findByText('Giao tận nơi: Block A2, 04.12')).toBeTruthy();
+    const header = screen.getByRole('banner');
+    await user.click(within(header).getByText('Tài khoản'));
+    await user.click(within(header).getByRole('link', { name: 'Đơn hàng của tôi' }));
+    // Lazy routes: the location changes once the page module has loaded.
+    await waitFor(() => expect(router.state.location.pathname).toBe('/orders'));
+    expect(header.querySelector('details').open).toBe(false);
+    await waitFor(() => expect(rows()).toHaveLength(20));
+    expect(queryClient.getQueryCache().findAll({ queryKey: ['order'] }).length).toBeGreaterThan(1);
+    expect(JSON.stringify(queryClient.getQueryCache().findAll({ queryKey: ['order', 'list'] }).map((q) => q.queryKey))).not.toMatch(/Block|04\.12|token/);
+
+    act(() => useSessionStore.getState().signOut());
+    expect(await screen.findByText('Đăng nhập để xem đơn hàng')).toBeTruthy();
+    // Only the signed-out screen's disabled list query remains, empty: no order, address or payee is kept.
+    expect(queryClient.getQueryCache().findAll({ queryKey: ['order'] }).map((q) => [q.queryKey, q.state.data])).toEqual([[['order', 'list', {}], undefined]]);
+    expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toMatch(/Block A2|04\.12|order_mock/);
+  });
+});
+
+describe('buyer-web order detail (E02-T10)', () => {
+  it('shows the order with its stall, lines, total, the buyer’s address and no cancel button', async () => {
+    const { container, calls } = renderAt('/orders/order_mock_paid');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Đơn hàng #1001' })).toBeTruthy();
+    expect(screen.getByText('Đang chuẩn bị')).toBeTruthy();
+    expect(await screen.findByText('Block B, Kiot 03')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Gian hàng' }).textContent).toContain('Cơm Nhà Lan');
+    expect(within(screen.getByRole('region', { name: 'Món đã đặt' })).getByText('Cơm gà xối mỡ')).toBeTruthy();
+    expect(screen.getByText('Giao tận nơi: Block A2, 04.12')).toBeTruthy();
+    expect(screen.getByText('Cần huỷ hoặc thay đổi đơn hàng? Vui lòng liên hệ trực tiếp gian hàng.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /huỷ/i })).toBeNull();
+    // Already paid: no link to the transfer details.
+    expect(screen.queryByRole('link', { name: /chuyển khoản/ })).toBeNull();
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Đơn hàng của tôi' }).getAttribute('href')).toBe('/orders');
+    // The address's name and phone are never shown.
+    expect(document.body.textContent).not.toMatch(/Nguyễn|Mẫu|\+849/);
+    expect(calls).toContain('/api/local-market/stalls?storeId=st_mock_lunch');
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('still shows the order when its store is not a stall (404)', async () => {
+    renderAt('/orders/order_mock_past_4');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Đơn hàng #904' })).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('Món đã đặt')).toBeTruthy());
+    expect(screen.queryByRole('region', { name: 'Gian hàng' })).toBeNull();
+    expect(screen.getByText('Đang chuẩn bị')).toBeTruthy();
+  });
+
+  it('links a VietQR order awaiting payment to its instructions, and the payment screen back to the order', async () => {
+    const user = userEvent.setup();
+    const order = { id: 'ord_1', displayId: '1041', storeId: 'st_mock_lunch', currencyCode: 'VND', totals: { currencyCode: 'VND', total: 90000 }, items: [], payment: { providerId: 'vietqr_direct', state: 'pending_collection' }, buyerStatus: 'awaiting_payment_confirmation', fulfillment: { mode: 'PICKUP', state: 'not_fulfilled' }, createdAt: '2026-11-23T05:00:00Z' };
+    const { router } = renderAt('/orders/ord_1', { overrides: { '/api/me/orders/ord_1': () => json(order), '/api/orders/ord_1/payment-instructions': () => json(null, 404) } });
+    const link = await screen.findByRole('link', { name: 'Xem thông tin chuyển khoản' });
+    expect(link.getAttribute('href')).toBe('/orders/ord_1/payment');
+    expect(await screen.findByText('Tự đến lấy tại Block B, Kiot 03')).toBeTruthy();
+    await user.click(link);
+    // Lazy routes: the location changes once the page module has loaded.
+    await waitFor(() => expect(router.state.location.pathname).toBe('/orders/ord_1/payment'));
+    const back = await screen.findByRole('link', { name: 'Xem chi tiết đơn hàng' });
+    expect(back.getAttribute('href')).toBe('/orders/ord_1');
+  });
+
+  it('shows not found for an unknown order, and asks a signed-out buyer to sign in with the way back', async () => {
+    const first = renderAt('/orders/order_unknown');
+    expect(await screen.findByText('Không tìm thấy đơn hàng')).toBeTruthy();
+    first.unmount();
+
+    useSessionStore.getState().signOut();
+    const second = renderAt('/orders/order_mock_paid');
+    const page = await screen.findByRole('region', { name: 'Chi tiết đơn hàng' });
+    expect(within(page).getByRole('link', { name: 'Đăng nhập' }).getAttribute('href')).toBe('/sign-in?returnTo=%2Forders%2Forder_mock_paid');
+    expect(second.calls.some((c) => c.includes('/me/orders'))).toBe(false);
+  });
+});

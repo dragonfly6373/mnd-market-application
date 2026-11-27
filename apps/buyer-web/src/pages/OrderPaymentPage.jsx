@@ -1,23 +1,12 @@
 // Payment instructions for an order (Storefront SAD §4 J6; ADR-007). The order is read first; a VietQR order
-// awaiting payment then loads its instructions (R13, provisional). Reached from checkout (ADR-006 D7) and,
-// later, from the order list (E02-T10). Both routes need the buyer's session (D6).
-import {
-  ErrorKind,
-  PaymentView,
-  SessionStatus,
-  needsPaymentInstructions,
-  paymentViewFor,
-  signInPath,
-  useOrder,
-  usePaymentInstructions,
-  useSessionStore,
-} from '@mnd-market/shared-logic';
-import { CashPayment, EmptyState, ErrorState, Icon, LoadingState, PaymentStatus, VietQrPayment, qrPngBlob } from '@mnd-market/ui';
+// awaiting payment then loads its instructions (R13, provisional). Reached from checkout (ADR-006 D7) and
+// from the order detail (E02-T10), which it links back to. Both routes need the buyer's session (D6).
+import { ErrorKind, PaymentView, SessionStatus, needsPaymentInstructions, paymentViewFor, useOrder, usePaymentInstructions, useSessionStore } from '@mnd-market/shared-logic';
+import { CashPayment, ErrorState, Icon, LoadingState, PaymentStatus, VietQrPayment, qrPngBlob } from '@mnd-market/ui';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { usePageTitle } from '../app/use-page-title.js';
-
-const needsSignIn = (error) => error?.kind === ErrorKind.UNAUTHORIZED || error?.kind === ErrorKind.FORBIDDEN;
+import { HomeLink, OrderNotFound, SignInRequired, needsSignIn, orderPath, orderPaymentPath } from './order-states.jsx';
 
 export function OrderPaymentPage() {
   usePageTitle('Thanh toán đơn hàng');
@@ -26,7 +15,7 @@ export function OrderPaymentPage() {
   const order = useOrder(orderId);
 
   let body;
-  if (status !== SessionStatus.SIGNED_IN || needsSignIn(order.error)) body = <SignInRequired orderId={orderId} />;
+  if (status !== SessionStatus.SIGNED_IN || needsSignIn(order.error)) body = <SignInRequired returnTo={orderPaymentPath(orderId)} />;
   else if (order.isPending) body = <LoadingState label="Đang tải đơn hàng…" />;
   else if (order.error?.kind === ErrorKind.NOT_FOUND || (order.isSuccess && !order.data)) body = <OrderNotFound />;
   else if (order.error) body = <ErrorState error={order.error} onRetry={() => order.refetch()} />;
@@ -39,6 +28,12 @@ export function OrderPaymentPage() {
       </h1>
       {order.data?.displayId && <p className="order-payment-page__order">Đơn hàng #{order.data.displayId}</p>}
       {body}
+      {order.data && (
+        <Link to={orderPath(order.data.id)} className="order-payment-page__details">
+          Xem chi tiết đơn hàng
+          <Icon name="chevron-right" />
+        </Link>
+      )}
     </section>
   );
 }
@@ -59,7 +54,7 @@ function OrderPayment({ order, onRefresh }) {
   );
 
   if (wanted && instructions.isPending) return <LoadingState label="Đang tải thông tin chuyển khoản…" />;
-  if (wanted && needsSignIn(instructions.error)) return <SignInRequired orderId={order.id} />;
+  if (wanted && needsSignIn(instructions.error)) return <SignInRequired returnTo={orderPaymentPath(order.id)} />;
   // A 404 for a VietQR order means the instructions are not there yet; other failures are shown by kind.
   if (wanted && instructions.error && instructions.error.kind !== ErrorKind.NOT_FOUND) return <ErrorState error={instructions.error} onRetry={refresh} />;
 
@@ -95,31 +90,4 @@ function downloadBlob(blob, filename) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
-}
-
-function SignInRequired({ orderId }) {
-  return (
-    <EmptyState
-      icon="account-circle-outline"
-      title="Đăng nhập để xem đơn hàng"
-      description="Đơn hàng được lưu trong tài khoản của bạn."
-      action={
-        <Link to={signInPath(`/orders/${encodeURIComponent(orderId)}/payment`)} className="button button--primary">
-          Đăng nhập
-        </Link>
-      }
-    />
-  );
-}
-
-function OrderNotFound() {
-  return <EmptyState icon="receipt-text-outline" title="Không tìm thấy đơn hàng" description="Đơn hàng không có trong tài khoản của bạn." action={<HomeLink />} />;
-}
-
-function HomeLink() {
-  return (
-    <Link to="/" className="button button--secondary">
-      Về trang chủ
-    </Link>
-  );
 }

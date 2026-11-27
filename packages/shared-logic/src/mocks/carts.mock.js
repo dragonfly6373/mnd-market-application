@@ -145,7 +145,15 @@ export function cartRoutes({ now = () => new Date(), orders = null } = {}) {
       if (body?.sessionId !== cart.attempt.sessionId) return failure(404, 'sessionNotInCheckout', 'Payment session not found');
       cart.orderId = `order_mock_${cart.id.slice(10)}`;
       cart.completedAt = new Date(0).toISOString();
-      orders?.record({ id: cart.orderId, storeId: cart.storeId, providerId: cart.attempt.providerId, total: cart.attempt.total, fulfillmentMode: cart.fulfillment.mode === 'PICKUP' ? 'PICKUP' : 'DELIVERY' });
+      orders?.record({
+        id: cart.orderId,
+        storeId: cart.storeId,
+        providerId: cart.attempt.providerId,
+        total: cart.attempt.total,
+        fulfillmentMode: cart.fulfillment.mode === 'PICKUP' ? 'PICKUP' : 'DELIVERY',
+        lines: cart.lines.map(({ variantId, quantity }) => ({ variantId, quantity })),
+        address: cart.fulfillment.address,
+      });
       return result(false);
     }),
     'POST /carts/:cartId/line-items': withKey((request) => {

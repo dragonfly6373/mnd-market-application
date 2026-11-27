@@ -3,6 +3,8 @@
 //   2026-11-26): `{ id, storeId, clusterId, name, locationLabel, fulfillmentModes, todayHours { opening,
 //   closing }, operatingNow }`, served for a verified or suspended stall (a suspended one is never operating)
 //   and `404` otherwise. `clusterId` is backend ADR-051 D5 (the answer to R8).
+// - By store: `GET /local-market/stalls?storeId=` (same profile; `404` for a store that is not a stall; built by
+//   E19-T04; backend ADR-048 D9), to name the stall of a buyer's order (E02-T10).
 // - Products: the cluster listings filtered by `stallId` (listings/listings.js; backend ADR-051, built).
 // - `dineIn {available, seats}` and `deliveryNote` follow backend ADR-062 D3 (the answer to R14; built by
 //   E19-T14, approved 2026-11-27): information only, shown on the stall page (ADR-008 D2, E02-T17).
@@ -124,6 +126,14 @@ export function toStallProfile(raw) {
 
 export async function fetchStall(apiClient, stallId, { signal } = {}) {
   const { data } = await apiClient.get(`/local-market/stalls/${encodeURIComponent(stallId)}`, { signal });
+  return toStallProfile(data);
+}
+
+/** The stall profile looked up by its store, cached apart from the profile by stall ID. */
+export const stallByStoreKey = (storeId) => [...stallKeys.all, 'by-store', storeId];
+
+export async function fetchStallByStore(apiClient, storeId, { signal } = {}) {
+  const { data } = await apiClient.get('/local-market/stalls', { query: { storeId }, signal });
   return toStallProfile(data);
 }
 

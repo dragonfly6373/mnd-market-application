@@ -1,0 +1,45 @@
+// One of the buyer's orders (Storefront SAD §4 J7; E02-T10; ADR-003 D5): status, stall (by store), lines,
+// total, how it is received, and when it was placed. A VietQR order awaiting payment links to its
+// instructions (ADR-007). There is no cancel button. Needs the buyer's session.
+import { SessionStatus, needsPaymentInstructions, useOrderDetail, useSessionStore } from '@mnd-market/shared-logic';
+import { ErrorState, Icon, LoadingState, OrderDetail } from '@mnd-market/ui';
+import { Link, useParams } from 'react-router';
+import { usePageTitle } from '../app/use-page-title.js';
+import { useUnknownStatusWarning } from '../app/use-unknown-status-warning.js';
+import { OrderNotFound, SignInRequired, needsSignIn, orderPath, orderPaymentPath } from './order-states.jsx';
+
+export function OrderDetailPage() {
+  usePageTitle('Chi tiết đơn hàng');
+  const { orderId } = useParams();
+  const status = useSessionStore((s) => s.status);
+  const { order, stall, notFound } = useOrderDetail(orderId);
+  useUnknownStatusWarning(order.data ? [order.data.buyerStatus] : []);
+
+  let body;
+  if (status !== SessionStatus.SIGNED_IN || needsSignIn(order.error)) body = <SignInRequired returnTo={orderPath(orderId)} />;
+  else if (order.isPending) body = <LoadingState label="Đang tải đơn hàng…" />;
+  else if (notFound) body = <OrderNotFound />;
+  else if (order.error) body = <ErrorState error={order.error} onRetry={() => order.refetch()} />;
+  else {
+    const payment = needsPaymentInstructions(order.data) ? (
+      <Link to={orderPaymentPath(order.data.id)} className="button button--primary">
+        <Icon name="qrcode" />
+        Xem thông tin chuyển khoản
+      </Link>
+    ) : null;
+    body = <OrderDetail order={order.data} stall={stall} paymentAction={payment} />;
+  }
+
+  return (
+    <section className="page order-detail-page" aria-labelledby="order-detail-title">
+      <Link to="/orders" className="page__back">
+        <Icon name="chevron-left" />
+        Đơn hàng của tôi
+      </Link>
+      <h1 id="order-detail-title" className="page__title">
+        {order.data?.displayId ? `Đơn hàng #${order.data.displayId}` : 'Chi tiết đơn hàng'}
+      </h1>
+      {body}
+    </section>
+  );
+}

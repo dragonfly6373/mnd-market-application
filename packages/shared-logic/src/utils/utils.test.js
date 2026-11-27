@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDistance, formatVnd } from './format.js';
+import { formatDistance, formatMarketDateTime, formatVnd } from './format.js';
 import { TimeSlotCode, getTimeSlot, toMarketTime } from './time-slot.js';
 
 const NBSP = ' ';
@@ -77,5 +77,17 @@ describe('formatDistance', () => {
     expect(formatDistance(1000)).toBe('1 km');
     expect(formatDistance(1234)).toBe('1,2 km');
     for (const bad of [-1, NaN, Infinity, '12', null, undefined]) expect(formatDistance(bad)).toBe('');
+  });
+});
+
+describe('formatMarketDateTime', () => {
+  it('shows an instant as market time, whatever its offset', () => {
+    expect(formatMarketDateTime('2026-11-23T05:30:00Z')).toBe('12:30 23/11/2026');
+    expect(formatMarketDateTime('2026-11-23T23:05:00+07:00')).toBe('23:05 23/11/2026');
+    expect(formatMarketDateTime('2026-11-23T17:30:00Z')).toBe('00:30 24/11/2026');
+  });
+
+  it('returns an empty string for anything that is not an instant', () => {
+    for (const value of [null, undefined, '', 'yesterday', 1764000000000]) expect(formatMarketDateTime(value)).toBe('');
   });
 });

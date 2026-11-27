@@ -1,7 +1,7 @@
-// Mock of the public stall profile `GET /local-market/stalls/{stallId}` (backend Local Market SAD §8; built
-// by E19-T04, approved 2026-11-26), for development without a backend. The shape follows the built profile
-// `{ id, storeId, clusterId, name, locationLabel, fulfillmentModes, todayHours, operatingNow }`; see
-// stalls/stalls.js toStallProfile(). How the backend joins block and unit into `locationLabel` is not
+// Mock of the public stall profile `GET /local-market/stalls/{stallId}` and `GET /local-market/stalls?storeId=`
+// (backend Local Market SAD §8; built by E19-T04, approved 2026-11-26), for development without a backend.
+// The shape follows the built profile `{ id, storeId, clusterId, name, locationLabel, fulfillmentModes,
+// todayHours, operatingNow }`; see stalls/stalls.js toStallProfile(). How the backend joins block and unit into `locationLabel` is not
 // documented, so the mock joins them with a comma. "Operating now" uses the stall's default hours (Local
 // Market SAD §5, fees off).
 // `dineIn` and `deliveryNote` follow backend ADR-062 D3 (built by E19-T14): a stall without the setting has
@@ -60,6 +60,13 @@ export function toMockStallProfile(stall, at) {
  */
 export function stallRoutes({ stalls = MOCK_STALLS, now = () => new Date() } = {}) {
   return {
+    // By store, for a buyer's order (E19-T04; backend ADR-048 D9): `400` without `storeId`, `404` for a store that is not a stall.
+    'GET /local-market/stalls': withKey(({ query }) => {
+      const storeId = query.get('storeId');
+      if (!storeId) return failure(400, 'VALIDATION', 'storeId is required');
+      const stall = stalls.find((s) => s.storeId === storeId);
+      return stall ? { body: envelope(toMockStallProfile(stall, toMarketTime(now()))) } : failure(404, 'NOT_FOUND', 'Stall not found');
+    }),
     'GET /local-market/stalls/:stallId': withKey(({ params }) => {
       const stall = stalls.find((s) => s.id === params.stallId);
       return stall ? { body: envelope(toMockStallProfile(stall, toMarketTime(now()))) } : failure(404, 'NOT_FOUND', 'Stall not found');

@@ -2,8 +2,9 @@
 // screen below the tablet breakpoint and in the header from it. E02 adds the cart, orders, and account items.
 // The header shows the selected cluster and links to the picker (E02-T01), and the shell re-reads that
 // cluster once per start, so one the backend no longer returns is cleared. The account entry (E02-T05,
-// ADR-004 D8) signs in or out; it never shows the buyer's name, email, or phone.
-import { SessionStatus, signInPath, useCart, useClusterStore, useGuestCartClaim, useSelectedClusterCheck, useSessionStore } from '@mnd-market/shared-logic';
+// ADR-004 D8) signs in or out and, signed in, opens "Đơn hàng của tôi" (E02-T10); it never shows the buyer's
+// name, email, or phone. Every order query is dropped when the session changes (useOrderCacheReset).
+import { SessionStatus, signInPath, useCart, useClusterStore, useGuestCartClaim, useOrderCacheReset, useSelectedClusterCheck, useSessionStore } from '@mnd-market/shared-logic';
 import { Icon } from '@mnd-market/ui';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
@@ -30,6 +31,7 @@ function CartCount({ count }) {
 export function AppLayout() {
   useSelectedClusterCheck();
   useGuestCartClaim();
+  useOrderCacheReset();
   const cartCount = useCartCount();
   const clusterName = useClusterStore((state) => state.cluster?.name ?? null);
   return (
@@ -77,6 +79,8 @@ export function AppLayout() {
 }
 
 const here = (location) => `${location.pathname}${location.search}`;
+/** Closes the account menu after a choice, as a native menu would. */
+const closeMenu = (event) => event.currentTarget.closest('details')?.removeAttribute('open');
 
 /** "Đăng nhập" when signed out; "Tài khoản" with "Đăng xuất" when signed in (memory only, ADR-004 D5). */
 function AccountEntry() {
@@ -90,6 +94,10 @@ function AccountEntry() {
           <span className="app-account__label">Tài khoản</span>
         </summary>
         <div className="app-account__menu">
+          <Link to="/orders" className="app-account__item" onClick={closeMenu}>
+            <Icon name="receipt-text-outline" />
+            Đơn hàng của tôi
+          </Link>
           <button type="button" className="button button--secondary" onClick={() => useSessionStore.getState().signOut()}>
             Đăng xuất
           </button>

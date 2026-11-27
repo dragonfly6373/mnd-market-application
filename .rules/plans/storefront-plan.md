@@ -65,7 +65,7 @@ Phase C (each waits for its backend tasks): E02-T09 (E02-T25), E02-T10 (E08-T06-
 
 ### Phase C: Waits for backend tasks (briefs written when the phase opens)
 - [ ] E02-T09: Zalo Mini App sign-in and Mini App checkout (backend E02-T25, E06-T13; R6).
-- [ ] E02-T10: My orders and buyer status wording (backend E08-T06-B).
+- [x] E02-T10: My orders and buyer status wording (backend E08-T06-B).
 - [ ] E02-T11: Contact via Zalo (backend E19-T11).
 - [ ] E02-T12: Order notifications by Web Push on the web (backend E15-T04, E15-T08, E08-T16).
 - [ ] E02-T15: Mini App clusters nearest first from a Zalo location token (backend E02-T28, E19-T12; ADR-054). Added 2026-11-24.

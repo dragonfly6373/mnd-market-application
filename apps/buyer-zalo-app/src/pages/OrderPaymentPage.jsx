@@ -1,12 +1,13 @@
 // Payment instructions in the Mini App (Storefront SAD §4 J6; ADR-007 D8; E02-T09), as on the web: the order is
 // read first; a VietQR order awaiting payment then loads its instructions (R13, provisional). Reached from
-// checkout (ADR-006 D7). It needs the buyer's session (D6). The QR is saved to the gallery through ZMP (D4).
+// checkout (ADR-006 D7) and from the order detail (E02-T29), which it links back to. It needs the buyer's
+// session (D6). The QR is saved to the gallery through ZMP (D4).
 import { ErrorKind, PaymentView, SessionStatus, needsPaymentInstructions, paymentViewFor, useOrder, usePaymentInstructions, useSessionStore } from '@mnd-market/shared-logic';
 import { CashPayment, ErrorState, Icon, LoadingState, PaymentStatus, VietQrPayment, qrPngBlob } from '@mnd-market/ui';
 import { useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { useZalo } from '../app/zalo.js';
-import { HomeLink, OrderNotFound, SignInRequired, needsSignIn, orderPaymentPath } from './order-states.jsx';
+import { HomeLink, OrderNotFound, SignInRequired, needsSignIn, orderPath, orderPaymentPath } from './order-states.jsx';
 
 export function OrderPaymentPage() {
   const { orderId } = useParams();
@@ -27,6 +28,12 @@ export function OrderPaymentPage() {
       </h1>
       {order.data?.displayId && <p className="order-payment-page__order">Đơn hàng #{order.data.displayId}</p>}
       {body}
+      {order.data && (
+        <Link to={orderPath(order.data.id)} className="order-payment-page__details">
+          Xem chi tiết đơn hàng
+          <Icon name="chevron-right" />
+        </Link>
+      )}
     </section>
   );
 }

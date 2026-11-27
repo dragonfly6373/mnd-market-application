@@ -1,6 +1,6 @@
 # Master Roadmap
 
-**Last Updated:** 2026-11-27 (R19 sent; E02-T10 approved; E02-T23 approved, ADR-011 approved; E02-T09 approved, ADR-012 approved, R20 sent).
+**Last Updated:** 2026-11-27 (R19 sent; E02-T10 approved; E02-T23 approved, ADR-011 approved; E02-T09 approved, ADR-012 approved, R20 sent; E02-T29 approved).
 
 ## Epic Index
 

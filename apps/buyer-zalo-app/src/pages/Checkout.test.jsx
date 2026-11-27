@@ -74,8 +74,8 @@ describe('buyer-zalo-app checkout (E02-T09)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Thanh toán đơn hàng' })).toBeTruthy();
     expect(await screen.findByRole('img', { name: /^Mã VietQR chuyển khoản/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Lưu ảnh mã QR' })).toBeTruthy();
-    // The Mini App has no order detail yet (J7 is excluded).
-    expect(screen.queryByRole('link', { name: /Xem chi tiết đơn hàng/ })).toBeNull();
+    // The order detail (E02-T29) is one tap away.
+    expect(screen.getByRole('link', { name: /Xem chi tiết đơn hàng/ }).getAttribute('href')).toMatch(/^\/zapps\/42\/orders\/order_mock_\d+$/);
     expect(router.state.location.pathname).toMatch(/^\/zapps\/42\/orders\/order_mock_\d+\/payment$/);
     expect(calls.filter((c) => c.path.endsWith('/checkout') && c.method === 'POST').map((c) => c.body)).toEqual([{ providerId: 'vietqr_direct' }, { providerId: 'vietqr_direct' }]);
     expect(calls.filter((c) => c.path.endsWith('/checkout/complete'))).toHaveLength(1);

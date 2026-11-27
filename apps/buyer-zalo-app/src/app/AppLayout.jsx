@@ -3,7 +3,7 @@
 // the bottom navigation. The shell re-reads the selected cluster once per start, so one the backend no longer
 // returns is cleared (E02-T01); it claims guest carts at sign-in (ADR-005 D5) and keeps the session alive
 // (ADR-012 D4).
-import { SessionStatus, forgetZaloDevice, signInPath, useCart, useGuestCartClaim, useSelectedClusterCheck, useSessionStore, useZaloSessionRenewal } from '@mnd-market/shared-logic';
+import { SessionStatus, forgetZaloDevice, signInPath, useCart, useGuestCartClaim, useOrderCacheReset, useSelectedClusterCheck, useSessionStore, useZaloSessionRenewal } from '@mnd-market/shared-logic';
 import { Icon } from '@mnd-market/ui';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { useZalo } from './zalo.js';
@@ -39,7 +39,7 @@ function signOut(event) {
   useSessionStore.getState().signOut();
 }
 
-/** "Đăng nhập" when signed out; "Tài khoản" with "Đăng xuất" when signed in (ADR-012 D1). */
+/** "Đăng nhập" when signed out; "Tài khoản" with "Đơn hàng của tôi" and "Đăng xuất" when signed in (ADR-012 D1). */
 function AccountEntry() {
   const status = useSessionStore((state) => state.status);
   const location = useLocation();
@@ -51,6 +51,10 @@ function AccountEntry() {
           <span>Tài khoản</span>
         </summary>
         <div className="app-account__menu">
+          <Link to="/orders" className="app-account__item" onClick={closeMenu}>
+            <Icon name="receipt-text-outline" />
+            Đơn hàng của tôi
+          </Link>
           <button type="button" className="button button--secondary" onClick={signOut}>
             Đăng xuất
           </button>
@@ -85,6 +89,8 @@ function ExpiredNotice() {
 export function AppLayout() {
   useSelectedClusterCheck();
   useGuestCartClaim();
+  // Every order query (with the buyer's address and the payee) is dropped when the session changes (E02-T29).
+  useOrderCacheReset();
   const { renewing } = useZaloSessionRenewal(useZalo());
   const expired = useSessionStore((state) => state.status === SessionStatus.EXPIRED);
   const cartCount = useCartCount();

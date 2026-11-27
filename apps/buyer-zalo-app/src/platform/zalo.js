@@ -1,5 +1,5 @@
 // Zalo platform bindings (Storefront SAD §2, §3). Everything that depends on running inside Zalo lives here.
-import { nativeStorage } from 'zmp-sdk/apis';
+import { getAccessToken, getPhoneNumber, nativeStorage, saveImageToGallery } from 'zmp-sdk/apis';
 
 // The Zalo environments, besides a production build, that serve the app under /zapps/<APP_ID>
 // (the same rule as zmp-ui's ZMPRouter, which this app does not use: ADR-001 D12).
@@ -33,3 +33,30 @@ export function selectStorage(native = nativeStorage) {
     return undefined;
   }
 }
+
+const dataUrlOf = (blob) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+
+/**
+ * What the app asks of Zalo, for pages through useZalo() (tests pass a fake):
+ * - the Zalo half of sign-in, for shared-logic's signInWithZalo() (ADR-012; Zalo reference §2, §3). The tokens
+ *   are passed straight on and never kept. `getPhoneToken()` shows Zalo's consent sheet; it resolves to null
+ *   when Zalo gives no token (outside Zalo), and rejects when the buyer declines;
+ * - `saveImage(blob)`: the VietQR PNG into the phone's gallery (ADR-007 D4: "the Mini App's save goes
+ *   through ZMP").
+ */
+export const zaloBinding = Object.freeze({
+  getAccessToken: () => getAccessToken(),
+  async getPhoneToken() {
+    const result = await getPhoneNumber();
+    return typeof result?.token === 'string' && result.token !== '' ? result.token : null;
+  },
+  async saveImage(blob) {
+    await saveImageToGallery({ imageBase64Data: await dataUrlOf(blob) });
+  },
+});

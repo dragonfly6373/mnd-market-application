@@ -25,6 +25,15 @@ export const useSessionStore = create((set, get) => ({
     if (get().status === SessionStatus.SIGNED_IN) set({ customerId });
   },
 
+  /**
+   * A renewed session for the same buyer (the Mini App's silent renewal, ADR-012 D4): replaces the token and
+   * keeps the customer ID, so nothing in between looks signed out. Ignored unless signed in.
+   */
+  renew(accessToken) {
+    if (typeof accessToken !== 'string' || accessToken === '') throw new TypeError('accessToken must be a non-empty string');
+    if (get().status === SessionStatus.SIGNED_IN) set({ accessToken });
+  },
+
   signOut() {
     set({ accessToken: null, status: SessionStatus.ANONYMOUS, customerId: null });
   },

@@ -60,7 +60,7 @@ Order: E02-T13 first, then T01 → T07. E02-T14 can run at any point before T08.
   - Confirm the Mini App origin (R6) on a device.
 
 ### Phase C (each waits for its backend tasks)
-- [ ] **E02-T09: Zalo Mini App sign-in and checkout (J8, J5–J6 in Zalo).**
+- [x] **E02-T09: Zalo Mini App sign-in and checkout (J8, J5–J6 in Zalo).** [Brief](completed/E02-T09-zalo-sign-in-checkout.md) (approved 2026-11-27; ADR-012; behind a provisional mock until backend E02-T25 and R20, user decision).
   - Sign-in: `getAccessToken()` plus an optional `getPhoneNumber()`, then `POST /auth/zalo-mini-app`, then `POST /me/customer`.
   - An `accountLinkAvailable` notice.
   - Turns on checkout and payment in the Mini App.

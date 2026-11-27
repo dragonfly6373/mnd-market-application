@@ -1,0 +1,76 @@
+// Payment instructions in the Mini App (Storefront SAD §4 J6; ADR-007 D8; E02-T09), as on the web: the order is
+// read first; a VietQR order awaiting payment then loads its instructions (R13, provisional). Reached from
+// checkout (ADR-006 D7). It needs the buyer's session (D6). The QR is saved to the gallery through ZMP (D4).
+import { ErrorKind, PaymentView, SessionStatus, needsPaymentInstructions, paymentViewFor, useOrder, usePaymentInstructions, useSessionStore } from '@mnd-market/shared-logic';
+import { CashPayment, ErrorState, Icon, LoadingState, PaymentStatus, VietQrPayment, qrPngBlob } from '@mnd-market/ui';
+import { useState } from 'react';
+import { useParams } from 'react-router';
+import { useZalo } from '../app/zalo.js';
+import { HomeLink, OrderNotFound, SignInRequired, needsSignIn, orderPaymentPath } from './order-states.jsx';
+
+export function OrderPaymentPage() {
+  const { orderId } = useParams();
+  const status = useSessionStore((s) => s.status);
+  const order = useOrder(orderId);
+
+  let body;
+  if (status !== SessionStatus.SIGNED_IN || needsSignIn(order.error)) body = <SignInRequired returnTo={orderPaymentPath(orderId)} />;
+  else if (order.isPending) body = <LoadingState label="Đang tải đơn hàng…" />;
+  else if (order.error?.kind === ErrorKind.NOT_FOUND || (order.isSuccess && !order.data)) body = <OrderNotFound />;
+  else if (order.error) body = <ErrorState error={order.error} onRetry={() => order.refetch()} />;
+  else body = <OrderPayment order={order.data} onRefresh={() => order.refetch()} />;
+
+  return (
+    <section className="page order-payment-page" aria-labelledby="order-payment-title">
+      <h1 id="order-payment-title" className="page__title">
+        Thanh toán đơn hàng
+      </h1>
+      {order.data?.displayId && <p className="order-payment-page__order">Đơn hàng #{order.data.displayId}</p>}
+      {body}
+    </section>
+  );
+}
+
+function OrderPayment({ order, onRefresh }) {
+  const zalo = useZalo();
+  const wanted = needsPaymentInstructions(order);
+  const instructions = usePaymentInstructions(order.id, { enabled: wanted });
+  const [saveFailed, setSaveFailed] = useState(false);
+  const refresh = () => {
+    onRefresh();
+    if (wanted) instructions.refetch();
+  };
+  const checkAgain = (
+    <button type="button" className="button button--secondary" onClick={refresh}>
+      <Icon name="refresh" />
+      Kiểm tra lại
+    </button>
+  );
+
+  if (wanted && instructions.isPending) return <LoadingState label="Đang tải thông tin chuyển khoản…" />;
+  if (wanted && needsSignIn(instructions.error)) return <SignInRequired returnTo={orderPaymentPath(order.id)} />;
+  // A 404 for a VietQR order means the instructions are not there yet; other failures are shown by kind.
+  if (wanted && instructions.error && instructions.error.kind !== ErrorKind.NOT_FOUND) return <ErrorState error={instructions.error} onRetry={refresh} />;
+
+  const view = paymentViewFor(order, wanted ? (instructions.data ?? null) : undefined);
+  switch (view) {
+    case PaymentView.VIETQR: {
+      const save = async () => {
+        setSaveFailed(false);
+        try {
+          await zalo.saveImage(await qrPngBlob(instructions.data.qrPayload));
+        } catch {
+          setSaveFailed(true);
+        }
+      };
+      return <VietQrPayment instructions={instructions.data} onSaveQr={save} saveFailed={saveFailed} />;
+    }
+    case PaymentView.CASH:
+      return <CashPayment total={order.total} fulfillmentMode={order.fulfillmentMode} />;
+    case PaymentView.CAPTURED:
+    case PaymentView.CANCELED:
+      return <PaymentStatus view={view} action={<HomeLink />} />;
+    default:
+      return <PaymentStatus view={view} action={checkAgain} />;
+  }
+}

@@ -1,0 +1,113 @@
+import { createQueryClient, createStorefrontApiClient, toClusterSummary, useCartStore, useClusterStore, useSessionStore } from '@mnd-market/shared-logic';
+import { MOCK_CLUSTERS, createStorefrontMockFetch } from '@mnd-market/shared-logic/mocks';
+import { axeViolations } from '@mnd-market/ui/testing';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../app/App.jsx';
+import { routes } from '../app/routes.jsx';
+
+// Checkout and payment in the Mini App (E02-T09; ADR-006, ADR-007, ADR-011, ADR-012 D1) against the mock: built
+// prepare and completion; provisional R12 details, E07-T19 rules, R13 instructions, and the Zalo sign-in
+// (backend E02-T25). 12:30: the lunch stall (delivery only) is open. Unlike the web, sign-in never leaves the app.
+const LUNCH = new Date('2026-11-23T12:30:00+07:00');
+
+function zaloBinding() {
+  return { getAccessToken: vi.fn(async () => 'zat_lan'), getPhoneToken: vi.fn(async () => 'pht_900000123'), saveImage: vi.fn(async () => {}) };
+}
+
+function renderAt(path, { mock = createStorefrontMockFetch({ now: () => LUNCH }), zalo = zaloBinding() } = {}) {
+  const calls = [];
+  const fetchImpl = vi.fn(async (url, init) => {
+    calls.push({ method: init.method ?? 'GET', path: new URL(String(url), 'http://x').pathname, body: init.body ? JSON.parse(init.body) : null });
+    return mock(url, init);
+  });
+  const router = createMemoryRouter(routes, { initialEntries: [`/zapps/42${path}`], basename: '/zapps/42' });
+  const view = render(
+    <App router={router} queryClient={createQueryClient({ queries: { retryDelay: 0 } })} apiClient={createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl })} zalo={zalo} />,
+  );
+  return { ...view, router, calls, zalo };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(LUNCH);
+  localStorage.clear();
+  useCartStore.setState(useCartStore.getInitialState(), true);
+  useSessionStore.setState(useSessionStore.getInitialState(), true);
+  useClusterStore.setState(useClusterStore.getInitialState(), true);
+  useClusterStore.getState().selectCluster(toClusterSummary(MOCK_CLUSTERS[0]));
+});
+
+afterEach(() => vi.useRealTimers());
+
+describe('buyer-zalo-app checkout (E02-T09)', () => {
+  it('as a guest: "Đặt hàng" → sign in with Zalo on 403 → back on the filled form → one order → VietQR instructions', async () => {
+    const user = userEvent.setup();
+    const { router, calls, container, zalo } = renderAt('/stalls/stl_mock_lunch');
+    await user.click(await screen.findByRole('button', { name: 'Thêm Cơm gà xối mỡ vào giỏ' }));
+    await user.click(await screen.findByRole('link', { name: /^Giỏ hàng/ }));
+    await user.click(await screen.findByRole('link', { name: 'Đặt hàng' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Đặt hàng' })).toBeTruthy();
+    await user.type(await screen.findByRole('textbox', { name: 'Block hoặc toà nhà' }), 'Block B1');
+    await user.type(screen.getByRole('textbox', { name: 'Số căn hộ' }), '12.03');
+    await user.click(screen.getByRole('radio', { name: 'Chuyển khoản VietQR' }));
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Đặt hàng' }));
+
+    // 403 signInRequired: the Mini App's own sign-in page, with the way back.
+    expect(await screen.findByText('Đăng nhập để đặt món. Giỏ hàng và thông tin nhận món của bạn được giữ lại.')).toBeTruthy();
+    expect(router.state.location).toMatchObject({ pathname: '/zapps/42/sign-in', search: '?returnTo=%2Fcheckout%3Fpayment%3Dvietqr_direct' });
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục với Zalo' }));
+
+    // Signed in, the guest cart claimed, and the form filled again from the backend cart; nothing submitted.
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Block hoặc toà nhà' }).value).toBe('Block B1'));
+    await waitFor(() => expect(useCartStore.getState().entryFor('stl_mock_lunch')?.guestToken).toBeNull());
+    expect(screen.getByRole('textbox', { name: 'Số căn hộ' }).value).toBe('12.03');
+    expect(screen.getByRole('radio', { name: 'Chuyển khoản VietQR' }).checked).toBe(true);
+    expect(zalo.getPhoneToken).toHaveBeenCalledOnce();
+    expect(calls.filter((c) => c.path.endsWith('/checkout/complete'))).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'Đặt hàng' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Thanh toán đơn hàng' })).toBeTruthy();
+    expect(await screen.findByRole('img', { name: /^Mã VietQR chuyển khoản/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Lưu ảnh mã QR' })).toBeTruthy();
+    // The Mini App has no order detail yet (J7 is excluded).
+    expect(screen.queryByRole('link', { name: /Xem chi tiết đơn hàng/ })).toBeNull();
+    expect(router.state.location.pathname).toMatch(/^\/zapps\/42\/orders\/order_mock_\d+\/payment$/);
+    expect(calls.filter((c) => c.path.endsWith('/checkout') && c.method === 'POST').map((c) => c.body)).toEqual([{ providerId: 'vietqr_direct' }, { providerId: 'vietqr_direct' }]);
+    expect(calls.filter((c) => c.path.endsWith('/checkout/complete'))).toHaveLength(1);
+    // The address is not kept on the device; only the device token, cluster and carts are.
+    expect(JSON.stringify({ ...localStorage })).not.toMatch(/Block B1|12\.03/);
+  });
+
+  it('cash: the order shows cash instructions', async () => {
+    const user = userEvent.setup();
+    useSessionStore.getState().signIn('ses_test');
+    useSessionStore.getState().setCustomerId('cus_1');
+    renderAt('/stalls/stl_mock_lunch');
+    await user.click(await screen.findByRole('button', { name: 'Thêm Cơm gà xối mỡ vào giỏ' }));
+    await user.click(await screen.findByRole('link', { name: /^Giỏ hàng/ }));
+    await user.click(await screen.findByRole('link', { name: 'Đặt hàng' }));
+    await user.type(await screen.findByRole('textbox', { name: 'Block hoặc toà nhà' }), 'Block B1');
+    await user.type(screen.getByRole('textbox', { name: 'Số căn hộ' }), '12.03');
+    await user.click(screen.getByRole('radio', { name: 'Tiền mặt khi nhận hàng' }));
+    await user.click(screen.getByRole('button', { name: 'Đặt hàng' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Thanh toán đơn hàng' })).toBeTruthy();
+    expect(await screen.findByText(/tiền mặt/i)).toBeTruthy();
+  });
+
+  it('offers only the cart’s payment methods (ADR-011)', async () => {
+    const user = userEvent.setup();
+    useSessionStore.getState().signIn('ses_test');
+    useSessionStore.getState().setCustomerId('cus_1');
+    renderAt('/stalls/stl_mock_lunch', { mock: createStorefrontMockFetch({ now: () => LUNCH, paymentMethods: [] }) });
+    await user.click(await screen.findByRole('button', { name: 'Thêm Cơm gà xối mỡ vào giỏ' }));
+    await user.click(await screen.findByRole('link', { name: /^Giỏ hàng/ }));
+    await user.click(await screen.findByRole('link', { name: 'Đặt hàng' }));
+    expect(await screen.findByText('Gian hàng chưa nhận thanh toán lúc này. Vui lòng quay lại sau.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Đặt hàng' }).disabled).toBe(true);
+  });
+});

@@ -1,4 +1,5 @@
-// Mini App shell layout (AppLayout.jsx). Zalo draws the top bar; the navigation is always a bottom bar.
+// Mini App shell layout (AppLayout.jsx). Zalo draws the top bar; a slim account bar sits below it (ADR-012 D1);
+// the navigation is always a bottom bar.
 .app-shell {
   --app-nav-height: calc(var(--touch-target) + var(--space-3));
 
@@ -30,7 +31,9 @@
 
 .home,
 .stall-page,
-.cart-page {
+.cart-page,
+.checkout-page,
+.order-payment-page {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -110,4 +113,148 @@
   font-weight: var(--font-weight-bold);
   line-height: 1.25rem;
   text-align: center;
+}
+
+// The account bar (ADR-012 D1): only the account entry, right-aligned, under Zalo's own top bar.
+.app-bar {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  max-width: var(--content-max-width);
+  margin-inline: auto;
+  padding: var(--space-1) var(--gutter) 0;
+}
+
+.app-account {
+  position: relative;
+}
+
+.app-account__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-pill);
+  color: var(--color-primary-strong);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+  cursor: pointer;
+  list-style: none;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  .mdi {
+    font-size: var(--font-size-xl);
+  }
+}
+
+.app-account__menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: var(--layer-nav);
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.app-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  width: min(var(--content-max-width), 100% - 2 * var(--gutter));
+  margin: var(--space-2) auto 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-warning);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-warning);
+
+  a {
+    color: var(--color-primary-strong);
+  }
+}
+
+.app-notice__close {
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+// Sign-in (ADR-012).
+.sign-in__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.sign-in__notice {
+  display: flex;
+  gap: var(--space-2);
+  color: var(--color-warning);
+}
+
+.sign-in__hint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.sign-in__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+// Checkout and payment (E02-T09), as on the web.
+.order-payment-page {
+  max-width: 36rem;
+}
+
+.order-payment-page__order {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.cart-page__checkout {
+  align-self: stretch;
+}
+
+.checkout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.checkout__summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.checkout__notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-warning);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
 }

@@ -3,6 +3,7 @@
 // builds never contain it. Each route module is a `*.mock.js` file; its header says which of its routes
 // follow a built backend contract and which are still provisional.
 import { createMockFetch } from '@mnd-market/api-client/mock-fetch';
+import { authRoutes } from './auth.mock.js';
 import { MOCK_CLUSTERS, clusterRoutes } from './clusters.mock.js';
 import { listingRoutes } from './listings.mock.js';
 import { stallRoutes } from './stalls.mock.js';
@@ -10,6 +11,7 @@ import { cartRoutes } from './carts.mock.js';
 import { createOrderBook, orderRoutes } from './orders.mock.js';
 
 export { MOCK_CLUSTERS, clusterRoutes } from './clusters.mock.js';
+export { MOCK_TAKEN_PHONE_TOKEN, authRoutes } from './auth.mock.js';
 export { MOCK_CATEGORIES, MOCK_STALLS, MOCK_VARIANTS, listingRoutes, fold } from './listings.mock.js';
 export { MOCK_PHOTO_ORIGIN, MOCK_STALL_PHOTOS, stallRoutes, toMockStallProfile } from './stalls.mock.js';
 export { cartRoutes } from './carts.mock.js';
@@ -22,5 +24,5 @@ export { MOCK_PAYEE, createOrderBook, crc16, orderRoutes, vietQrPayload } from '
  */
 export function createStorefrontMockFetch({ baseUrl = '/api', clusters = MOCK_CLUSTERS, categories, now, paymentMethods } = {}) {
   const book = createOrderBook();
-  return createMockFetch({ baseUrl, routes: { ...clusterRoutes({ clusters }), ...listingRoutes({ clusters, categories, now }), ...stallRoutes({ now }), ...cartRoutes({ now, orders: book, paymentMethods }), ...orderRoutes({ book }) } });
+  return createMockFetch({ baseUrl, routes: { ...clusterRoutes({ clusters }), ...listingRoutes({ clusters, categories, now }), ...stallRoutes({ now }), ...cartRoutes({ now, orders: book, paymentMethods }), ...orderRoutes({ book }), ...authRoutes() } });
 }

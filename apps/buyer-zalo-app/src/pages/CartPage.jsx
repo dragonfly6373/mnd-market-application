@@ -1,5 +1,5 @@
 // The current stall's cart (Storefront SAD §4 J4; ADR-005 D3, D7, D8). Lines and totals come from the backend
-// read after every change; checkout comes with E02-T06.
+// read after every change; "Đặt hàng" opens checkout (E02-T09, as ADR-006 D1 on the web).
 import { stallPath, useCart, useCartLineActions, useStall } from '@mnd-market/shared-logic';
 import { CartView } from '@mnd-market/ui';
 import { Link } from 'react-router';
@@ -27,15 +27,22 @@ export function CartPage() {
 function CartLines({ cart }) {
   const actions = useCartLineActions(cart.entry);
   return (
-    <CartView
-      cart={cart.data ?? null}
-      isLoading={cart.isPending}
-      error={cart.error}
-      onRetry={() => cart.refetch()}
-      onQuantity={actions.setQuantity}
-      onRemove={actions.remove}
-      pendingLineId={actions.pendingLineId}
-      actionError={actions.error}
-    />
+    <>
+      <CartView
+        cart={cart.data ?? null}
+        isLoading={cart.isPending}
+        error={cart.error}
+        onRetry={() => cart.refetch()}
+        onQuantity={actions.setQuantity}
+        onRemove={actions.remove}
+        pendingLineId={actions.pendingLineId}
+        actionError={actions.error}
+      />
+      {cart.data?.items.length > 0 && !cart.error && (
+        <Link to="/checkout" className="button button--primary cart-page__checkout">
+          Đặt hàng
+        </Link>
+      )}
+    </>
   );
 }

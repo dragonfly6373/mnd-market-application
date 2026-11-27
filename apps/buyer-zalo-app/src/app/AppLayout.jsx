@@ -1,9 +1,12 @@
 // Mini App shell (Storefront SAD §3, §4). Zalo draws the top bar (title and back button from
-// app-config.json), so the app has no header: the page content, then the bottom navigation. The shell
-// re-reads the selected cluster once per start, so one the backend no longer returns is cleared (E02-T01).
-import { useCart, useGuestCartClaim, useSelectedClusterCheck } from '@mnd-market/shared-logic';
+// app-config.json); below it, a slim bar holds only the account entry (ADR-012 D1), then the page content and
+// the bottom navigation. The shell re-reads the selected cluster once per start, so one the backend no longer
+// returns is cleared (E02-T01); it claims guest carts at sign-in (ADR-005 D5) and keeps the session alive
+// (ADR-012 D4).
+import { SessionStatus, forgetZaloDevice, signInPath, useCart, useGuestCartClaim, useSelectedClusterCheck, useSessionStore, useZaloSessionRenewal } from '@mnd-market/shared-logic';
 import { Icon } from '@mnd-market/ui';
-import { NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { useZalo } from './zalo.js';
 
 export const NAV_ITEMS = [
   { to: '/', label: 'Trang chủ', icon: 'home-outline', end: true },
@@ -25,12 +28,72 @@ function CartCount({ count }) {
   );
 }
 
+const here = (location) => `${location.pathname}${location.search}`;
+/** Closes the account menu after a choice, as a native menu would. */
+const closeMenu = (event) => event.currentTarget.closest('details')?.removeAttribute('open');
+
+/** Sign-out ends the session and forgets this device, so the next sign-in asks for the phone (ADR-012 D3). */
+function signOut(event) {
+  closeMenu(event);
+  forgetZaloDevice();
+  useSessionStore.getState().signOut();
+}
+
+/** "Đăng nhập" when signed out; "Tài khoản" with "Đăng xuất" when signed in (ADR-012 D1). */
+function AccountEntry() {
+  const status = useSessionStore((state) => state.status);
+  const location = useLocation();
+  if (status === SessionStatus.SIGNED_IN) {
+    return (
+      <details className="app-account">
+        <summary className="app-account__toggle">
+          <Icon name="account-circle" />
+          <span>Tài khoản</span>
+        </summary>
+        <div className="app-account__menu">
+          <button type="button" className="button button--secondary" onClick={signOut}>
+            Đăng xuất
+          </button>
+        </div>
+      </details>
+    );
+  }
+  if (location.pathname === '/sign-in') return null;
+  return (
+    <Link to={signInPath(here(location))} className="app-account__toggle">
+      <Icon name="account-circle-outline" />
+      <span>Đăng nhập</span>
+    </Link>
+  );
+}
+
+/** A session that could not be renewed (ADR-012 D4): the buyer signs in again, or dismisses it. */
+function ExpiredNotice() {
+  const location = useLocation();
+  if (location.pathname === '/sign-in') return null;
+  return (
+    <p className="app-notice" role="status">
+      <span>Phiên đăng nhập đã hết hạn.</span>
+      <Link to={signInPath(here(location))}>Đăng nhập lại</Link>
+      <button type="button" className="app-notice__close" aria-label="Đóng thông báo" onClick={() => useSessionStore.getState().signOut()}>
+        <Icon name="close" />
+      </button>
+    </p>
+  );
+}
+
 export function AppLayout() {
   useSelectedClusterCheck();
   useGuestCartClaim();
+  const { renewing } = useZaloSessionRenewal(useZalo());
+  const expired = useSessionStore((state) => state.status === SessionStatus.EXPIRED);
   const cartCount = useCartCount();
   return (
     <div className="app-shell">
+      <header className="app-bar">
+        <AccountEntry />
+      </header>
+      {expired && !renewing && <ExpiredNotice />}
       <main id="main" className="app-main">
         <Outlet />
       </main>

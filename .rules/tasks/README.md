@@ -1,6 +1,6 @@
 # Master Roadmap
 
-**Last Updated:** 2026-11-27 (R19 sent; E02-T10 approved; E02-T23 approved, ADR-011 approved).
+**Last Updated:** 2026-11-27 (R19 sent; E02-T10 approved; E02-T23 approved, ADR-011 approved; E02-T09 approved, ADR-012 approved, R20 sent).
 
 ## Epic Index
 
@@ -34,6 +34,7 @@ Plans: [storefront-plan.md](../plans/storefront-plan.md); [stall-profile-plan.md
 | R17 | `MARKET-REQ-2026-11-26-stall-photo-image-access.md` | E02-T18: an `<img>` sends no `X-API-Key`, so the photo route of backend ADR-063 D9 must be public or use signed URLs; also the CSP host and cross-origin headers | Accepted: backend ADR-064 (2026-11-26), option 1: the rendition route is public (no key, no session; a stale bearer is ignored), `Cross-Origin-Resource-Policy: cross-origin`, one-day public cache, `404` `no-store`; signed URLs rejected; the image host is one fixed `https` origin per environment (localhost allowed in development) for our CSP `img-src`; built with E19-T16 (not started); file deleted. E02-T18 activated 2026-11-27 |
 | R18 | `MARKET-REQ-2026-11-27-storefront-contract-details.md` | E02-T22, E02-T08: undocumented details of the built E19-T04 responses (`todayHours` format, `locationLabel` joining and null, money as number or string, null `thumbnail` and variant `title`, the cluster detail shape) and the `401` conflict between SAD §8 and the E19-T04 acceptance criteria | Sent 2026-11-27; clarification only, no contract change requested |
 | R19 | `MARKET-REQ-2026-11-27-buyer-order-response-keys.md` | E02-T10, E02-T08: the JSON keys of the built `GET /me/orders` row and `GET /me/orders/{orderId}` detail (lines, totals, address, timestamps), which OMS SAD §14 describes only by meaning; the storefront reads the keys of the backend's `Buyer*` records meanwhile | Sent 2026-11-27; clarification only, no contract change requested |
+| R20 | `MARKET-REQ-2026-11-27-zalo-mini-app-session-bearer.md` | E02-T09, E02-T08: the bearer of an `AUTHENTICATED` `POST /auth/zalo-mini-app` without a verified phone (declined consent, or `accountLinkAvailable`), the trusted `deviceToken` after a `phoneToken`, later sign-ins and renewal (ADR-012) | Pending (clarification) |
 
 Check each outcome in the backend `adr/INDEX.md` at session start when a dependent task is next. The R1–R5 outcomes are adopted by [ADR-003](../adr/003-backend-storefront-contracts.md) (approved 2026-11-23); each Epic 02 task then names its backend tasks.
 

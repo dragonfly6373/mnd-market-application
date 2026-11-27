@@ -7,6 +7,7 @@ export { setStorageBackend } from './storage.js';
 export { useClusterStore, isValidCluster } from './stores/cluster-store.js';
 export { resolveStorefrontConfig, resolveSignInConfig, isPublishableKey, ConfigProblem } from './config/storefront-config.js';
 export { completeSignIn, loadCustomer, safeReturnPath, signInPath, SignInProblem } from './auth/sign-in.js';
+export { ZALO_DEVICE_KEY, ZALO_RENEW_AFTER_MS, forgetZaloDevice, renewZaloSession, signInWithZalo, useZaloSessionRenewal } from './auth/zalo-sign-in.js';
 export { useCartStore, needsStallSwitchConfirmation } from './stores/cart-store.js';
 export { useSessionStore, SessionStatus, getAccessToken } from './stores/session-store.js';
 export { createQueryClient, shouldRetryQuery, MAX_QUERY_RETRIES } from './query/query-client.js';

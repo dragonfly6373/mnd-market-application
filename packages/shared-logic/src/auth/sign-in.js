@@ -23,11 +23,17 @@ export const SignInProblem = Object.freeze({
   CUSTOMER_FAILED: 'customer-failed',
   /** Anything else: the provider callback, the network, or the server. `error` says which, by kind. */
   FAILED: 'failed',
+  /** Zalo (ADR-012): the backend could not reach Zalo (`503`); try again later. */
+  ZALO_UNAVAILABLE: 'zalo-unavailable',
+  /** Zalo (ADR-012): the phone token was refused (`400 invalidPhoneToken`); ask again or continue without it. */
+  PHONE_INVALID: 'phone-invalid',
+  /** Zalo (ADR-012 D4): a silent renewal would need the phone, so the session ends instead. */
+  RENEWAL_NEEDS_PHONE: 'renewal-needs-phone',
 });
 
-const State = Object.freeze({ AUTHENTICATED: 'AUTHENTICATED', DEVICE: 'DEVICE_VERIFICATION_PENDING', MFA: 'MFA_PENDING' });
-const nonEmpty = (value) => typeof value === 'string' && value.trim() !== '';
-const refused = (error) => error?.kind === ErrorKind.UNAUTHORIZED || error?.kind === ErrorKind.FORBIDDEN;
+export const LoginState = Object.freeze({ AUTHENTICATED: 'AUTHENTICATED', DEVICE: 'DEVICE_VERIFICATION_PENDING', MFA: 'MFA_PENDING' });
+export const nonEmpty = (value) => typeof value === 'string' && value.trim() !== '';
+export const refused = (error) => error?.kind === ErrorKind.UNAUTHORIZED || error?.kind === ErrorKind.FORBIDDEN;
 
 /**
  * `POST /me/customer` for the current session, keeping the customer ID in memory.
@@ -63,12 +69,12 @@ export async function completeSignIn(apiClient, { idToken } = {}) {
     return refused(error) ? { ok: false, problem: SignInProblem.ACCOUNT_REFUSED } : { ok: false, problem: SignInProblem.FAILED, error };
   }
   switch (data?.state) {
-    case State.AUTHENTICATED:
+    case LoginState.AUTHENTICATED:
       useSessionStore.getState().signIn(nonEmpty(data.sessionToken) ? data.sessionToken : idToken);
       return loadCustomer(apiClient);
-    case State.DEVICE:
+    case LoginState.DEVICE:
       return { ok: false, problem: SignInProblem.VERIFICATION_REQUIRED };
-    case State.MFA:
+    case LoginState.MFA:
       return { ok: false, problem: SignInProblem.MFA_REQUIRED };
     default:
       return { ok: false, problem: SignInProblem.FAILED };

@@ -10,7 +10,7 @@ import { createOrderBook, orderRoutes } from './orders.mock.js';
 
 export { MOCK_CLUSTERS, clusterRoutes } from './clusters.mock.js';
 export { MOCK_CATEGORIES, MOCK_STALLS, MOCK_VARIANTS, listingRoutes, fold } from './listings.mock.js';
-export { stallRoutes, toMockStallProfile } from './stalls.mock.js';
+export { MOCK_PHOTO_ORIGIN, MOCK_STALL_PHOTOS, stallRoutes, toMockStallProfile } from './stalls.mock.js';
 export { cartRoutes } from './carts.mock.js';
 export { MOCK_PAYEE, createOrderBook, crc16, orderRoutes, vietQrPayload } from './orders.mock.js';
 

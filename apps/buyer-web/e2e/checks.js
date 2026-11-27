@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const AXE_PATH = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
@@ -18,13 +19,38 @@ export const horizontalOverflow = (page) =>
 /** Keys that shared-logic persisted in localStorage. */
 export const storedKeys = (page) => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('mnd-market.')));
 
+const PHOTO_FIXTURES = { landscape: readFileSync(new URL('./fixtures/stall-photo-landscape.jpg', import.meta.url)), portrait: readFileSync(new URL('./fixtures/stall-photo-portrait.jpg', import.meta.url)) };
+
+/**
+ * The mock's photo host (backend ADR-064: public renditions, no key): a fixture JPEG of the photo's
+ * orientation, with the backend's headers. Each request goes to `log` (serveMockApi's `photoLog`, kept apart
+ * from the API log) with whatever key or bearer it carried, which must be none.
+ */
+async function servePhotos(page, log, origin, photosByStall) {
+  const photos = Object.values(photosByStall).flat();
+  await page.route(`${origin}/**`, async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    log.push({ path: url.pathname, apiKey: request.headers()['x-api-key'] ?? null, authorization: request.headers().authorization ?? null });
+    const photo = photos.find((p) => p.id === url.pathname.split('/')[3]);
+    if (!photo) return route.fulfill({ status: 404, headers: { 'Cache-Control': 'no-store' }, body: '' });
+    return route.fulfill({
+      status: 200,
+      contentType: 'image/jpeg',
+      headers: { 'Cache-Control': 'public, max-age=86400', 'Cross-Origin-Resource-Policy': 'cross-origin', 'X-Content-Type-Options': 'nosniff' },
+      body: PHOTO_FIXTURES[photo.height > photo.width ? 'portrait' : 'landscape'],
+    });
+  });
+}
+
 /**
  * Answers the app's same-origin `/api/*` requests from the provisional backend mock (Storefront SAD §9),
  * since the cluster routes are not built yet. Records each request's method, path with query, and
- * X-API-Key in `log`.
+ * X-API-Key in `log`. Also serves the mock's photo host; those requests go to `photoLog`.
  */
-export async function serveMockApi(page, log = [], { clusters, now } = {}) {
-  const { createStorefrontMockFetch } = await import('@mnd-market/shared-logic/mocks');
+export async function serveMockApi(page, log = [], { clusters, now, photoLog = [] } = {}) {
+  const { createStorefrontMockFetch, MOCK_PHOTO_ORIGIN, MOCK_STALL_PHOTOS } = await import('@mnd-market/shared-logic/mocks');
+  await servePhotos(page, photoLog, MOCK_PHOTO_ORIGIN, MOCK_STALL_PHOTOS);
   // `now` is the mock server's clock; pass the page's fixed time, since the mock runs outside the page.
   const mockFetch = createStorefrontMockFetch({ clusters, now });
   await page.route(/\/api\//, async (route) => {

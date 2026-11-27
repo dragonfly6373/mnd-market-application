@@ -7,7 +7,7 @@
 - **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D14 (performance budgets); [ADR-010](../../adr/010-first-paint-app-shell.md) D4 (CLS 0); [SAD](../../specs/02-1_SAD_Storefront.md) §4 J2, §13 ("First paint from the HTML")
 - **Backend Contracts:** none new. The categories read is unchanged (backend E19-T04, provisional mock).
 - **Prerequisites:** E02-T02 (approved 2026-11-23, verified in `tasks/completed/`), E02-T14 (approved 2026-11-26, verified in `tasks/completed/`, commit `0db8243`)
-- **Status:** ready for review
+- **Status:** approved (2026-11-26)
 
 ## Objective
 Remove the layout shift on home for a returning buyer. Today the category row ("Danh mục món") is rendered only once the cluster's categories have loaded (`HomePage.jsx` in both apps, `discovery.categories.items.length > 0`). When it appears it pushes the fulfillment chips and the listings down. E02-T14 measured a CLS of about 0.012 on desktop (`e2e/first-paint.spec.js`, "a returning buyer", recorded as an annotation).
@@ -62,3 +62,8 @@ Exclusions: no change to the categories request, the slot default chip, or the U
   - SAD §4 J2 and §13 updated.
 - **Blockers/Decisions:** the reserved row still collapses once for a cluster with no categories or a failed read. Not measured, because the mock has no such cluster. This is rare, and it is what the brief allows. No ADR: this is a local implementation of ADR-010 D4.
 - **Next:** user review. On approval: status `approved`, move to `tasks/completed/`, tick Epic 02, and record in `adr/INDEX.md` that ADR-010 D4 holds for a returning buyer too.
+
+### 2026-11-26 (approved)
+- **Verified:** committed as `52b52e2` (local, not pushed), at the user's request; approved by the user the same day.
+- **Changes:** status `approved`; brief moved to `tasks/completed/`; Epic 02 ticked; storefront plan ticked; `adr/INDEX.md` ADR-010 status updated; link fixed in the E02-T14 brief's follow-up line.
+- **Next:** none for this task. The next Epic 02 task is the user's choice.

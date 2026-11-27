@@ -13,6 +13,17 @@
   color: var(--color-text-muted);
 }
 
+.stall-header__note {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+
+  // Stall-authored text: a long unbroken word wraps instead of scrolling the page sideways.
+  > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
 .stall-header__modes {
   display: flex;
   flex-wrap: wrap;

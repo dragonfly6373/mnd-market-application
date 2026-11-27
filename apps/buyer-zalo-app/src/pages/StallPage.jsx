@@ -2,7 +2,7 @@
 // products. Zalo draws the top bar and its back button. Ordering starts in E02-T04 and Contact via Zalo
 // (openChat) in E02-T11; no phone is ever shown (ADR-001 D9).
 import { useAddToCart, useClusterStore, useStallDetail } from '@mnd-market/shared-logic';
-import { AddToCart, EmptyState, ErrorState, ListingResults, LoadingState, StallHeader, cartErrorCopy, stallSwitchConfirmOptions, useConfirm } from '@mnd-market/ui';
+import { AddToCart, EmptyState, ErrorState, ListingResults, LoadingState, StallHeader, StallPhotos, cartErrorCopy, stallSwitchConfirmOptions, useConfirm } from '@mnd-market/ui';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 
@@ -38,6 +38,7 @@ export function StallPage() {
   return (
     <section className="page stall-page" aria-labelledby="stall-title">
       <StallHeader stall={stall.data} titleId="stall-title" clusterName={stall.clusterName} />
+      <StallPhotos photos={stall.data.photos} stallName={stall.data.name} />
       {ordering.notice}
       <h2 className="stall-page__section-title">Thực đơn</h2>
       <ListingResults {...products} inStall renderAction={ordering.renderAction} />

@@ -2,8 +2,32 @@
 // SAD §8; E19-T04, approved, not built), with `clusterId` as requested in MARKET-REQ-2026-11-23-stall-products
 // (R8). Field names follow the backend table in camelCase; see stalls/stalls.js toStallProfile().
 // "Operating now" uses the stall's default hours (Local Market SAD §5, fees off).
+// `dineIn` and `deliveryNote` follow backend ADR-062 D3 (R14; E19-T14, not built): a stall without the
+// setting has `{ available: false, seats: null }`, and the note is `null` while the stall does not offer
+// self-delivery, even when one is stored.
 import { toMarketTime } from '../utils/time-slot.js';
 import { MOCK_STALLS, isOpen } from './listings.mock.js';
+
+// `photos` follows backend ADR-063 D10 (R15; E19-T16, not built): approved photos only, in the stall's
+// order; `url`, `width`, `height` are the 800 rendition and `sizes` lists 800 and 1600. The image host is
+// one fixed origin (ADR-064 D6). This one does not exist: browser checks answer it with fixture images, and
+// a development build with mocks shows the alt text.
+export const MOCK_PHOTO_ORIGIN = 'https://media.mock.mnd-market.test';
+export const MOCK_STALL_PHOTOS = Object.freeze({
+  stl_mock_morning: [
+    { id: '6f1c2a40-8d1e-4b7a-9c35-2e7f0a1b9d01', caption: 'Quầy bánh mì buổi sáng', width: 800, height: 600 },
+    { id: '6f1c2a40-8d1e-4b7a-9c35-2e7f0a1b9d02', caption: null, width: 600, height: 800 },
+    { id: '6f1c2a40-8d1e-4b7a-9c35-2e7f0a1b9d03', caption: 'Bàn ghế trước kiot', width: 800, height: 600 },
+  ],
+  stl_mock_lunch: [{ id: '6f1c2a40-8d1e-4b7a-9c35-2e7f0a1b9d04', caption: 'Khay cơm phần', width: 800, height: 600 }],
+});
+
+const photoUrl = (id, size) => `${MOCK_PHOTO_ORIGIN}/local-market/stall-photos/${id}/${size}`;
+function toMockPhoto({ id, caption, width, height }) {
+  const large = { width: width * 2, height: height * 2, url: photoUrl(id, 1600) };
+  const main = { width, height, url: photoUrl(id, 800) };
+  return { id, caption, ...main, sizes: [main, large] };
+}
 
 const envelope = (data) => ({ data, meta: null, errors: [] });
 const failure = (status, code, message) => ({ status, body: { data: null, meta: null, errors: [{ code, message }] } });
@@ -22,6 +46,9 @@ export function toMockStallProfile(stall, at) {
     fulfillmentModes: stall.modes,
     todayHours: { opening: stall.opens, closing: stall.closes },
     operatingNow: isOpen(stall, at),
+    dineIn: stall.dineIn ?? { available: false, seats: null },
+    deliveryNote: stall.modes.includes('SELF_DELIVERY') ? (stall.deliveryNote ?? null) : null,
+    photos: (MOCK_STALL_PHOTOS[stall.id] ?? []).map(toMockPhoto),
     ...(stall.zaloUserId ? { contact: { channel: 'zalo', zaloUserId: stall.zaloUserId, url: null } } : {}),
   };
 }

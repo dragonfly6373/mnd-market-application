@@ -19,9 +19,9 @@ export const MOCK_CATEGORIES = Object.freeze([
 
 /** Fictional stalls, shared with stalls.mock.js. `block` and `unit` are the public location label. */
 export const MOCK_STALLS = Object.freeze([
-  { id: 'stl_mock_morning', storeId: 'st_mock_morning', clusterId: 'cl_mock_ehome3', name: 'Bếp Cô Ba', block: 'Block A', unit: 'Kiot 01', opens: '05:30', closes: '10:30', modes: ['PICKUP', 'SELF_DELIVERY'] },
-  { id: 'stl_mock_lunch', storeId: 'st_mock_lunch', clusterId: 'cl_mock_ehome3', name: 'Cơm Nhà Lan', block: 'Block B', unit: 'Kiot 03', opens: '10:00', closes: '14:00', modes: ['SELF_DELIVERY'] },
-  { id: 'stl_mock_evening', storeId: 'st_mock_evening', clusterId: 'cl_mock_ehome3', name: 'Ăn Vặt Bé Na', block: 'Block A', unit: 'Kiot 07', opens: '14:00', closes: '23:30', modes: ['PICKUP'], zaloUserId: 'zl_mock_8841027' },
+  { id: 'stl_mock_morning', storeId: 'st_mock_morning', clusterId: 'cl_mock_ehome3', name: 'Bếp Cô Ba', block: 'Block A', unit: 'Kiot 01', opens: '05:30', closes: '10:30', modes: ['PICKUP', 'SELF_DELIVERY'], dineIn: { available: true, seats: 12 }, deliveryNote: 'Giao tận cửa căn hộ trong 20 phút.' },
+  { id: 'stl_mock_lunch', storeId: 'st_mock_lunch', clusterId: 'cl_mock_ehome3', name: 'Cơm Nhà Lan', block: 'Block B', unit: 'Kiot 03', opens: '10:00', closes: '14:00', modes: ['SELF_DELIVERY'], dineIn: { available: false, seats: null }, deliveryNote: 'Giao đến sảnh block, nhận đơn từ 2 phần.' },
+  { id: 'stl_mock_evening', storeId: 'st_mock_evening', clusterId: 'cl_mock_ehome3', name: 'Ăn Vặt Bé Na', block: 'Block A', unit: 'Kiot 07', opens: '14:00', closes: '23:30', modes: ['PICKUP'], zaloUserId: 'zl_mock_8841027', dineIn: { available: true, seats: null }, deliveryNote: 'Ghi chú đã lưu khi còn tự giao.' },
   { id: 'stl_mock_dessert', storeId: 'st_mock_dessert', clusterId: 'cl_mock_ehome3', name: 'Chè Cô Tư', block: 'Block C', unit: 'Kiot 02', opens: '15:00', closes: '22:00', modes: ['PICKUP', 'SELF_DELIVERY'] },
   { id: 'stl_mock_sunview', storeId: 'st_mock_sunview', clusterId: 'cl_mock_sunview', name: 'Phở Đêm Tâm', block: 'Tháp S2', unit: 'Kiot 12', opens: '18:00', closes: '02:00', modes: ['PICKUP', 'SELF_DELIVERY'] },
 ]);

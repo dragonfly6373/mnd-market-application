@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ErrorKind } from '@mnd-market/api-client';
 import { createStorefrontApiClient } from '../api/storefront-api.js';
 import { fetchListingsPage } from '../listings/listings.js';
-import { MOCK_STALLS, createStorefrontMockFetch, toMockStallProfile } from '../mocks/index.js';
+import { MOCK_PHOTO_ORIGIN, MOCK_STALLS, createStorefrontMockFetch, toMockStallProfile } from '../mocks/index.js';
 import { fetchStall, stallKeys, stallPath, toStallProfile } from './stalls.js';
 
 const PK = 'pk_test_storefront';
@@ -24,7 +24,23 @@ const RAW = {
   operatingNow: true,
   contact: { channel: 'zalo', zaloUserId: 'zl_secret_1', url: null },
   phone: '0901234567',
+  dineIn: { available: true, seats: 12, tables: 3 },
+  deliveryNote: '  Giao tận cửa căn hộ.  ',
+  photos: [],
 };
+
+const PHOTO = (n, extra = {}) => ({
+  id: `ph_${n}`,
+  caption: `Ảnh ${n}`,
+  url: `https://media.example.vn/local-market/stall-photos/ph_${n}/800`,
+  width: 800,
+  height: 600,
+  sizes: [
+    { width: 1600, height: 1200, url: `https://media.example.vn/local-market/stall-photos/ph_${n}/1600` },
+    { width: 800, height: 600, url: `https://media.example.vn/local-market/stall-photos/ph_${n}/800` },
+  ],
+  ...extra,
+});
 
 describe('toStallProfile (PROVISIONAL until E19-T04)', () => {
   it('keeps only the public profile: no contact, Zalo user ID, or phone', () => {
@@ -38,8 +54,69 @@ describe('toStallProfile (PROVISIONAL until E19-T04)', () => {
       fulfillmentModes: ['PICKUP', 'SELF_DELIVERY'],
       todayHours: { opening: '05:30', closing: '10:30' },
       operatingNow: true,
+      dineIn: { seats: 12 },
+      deliveryNote: 'Giao tận cửa căn hộ.',
+      photos: [],
     });
-    expect(JSON.stringify(profile)).not.toMatch(/zl_secret_1|0901234567|contact|phone/);
+    expect(JSON.stringify(profile)).not.toMatch(/zl_secret_1|0901234567|contact|phone|tables/);
+  });
+
+  it('keeps dine-in seating only when available, with a count of 1–200 or none (backend ADR-062, E02-T17)', () => {
+    const dineIn = (value) => toStallProfile({ ...RAW, dineIn: value }).dineIn;
+    expect(dineIn({ available: true, seats: 1 })).toEqual({ seats: 1 });
+    expect(dineIn({ available: true, seats: 200 })).toEqual({ seats: 200 });
+    for (const seats of [null, undefined, 0, 201, 2.5, '12', -3]) expect(dineIn({ available: true, seats })).toEqual({ seats: null });
+    for (const value of [{ available: false, seats: 12 }, { available: 'true', seats: 12 }, { seats: 12 }, null, undefined, true, 'yes']) expect(dineIn(value)).toBeNull();
+  });
+
+  it('keeps approved photos in order, at most 6, each with its renditions smallest first (backend ADR-063 D10, E02-T18)', () => {
+    const photos = (value) => toStallProfile({ ...RAW, photos: value }).photos;
+    expect(photos([PHOTO(1, { caption: '  Quầy  ', reviewer: 'staff_1' })])).toEqual([
+      {
+        id: 'ph_1',
+        caption: 'Quầy',
+        url: 'https://media.example.vn/local-market/stall-photos/ph_1/800',
+        width: 800,
+        height: 600,
+        sizes: [
+          { width: 800, height: 600, url: 'https://media.example.vn/local-market/stall-photos/ph_1/800' },
+          { width: 1600, height: 1200, url: 'https://media.example.vn/local-market/stall-photos/ph_1/1600' },
+        ],
+      },
+    ]);
+    expect(photos([1, 2, 3, 4, 5, 6, 7].map((n) => PHOTO(n))).map((p) => p.id)).toEqual(['ph_1', 'ph_2', 'ph_3', 'ph_4', 'ph_5', 'ph_6']);
+    // Without `sizes`, the 800 rendition alone; an empty caption is null.
+    expect(photos([PHOTO(1, { sizes: undefined, caption: ' ' })])[0]).toMatchObject({ caption: null, sizes: [{ width: 800, height: 600, url: PHOTO(1).url }] });
+    for (const value of [null, undefined, 'x', {}]) expect(photos(value)).toEqual([]);
+  });
+
+  it('drops photos outside the contract: no id, a repeated id, an unusable URL or size, or a bad caption', () => {
+    const ids = (value) => toStallProfile({ ...RAW, photos: value }).photos.map((p) => p.id);
+    const bad = [
+      PHOTO(1, { id: ' ' }),
+      PHOTO(2, { url: 'http://media.example.vn/x/800' }),
+      PHOTO(3, { url: 'javascript:alert(1)' }),
+      PHOTO(4, { url: '/local-market/stall-photos/ph_4/800' }),
+      PHOTO(5, { width: 0 }),
+      PHOTO(6, { height: 600.5 }),
+      PHOTO(7, { caption: 'a'.repeat(81) }),
+      PHOTO(8, { caption: 'dòng 1\ndòng 2' }),
+      'ph_9',
+      null,
+    ];
+    expect(ids([...bad, PHOTO(10), PHOTO(10, { caption: 'lặp' })])).toEqual(['ph_10']);
+    // Development backends on localhost may serve http (backend ADR-064 D6); a bad extra size is skipped.
+    const local = toStallProfile({ ...RAW, photos: [PHOTO(11, { url: 'http://localhost:8081/local-market/stall-photos/ph_11/800', sizes: [{ width: 1600, height: 1200, url: 'ftp://x/1600' }] })] }).photos[0];
+    expect(local.sizes).toEqual([{ width: 800, height: 600, url: 'http://localhost:8081/local-market/stall-photos/ph_11/800' }]);
+    expect(ids([PHOTO(12, { caption: 'ạ'.repeat(80) })])).toEqual(['ph_12']);
+  });
+
+  it('keeps the delivery note only for a self-delivering stall, and drops one outside the contract', () => {
+    const note = (deliveryNote, fulfillmentModes = RAW.fulfillmentModes) => toStallProfile({ ...RAW, deliveryNote, fulfillmentModes }).deliveryNote;
+    expect(note('Giao đến sảnh block.')).toBe('Giao đến sảnh block.');
+    expect(note('ạ'.repeat(160))).toBe('ạ'.repeat(160));
+    expect(note('Giao đến sảnh block.', ['PICKUP'])).toBeNull();
+    for (const value of ['   ', '', null, undefined, 42, { text: 'x' }, 'a'.repeat(161), 'dòng 1\ndòng 2', 'tab\tnote', 'bell\u0007']) expect(note(value)).toBeNull();
   });
 
   it('handles missing or malformed fields', () => {
@@ -47,7 +124,7 @@ describe('toStallProfile (PROVISIONAL until E19-T04)', () => {
     expect(toStallProfile({ ...RAW, displayName: ' ' })).toBeNull();
     expect(toStallProfile({ ...RAW, id: undefined })).toBeNull();
     const partial = toStallProfile({ id: 'stl_2', displayName: 'X', unitLabel: 'Kiot 9', todayHours: { opening: '25:00', closing: '10:00' }, operatingNow: 'yes' });
-    expect(partial).toMatchObject({ storeId: null, clusterId: null, locationLabel: 'Kiot 9', fulfillmentModes: [], todayHours: null, operatingNow: false });
+    expect(partial).toMatchObject({ storeId: null, clusterId: null, locationLabel: 'Kiot 9', fulfillmentModes: [], todayHours: null, operatingNow: false, dineIn: null, deliveryNote: null });
   });
 
   it('builds the English client route', () => {
@@ -58,10 +135,34 @@ describe('toStallProfile (PROVISIONAL until E19-T04)', () => {
 });
 
 describe('fetchStall against the provisional mock', () => {
+  it('returns dine-in and the delivery note in the shape of backend ADR-062 D3', async () => {
+    const { apiClient } = client();
+    const evening = MOCK_STALLS.find((s) => s.id === 'stl_mock_evening');
+    expect(evening.deliveryNote).toBeTruthy();
+    expect(toMockStallProfile(evening, '12:30')).toMatchObject({ dineIn: { available: true, seats: null }, deliveryNote: null });
+    const dessert = MOCK_STALLS.find((s) => s.id === 'stl_mock_dessert');
+    expect(toMockStallProfile(dessert, '12:30')).toMatchObject({ dineIn: { available: false, seats: null }, deliveryNote: null });
+    expect(await fetchStall(apiClient, 'stl_mock_lunch')).toMatchObject({ dineIn: null, deliveryNote: 'Giao đến sảnh block, nhận đơn từ 2 phần.' });
+    expect(await fetchStall(apiClient, 'stl_mock_evening')).toMatchObject({ dineIn: { seats: null }, deliveryNote: null });
+  });
+
+  it('returns photos in the shape of backend ADR-063 D10, from one image origin', async () => {
+    const { apiClient } = client();
+    const morning = await fetchStall(apiClient, 'stl_mock_morning');
+    expect(morning.photos.map((p) => [p.caption, p.width, p.height, p.sizes.map((s) => s.width)])).toEqual([
+      ['Quầy bánh mì buổi sáng', 800, 600, [800, 1600]],
+      [null, 600, 800, [600, 1200]],
+      ['Bàn ghế trước kiot', 800, 600, [800, 1600]],
+    ]);
+    expect(morning.photos.flatMap((p) => p.sizes.map((s) => new URL(s.url).origin))).toEqual(Array(6).fill(MOCK_PHOTO_ORIGIN));
+    expect((await fetchStall(apiClient, 'stl_mock_lunch')).photos).toHaveLength(1);
+    expect((await fetchStall(apiClient, 'stl_mock_evening')).photos).toEqual([]);
+  });
+
   it('reads the profile with the storefront key, operating now by the server clock', async () => {
     const { apiClient, fetchImpl } = client();
     expect(await fetchStall(apiClient, 'stl_mock_lunch')).toMatchObject({ name: 'Cơm Nhà Lan', clusterId: 'cl_mock_ehome3', operatingNow: true, fulfillmentModes: ['SELF_DELIVERY'] });
-    expect(await fetchStall(apiClient, 'stl_mock_morning')).toMatchObject({ operatingNow: false, todayHours: { opening: '05:30', closing: '10:30' } });
+    expect(await fetchStall(apiClient, 'stl_mock_morning')).toMatchObject({ operatingNow: false, todayHours: { opening: '05:30', closing: '10:30' }, dineIn: { seats: 12 }, deliveryNote: 'Giao tận cửa căn hộ trong 20 phút.' });
     expect(urls(fetchImpl)).toEqual(['/api/local-market/stalls/stl_mock_lunch', '/api/local-market/stalls/stl_mock_morning']);
     expect(fetchImpl.mock.calls[0][1].headers.get('X-API-Key')).toBe(PK);
   });

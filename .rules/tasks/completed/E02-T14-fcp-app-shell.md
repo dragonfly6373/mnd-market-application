@@ -64,4 +64,4 @@ Make `buyer-web` paint from `index.html` alone (ADR-010): an inline app shell (h
 
 ### 2026-11-26 (Close)
 - **Approved** by the user on 2026-11-26 (commit `0db8243`). Closed per RULES §12; the close-out goes into the next task's first commit.
-- **Follow-up:** the home category-row shift (see the checkpoint above) is [E02-T20](../active/E02-T20-home-category-row-shift.md), added to Epic 02 by the user on 2026-11-26.
+- **Follow-up:** the home category-row shift (see the checkpoint above) is [E02-T20](E02-T20-home-category-row-shift.md), added to Epic 02 by the user on 2026-11-26.

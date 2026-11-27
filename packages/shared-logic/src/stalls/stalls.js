@@ -7,6 +7,10 @@
 // camelCase (`id`, `storeId`, `clusterId`, `displayName`, `buildingBlock`, `unitLabel`, `fulfillmentModes`)
 // plus `todayHours` `{ opening, closing }` (`HH:mm`, null when the stall does not open today) and
 // `operatingNow`. toStallProfile() is the only code that reads them; change it when E19-T04 lands.
+// `dineIn {available, seats}` and `deliveryNote` follow backend ADR-062 D3 (the answer to R14; built by
+// E19-T14 after E19-T04, not built): information only, shown on the stall page (ADR-008 D2, E02-T17).
+// `photos` follows backend ADR-063 D10 and ADR-064 D6 (the answers to R15 and R17; built by E19-T16, not
+// started): approved photos only, in the stall's order, each with its 800 rendition and `sizes` (E02-T18).
 //
 // Personal data: the profile may carry `contact.zaloUserId` (after opt-in, E19-T11). It is not read here,
 // so it never reaches the query cache, the screen, or a log; Contact via Zalo comes in E02-T11. A merchant
@@ -23,17 +27,83 @@ export const stallKeys = createQueryKeys('stall');
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
+// Backend ADR-062 D2: seats 1–200; the note trimmed, at most 160 characters, no control characters.
+const MAX_SEATS = 200;
+const MAX_NOTE_LENGTH = 160;
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/;
+
+// Backend ADR-063 D5: at most 6 photos, captions at most 80 characters with no control characters.
+const MAX_PHOTOS = 6;
+const MAX_CAPTION_LENGTH = 80;
+const validText = (value, max) => [...value].length <= max && !CONTROL_CHARACTERS.test(value);
+const isDimension = (value) => Number.isInteger(value) && value > 0;
+
+/** An absolute `https` URL, or `http` on localhost for development (backend ADR-064 D6); else null. */
+function photoUrl(value) {
+  try {
+    const url = new URL(text(value));
+    const local = url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
+    return url.protocol === 'https:' || local ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** One rendition `{ width, height, url }`, or null. */
+function toRendition(raw) {
+  const url = photoUrl(raw?.url);
+  return url && isDimension(raw.width) && isDimension(raw.height) ? { width: raw.width, height: raw.height, url } : null;
+}
+
+/**
+ * Approved photos → `[{ id, caption, url, width, height, sizes }]`, at most 6, in order. A photo without
+ * an id, a usable 800 rendition, or with a caption outside the contract is left out; `sizes` always holds
+ * at least the 800 rendition, smallest first.
+ */
+function toPhotos(raw) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  const photos = [];
+  for (const item of raw) {
+    const id = text(item?.id);
+    const main = toRendition(item);
+    const caption = text(item?.caption);
+    if (!id || seen.has(id) || !main || (caption && !validText(caption, MAX_CAPTION_LENGTH))) continue;
+    const sizes = (Array.isArray(item.sizes) ? item.sizes : []).map(toRendition).filter(Boolean);
+    if (!sizes.some((size) => size.url === main.url)) sizes.push(main);
+    seen.add(id);
+    photos.push({ id, caption: caption || null, ...main, sizes: sizes.sort((a, b) => a.width - b.width) });
+    if (photos.length === MAX_PHOTOS) break;
+  }
+  return photos;
+}
+
+/** `{ seats }` (an integer 1–200, or null when unknown) for a stall with seating, else null. */
+function toDineIn(raw) {
+  if (raw?.available !== true) return null;
+  const { seats } = raw;
+  return { seats: Number.isInteger(seats) && seats >= 1 && seats <= MAX_SEATS ? seats : null };
+}
+
+/** The stall's delivery note, only while it offers self-delivery; anything outside ADR-062 D2 is dropped. */
+function toDeliveryNote(raw, fulfillmentModes) {
+  const note = text(raw);
+  if (!note || !fulfillmentModes.includes(Fulfillment.SELF_DELIVERY)) return null;
+  return validText(note, MAX_NOTE_LENGTH) ? note : null;
+}
 
 /** The client route of a stall (Storefront SAD §4). */
 export const stallPath = (stallId) => `/stalls/${encodeURIComponent(stallId)}`;
 
 /**
  * One backend stall → `{ id, storeId, clusterId, name, locationLabel, fulfillmentModes, todayHours,
- * operatingNow }`, or null when it cannot be shown. Only these fields are kept.
+ * operatingNow, dineIn, deliveryNote, photos }`, or null when it cannot be shown. Only these fields are kept.
  */
 export function toStallProfile(raw) {
   if (raw === null || typeof raw !== 'object' || !text(raw.id) || !text(raw.displayName)) return null;
   const hours = raw.todayHours;
+  const fulfillmentModes = Array.isArray(raw.fulfillmentModes) ? raw.fulfillmentModes.filter((m) => m === Fulfillment.SELF_DELIVERY || m === Fulfillment.PICKUP) : [];
   return {
     id: text(raw.id),
     storeId: text(raw.storeId) || null,
@@ -41,9 +111,12 @@ export function toStallProfile(raw) {
     name: text(raw.displayName),
     // The public location label (block and unit), shown because buyers collect there (Local Market SAD §10).
     locationLabel: [text(raw.buildingBlock), text(raw.unitLabel)].filter(Boolean).join(', '),
-    fulfillmentModes: Array.isArray(raw.fulfillmentModes) ? raw.fulfillmentModes.filter((m) => m === Fulfillment.SELF_DELIVERY || m === Fulfillment.PICKUP) : [],
+    fulfillmentModes,
     todayHours: hours && HHMM.test(hours.opening) && HHMM.test(hours.closing) ? { opening: hours.opening, closing: hours.closing } : null,
     operatingNow: raw.operatingNow === true,
+    dineIn: toDineIn(raw.dineIn),
+    deliveryNote: toDeliveryNote(raw.deliveryNote, fulfillmentModes),
+    photos: toPhotos(raw.photos),
   };
 }
 

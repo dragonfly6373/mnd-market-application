@@ -13,6 +13,8 @@ const OPEN = {
   fulfillmentModes: ['SELF_DELIVERY', 'PICKUP'],
   todayHours: { opening: '10:00', closing: '14:00' },
   operatingNow: true,
+  dineIn: null,
+  deliveryNote: null,
 };
 const LISTING = { id: 'p1', title: 'Cơm gà xối mỡ', imageUrl: null, price: 45000, stallId: 'stl_1', stallName: 'Cơm Nhà Lan', operatingNow: true, fulfillmentModes: [] };
 
@@ -43,6 +45,31 @@ describe('StallHeader', () => {
     expect(modes().map((li) => li.textContent)).toEqual(['Tự đến lấy']);
     rerender(<StallHeader stall={OPEN} titleId="t" clusterName={null} />);
     expect(modes().map((li) => li.textContent)).toEqual(['Giao tận nơi', 'Tự đến lấy']);
+  });
+
+  it('shows dine-in seating with or without a count, and the delivery note under the modes, as text (ADR-008 D2)', async () => {
+    const note = '<b>Giao</b> đến sảnh block, nhận đơn từ 2 phần.';
+    const { container, rerender } = render(<StallHeader stall={{ ...OPEN, dineIn: { seats: 12 }, deliveryNote: note }} titleId="t" clusterName="Ehome 3" />);
+    const seating = screen.getByText('Có chỗ ngồi tại quầy · 12 chỗ');
+    expect(seating.parentElement.querySelector('.mdi-silverware-fork-knife')).toBeTruthy();
+    const noteLine = screen.getByText(note, { exact: false }).closest('p');
+    expect(noteLine.textContent).toBe(`Ghi chú giao hàng: ${note}`);
+    expect(noteLine.querySelector('b')).toBeNull();
+    // The note follows the list of modes, then the seating line.
+    const modes = screen.getByRole('list', { name: 'Cách nhận món' });
+    expect(modes.nextElementSibling).toBe(noteLine);
+    expect(noteLine.nextElementSibling).toBe(seating.parentElement);
+    // Information only: no control is added.
+    expect(container.querySelectorAll('button, a, input, select')).toHaveLength(0);
+    expect(await axeViolations(container)).toEqual([]);
+
+    rerender(<StallHeader stall={{ ...OPEN, dineIn: { seats: null } }} titleId="t" />);
+    expect(screen.getByText('Có chỗ ngồi tại quầy')).toBeTruthy();
+    expect(screen.queryByText(/Ghi chú giao hàng/)).toBeNull();
+
+    rerender(<StallHeader stall={OPEN} titleId="t" />);
+    expect(screen.queryByText(/Có chỗ ngồi/)).toBeNull();
+    expect(container.querySelector('.mdi-silverware-fork-knife, .mdi-message-text-outline')).toBeNull();
   });
 
   it('says why a closed stall is not selling and when to come back', async () => {

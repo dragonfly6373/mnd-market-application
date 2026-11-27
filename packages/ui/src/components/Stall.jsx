@@ -13,12 +13,15 @@ const modeView = (mode, clusterName) =>
   mode === Fulfillment.SELF_DELIVERY && clusterName ? { label: `Giao trong ${clusterName}`, icon: 'map-marker-radius' } : MODES[mode];
 
 const hoursText = ({ opening, closing }) => `${opening} – ${closing}`;
+// ADR-008 D2: information only; ordering stays self-delivery or pickup.
+const seatingText = ({ seats }) => (seats ? `Có chỗ ngồi tại quầy · ${seats} chỗ` : 'Có chỗ ngồi tại quầy');
 
 /**
  * Name (the page's h1, with `titleId` for the page's `aria-labelledby`), public location label, today's
  * hours, whether it is selling now, and its fulfillment modes. A stall that is not selling says why, and
  * when to come back; ordering is disabled from `stall.operatingNow` (E02-T04). `clusterName` is the stall's
- * own cluster, or null while unknown (E02-T16).
+ * own cluster, or null while unknown (E02-T16). Under the modes: the stall's delivery note (present only
+ * for a self-delivering stall; stall-authored, so plain text) and its dine-in seating (E02-T17).
  */
 export function StallHeader({ stall, titleId, clusterName = null }) {
   const { todayHours: hours } = stall;
@@ -51,6 +54,21 @@ export function StallHeader({ stall, titleId, clusterName = null }) {
             );
           })}
         </ul>
+      )}
+      {stall.deliveryNote && (
+        <p className="stall-header__line stall-header__note">
+          <Icon name="message-text-outline" />
+          <span>
+            <span className="visually-hidden">Ghi chú giao hàng: </span>
+            {stall.deliveryNote}
+          </span>
+        </p>
+      )}
+      {stall.dineIn && (
+        <p className="stall-header__line">
+          <Icon name="silverware-fork-knife" />
+          <span>{seatingText(stall.dineIn)}</span>
+        </p>
       )}
       {!stall.operatingNow && (
         <p className="stall-header__notice">

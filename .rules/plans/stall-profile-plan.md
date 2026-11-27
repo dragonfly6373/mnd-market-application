@@ -14,7 +14,7 @@
   - Approved, not built: `GET /local-market/stalls/{stallId}` (backend E19-T04, ADR-051 D5). Every task here runs on the provisional stall mock until then.
   - R14: accepted as requested (backend ADR-062; E19-T14 after E19-T04, not built).
   - R15: accepted with changes (backend ADR-063; E19-T15, E19-T16, not built).
-  - R17 `MARKET-REQ-2026-11-26-stall-photo-image-access.md` (pending): how an `<img>` loads a photo without the key header.
+  - R17 `MARKET-REQ-2026-11-26-stall-photo-image-access.md`: answered by backend ADR-064 (2026-11-26): the photo route is public; built with E19-T16 (not started).
 
 ## 2. Dependency Graph & Critical Path
 
@@ -31,8 +31,8 @@ E02-T03 stall page (approved) ── E02-T16 delivery-area badge (D1; no backend
 ## 3. Work Breakdown Structure
 ### Current Phase: Stall profile additions
 - [x] E02-T16: Delivery-area badge: "Giao trong <cluster name>" for a stall that self-delivers, on both apps (ADR-008 D1; SAD §4 J3). [Brief](../tasks/completed/E02-T16-delivery-area-badge.md).
-- [ ] E02-T17: Dine-in seating badge and the stall's delivery note on both apps (ADR-008 D2; after R14).
-- [ ] E02-T18: Photo gallery under the stall header and a full-screen `<dialog>` viewer, in `@mnd-market/ui`, on both apps (ADR-008 D3, D4, D6; after R15).
+- [x] E02-T17: Dine-in seating badge and the stall's delivery note on both apps (ADR-008 D2; after R14). [Brief](../tasks/completed/E02-T17-dine-in-and-delivery-note.md) (approved 2026-11-27, on the provisional mock).
+- [x] E02-T18: Photo gallery under the stall header and a full-screen `<dialog>` viewer, in `@mnd-market/ui`, on both apps (ADR-008 D3, D4, D6; after R15). [Brief](../tasks/completed/E02-T18-stall-photo-gallery.md) (approved 2026-11-27, on the provisional mock).
 
 ## 4. Phase Verification Gates
 - **Entry Criteria:**
@@ -46,6 +46,8 @@ E02-T03 stall page (approved) ── E02-T16 delivery-area badge (D1; no backend
   - No merchant phone, Zalo ID outside the query cache, or other personal data stored.
 
 ## 5. Decisions & Progress
+- 2026-11-27: **Phase complete:** E02-T16, E02-T17 and E02-T18 approved; T17 and T18 on provisional mocks until backend E19-T14 and E19-T16. Remaining checks: the real profile fields once those are built, and `<dialog>` plus the photo host on a real Zalo client before E02-T08.
+- 2026-11-26: **Close rule changed by the user:** E02-T17 and E02-T18 may close on the provisional stall mock, like the earlier Epic 02 tasks, instead of waiting for their backend task (§2, "External gates"). The switch to the real profile fields happens when backend E19-T04, E19-T14 (and for photos E19-T15, E19-T16) are built, and `toStallProfile()` is the only code to change. E02-T17 ready for review.
 - 2026-11-26: R14 accepted (backend ADR-062), so E02-T17 can start behind a mock of its shape. R15 accepted with changes (ADR-063: `photos [{id, caption, url, width, height, sizes}]`, JPEG 800/1600). Its image route needs the storefront key, which an `<img>` cannot send, so R17 was written and E02-T18 waits for it. E02-T16 ready for review.
 - 2026-11-25: Approved by the user, with ADR-008 and the SAD changes.
 - 2026-11-25: Proposed from the intake of `input/StallProfile_Configuration.md` with the user's answers (dine-in information only; staff-approved photos). R14 and R15 written.

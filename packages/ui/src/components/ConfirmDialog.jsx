@@ -1,13 +1,9 @@
 // Accessible confirmation dialog (ADR-001 D6, Storefront SAD §6). The cancel button is the safe action: it
 // has the initial focus, and Escape or a click on the backdrop mean the same as cancel.
 //
-// Native <dialog> + showModal(): the browser puts it in the top layer and makes the rest of the page inert.
-// Tab and Shift+Tab are also cycled here, so focus never leaves the dialog for the browser's own UI. Where
-// showModal() is missing (jsdom, very old webviews) the `open` attribute is used and focus is still managed.
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-
-const FOCUSABLE =
-  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+// A native modal <dialog>, opened and focus-managed by modal-dialog.js.
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { trapTab, useModalDialog } from './modal-dialog.js';
 
 /**
  * Mounted only while `open` is true. Each open settles once: `onConfirm()` or `onCancel()`, and the parent
@@ -40,8 +36,7 @@ function ConfirmDialogPanel({
   const cancelRef = useRef(null);
   const titleId = useId();
   const descriptionId = useId();
-  // Captured during the first render, before any effect moves focus into the dialog.
-  const opener = useRef(document.activeElement);
+  useModalDialog(dialogRef, cancelRef);
 
   // One answer per open, even when Escape fires both keydown and the native cancel event.
   const settled = useRef(false);
@@ -55,21 +50,6 @@ function ConfirmDialogPanel({
     handlers.current[answer]?.();
   }, []);
 
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current;
-    if (typeof dialog.showModal === 'function') {
-      if (!dialog.open) dialog.showModal();
-    } else {
-      dialog.setAttribute('open', '');
-    }
-    cancelRef.current.focus();
-    const returnTo = opener.current;
-    return () => {
-      if (typeof dialog.close === 'function' && dialog.open) dialog.close();
-      if (returnTo?.isConnected && typeof returnTo.focus === 'function') returnTo.focus();
-    };
-  }, []);
-
   function handleKeyDown(event) {
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -77,18 +57,7 @@ function ConfirmDialogPanel({
       settle('onCancel');
       return;
     }
-    if (event.key !== 'Tab') return;
-    const items = [...dialogRef.current.querySelectorAll(FOCUSABLE)];
-    const first = items[0];
-    const last = items.at(-1);
-    const active = document.activeElement;
-    if (event.shiftKey && (active === first || !dialogRef.current.contains(active) || active === dialogRef.current)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && (active === last || !dialogRef.current.contains(active))) {
-      event.preventDefault();
-      first.focus();
-    }
+    trapTab(event, dialogRef.current);
   }
 
   return (

@@ -1,0 +1,138 @@
+// Stall photos and their viewer (src/components/StallPhotos.jsx; ADR-008 D4, E02-T18). Tokens only.
+@use "@mnd-market/styles/mixins" as mx;
+
+// The row scrolls sideways inside itself with snapping, so the page never does. Its height is fixed and
+// each image's width follows from its width and height attributes, so nothing moves when images arrive.
+.stall-photos__list {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 0 var(--space-1);
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+
+.stall-photos__item {
+  flex: none;
+  scroll-snap-align: start;
+}
+
+.stall-photos__button {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-border);
+  cursor: zoom-in;
+}
+
+.stall-photos__image {
+  width: auto;
+  max-width: none;
+  height: 10rem;
+  object-fit: cover;
+
+  @include mx.from(tablet) {
+    height: 12rem;
+  }
+}
+
+// The viewer fills the screen on a surface, so its text keeps the usual contrast.
+.photo-viewer {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+
+  &::backdrop {
+    background: var(--color-overlay);
+  }
+}
+
+// No showModal(): place it like a modal anyway.
+.photo-viewer[open]:not(:modal) {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-dialog);
+}
+
+.photo-viewer__panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  height: 100%;
+  padding: var(--space-3) var(--gutter);
+}
+
+.photo-viewer__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.photo-viewer__title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-size-md);
+  overflow-wrap: anywhere;
+}
+
+.photo-viewer__position {
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.photo-viewer__close,
+.photo-viewer__step {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-xl);
+}
+
+.photo-viewer__figure {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  justify-items: center;
+  min-height: 0;
+  margin: 0;
+}
+
+// The image box fills the area and the photo is contained in it, whatever rendition the browser picked.
+.photo-viewer__image {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.photo-viewer__caption {
+  color: var(--color-text-muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.photo-viewer__nav {
+  display: flex;
+  justify-content: space-between;
+}
+
+html:has(.photo-viewer[open]) {
+  overflow: hidden;
+}

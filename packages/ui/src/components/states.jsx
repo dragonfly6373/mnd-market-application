@@ -1,12 +1,12 @@
 // Shared screen states (Storefront SAD §10). Screens choose an error message by `kind`, never by the
 // backend's message text.
 import { ErrorKind } from '@mnd-market/shared-logic';
-import { Icon } from './Icon.jsx';
+import { Icon, Spinner } from './Icon.jsx';
 
 export function LoadingState({ label = 'Đang tải…' }) {
   return (
     <div className="state state--loading" role="status">
-      <Icon name="loading" className="mdi-spin state__icon" />
+      <Spinner className="state__icon" />
       <span>{label}</span>
     </div>
   );

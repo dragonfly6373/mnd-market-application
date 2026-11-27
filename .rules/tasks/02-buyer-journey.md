@@ -50,7 +50,7 @@ Order: E02-T13 first, then T01 → T07. E02-T14 can run at any point before T08.
   - Target: `measure:fcp` median under 1,000 ms (baseline 1,784 ms, SAD §13).
   - Backend: none.
 - [x] **E02-T20: Home category row without layout shift (J2 follow-up).** **Complete (approved 2026-11-26):** [brief](completed/E02-T20-home-category-row-shift.md); commit `52b52e2`; `yarn test` 367/367, `yarn lint`, `yarn check:deps` and `yarn build` pass, `yarn test:e2e` 52/52 web and 15/15 Zalo. While the categories load, empty chip outlines keep the row's height on both apps; returning-buyer CLS 0 at 360 px and on desktop (was 0.0125), asserted in `first-paint.spec.js`. Backend: none.
-- [ ] **E02-T21: Loading icon without a glyph shift (E02-T20 follow-up).** [Brief](backlog/E02-T21-loading-icon-glyph-shift.md). Found during E02-T17 (user added it 2026-11-26). The returning-buyer CLS 0 assertion fails about once in 15 desktop runs: the "Đang tải món…" spinner glyph is redrawn when the icon font arrives (0.0000022). The fix removes the shift at its source; the test is not loosened. Backend: none.
+- [x] **E02-T21: Loading icon without a glyph shift (E02-T20 follow-up).** **Complete (approved 2026-11-27):** [brief](completed/E02-T21-loading-icon-glyph-shift.md); `yarn test` 380/380, `yarn lint`, `yarn check:deps` and `yarn build` pass, `yarn test:e2e` 58/58 web and 16/16 Zalo; returning-buyer CLS test 100/100 desktop and 50/50 at 360 px with `--repeat-each` (before: 5 failures in 40). `LoadingState` uses a CSS `Spinner` with no glyph; FCP median 624 ms. Backend: none.
 - [ ] **E02-T08: Phase 1 acceptance gate.** [Brief](backlog/E02-T08-phase-1-gate.md).
   - J1–J6 on the web and J1–J4 in the Mini App, against the real backend with mocks off. Mini App checkout comes with E02-T09 (ADR-001 §5 default 5).
   - Verify the D6 dialog.
@@ -94,3 +94,4 @@ Plan: [stall-profile-plan](../plans/stall-profile-plan.md) for E02-T16..T18; E02
 - 2026-11-27: E02-T17 approved on the provisional mock.
 - 2026-11-27: R17 answered (backend ADR-064). E02-T18 activated on a provisional photo mock (E19-T15, E19-T16 not started). Backend E19-T04 is complete (approved 2026-11-26); checking the stall, cluster and listing mocks against it belongs to E02-T08.
 - 2026-11-27: E02-T18 approved on the provisional photo mock.
+- 2026-11-27: E02-T21 approved.

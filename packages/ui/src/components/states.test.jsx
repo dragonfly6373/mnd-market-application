@@ -13,6 +13,17 @@ describe('LoadingState', () => {
     render(<LoadingState />);
     expect(screen.getByRole('status').textContent).toBe('Đang tải…');
   });
+
+  it('draws its spinner in CSS, with no icon-font glyph that could shift when the font arrives (E02-T21)', async () => {
+    const { container } = render(<LoadingState label="Đang tải món…" />);
+    const spinner = container.querySelector('.state__icon');
+    expect(spinner.className).toBe('spinner state__icon');
+    expect(spinner.getAttribute('aria-hidden')).toBe('true');
+    expect(spinner.textContent).toBe('');
+    expect(container.querySelector('.mdi')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('Đang tải món…');
+    expect(await axeViolations(container)).toEqual([]);
+  });
 });
 
 describe('EmptyState', () => {

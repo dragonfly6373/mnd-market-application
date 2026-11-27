@@ -14,6 +14,25 @@
   font-size: var(--font-size-2xl);
 }
 
+// Spinner (src/components/Icon.jsx): a ring with one transparent side, rotating. It has no glyph, so the
+// icon font cannot change its box or its drawing (E02-T21). Reduced motion stops it (base styles).
+.spinner {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  border: 0.125em solid currentcolor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spinner-rotate 0.8s linear infinite;
+}
+
+@keyframes spinner-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .state--error .state__icon {
   color: var(--color-danger);
 }

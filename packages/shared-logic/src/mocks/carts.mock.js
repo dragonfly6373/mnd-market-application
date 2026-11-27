@@ -1,10 +1,11 @@
 // Cart routes for development and tests (ADR-005). The write routes mirror the BUILT backend (Cart SAD;
 // backend E07-T05): guest carts with a once-returned token sent as `X-Cart-Token`, customer carts with the
 // buyer's session, line add/change/remove, the claim, and checkout preparation, reset, and completion with its
-// replay (E07-T20). A checkout `409` without a dedicated code is `DOMAIN_CONFLICT` with the reason only in the
-// message, as the built `CartCheckoutService` sends it. PROVISIONAL parts (approved, not built):
-// - the read `GET /carts/{cartId}` with `items`, `totals` and `paymentMethods`; a completed cart stays
-//   readable (backend ADR-056, E07-T21);
+// replay (E07-T20), and the read with `items`, `totals` and `paymentMethods` that `GET /carts/{cartId}`,
+// `GET /carts/current` and the claim return, a completed cart staying readable with `paymentMethods: []`, and
+// checkout refusing a provider the cart does not offer with `409` (Cart SAD §14; backend ADR-056, E07-T21). A
+// checkout `409` without a dedicated code is `DOMAIN_CONFLICT` with the reason only in the message, as the built
+// `CartCheckoutService` sends it. PROVISIONAL parts (approved, not built):
 // - `PUT /carts/{cartId}/fulfillment`, `fulfillment` on the read, a stall cart's totals incomplete with
 //   `fulfillment_missing` until it is set, `409 fulfillmentModeUnavailable` at checkout, and the claim merge
 //   (backend ADR-058, E07-T22);
@@ -34,10 +35,11 @@ const addressPartError = (value) => {
 };
 
 /**
- * @param {{ now?: () => Date, orders?: { record: (order: object) => object } }} [options] the server clock, for
- *   the stall rule; the order book that completion writes to (orders.mock.js)
+ * @param {{ now?: () => Date, orders?: { record: (order: object) => object }, paymentMethods?: string[] }} [options]
+ *   the server clock, for the stall rule; the order book that completion writes to (orders.mock.js); the
+ *   providers every open cart offers (default `cod`, `vietqr_direct`)
  */
-export function cartRoutes({ now = () => new Date(), orders = null } = {}) {
+export function cartRoutes({ now = () => new Date(), orders = null, paymentMethods = PAYMENT_METHODS } = {}) {
   const carts = new Map();
   let sequence = 0;
 
@@ -54,12 +56,17 @@ export function cartRoutes({ now = () => new Date(), orders = null } = {}) {
     const incompleteReasons = c.lines.length === 0 ? ['empty_cart'] : c.fulfillment ? [] : ['fulfillment_missing'];
     return { cartId: c.id, currencyCode: 'VND', currencyPrecision: 0, merchandiseSubtotal: subtotal, merchandiseDiscount: 0, merchandiseTax: 0, shippingSubtotal: 0, shippingDiscount: 0, shippingTax: 0, creditTotal: 0, total: subtotal, totalsComplete: incompleteReasons.length === 0, incompleteReasons };
   };
-  const line = (c, l) => {
+  /** A line of the read (Cart SAD §14; ADR-056 D2): `title` is the variant title, else the product title. */
+  const item = (l) => {
     const v = MOCK_VARIANTS.get(l.variantId);
-    // ADR-056 D2: `title` is the variant title, else the product title; `productTitle` is the product's.
-    return { id: l.id, cartId: c.id, productId: v.productId, variantId: v.variantId, title: v.variantTitle ?? v.title, productTitle: v.title, variantTitle: v.variantTitle, thumbnail: null, quantity: l.quantity, unitPrice: v.amount, subtotal: l.quantity * v.amount, currencyCode: 'VND' };
+    return { id: l.id, productId: v.productId, variantId: v.variantId, title: v.variantTitle ?? v.title, productTitle: v.title, variantTitle: v.variantTitle, thumbnail: null, quantity: l.quantity, unitPrice: v.amount, subtotal: l.quantity * v.amount, currencyCode: 'VND' };
   };
-  const detail = (c) => ({ ...header(c), items: c.lines.map((l) => line(c, l)), totals: totals(c), fulfillment: c.fulfillment, paymentMethods: c.completedAt ? [] : PAYMENT_METHODS });
+  /** A line mutation's answer, `CartLineItemResponse` (Cart SAD; E07-T05). */
+  const line = (c, l) => {
+    const { id, productId, variantId, title, quantity, unitPrice, currencyCode } = item(l);
+    return { id, cartId: c.id, productId, variantId, title, quantity, unitPrice, currencyCode };
+  };
+  const detail = (c) => ({ ...header(c), items: c.lines.map(item), totals: totals(c), paymentMethods: c.completedAt ? [] : paymentMethods, fulfillment: c.fulfillment });
   const scopeOk = (b) => isId(b?.storeId) && isId(b?.regionId) && isId(b?.salesChannelId);
 
   /** The cart, if this request may use it: the guest token for a guest cart, a session for a customer cart. */
@@ -85,7 +92,7 @@ export function cartRoutes({ now = () => new Date(), orders = null } = {}) {
     'GET /carts/current': ({ query, headers }) => {
       if (!bearer(headers)) return failure(401, 'UNAUTHORIZED', 'Sign in required');
       const found = [...carts.values()].reverse().find((c) => !c.completedAt && c.customerId === query.get('customerId') && c.storeId === query.get('storeId') && c.regionId === query.get('regionId') && c.salesChannelId === query.get('salesChannelId'));
-      return found ? { body: envelope(header(found)) } : failure(404, 'NOT_FOUND', 'No active cart was found');
+      return found ? { body: envelope(detail(found)) } : failure(404, 'NOT_FOUND', 'No active cart was found');
     },
     // PROVISIONAL read (backend ADR-056 D1–D5, ADR-058 D5–D6).
     'GET /carts/:cartId': withKey((request) => {
@@ -117,7 +124,9 @@ export function cartRoutes({ now = () => new Date(), orders = null } = {}) {
       const { cart, error } = access(request);
       if (error) return error;
       const providerId = request.body?.providerId;
-      if (!PAYMENT_METHODS.includes(providerId)) return fieldFailure({ providerId: 'unsupported payment provider' });
+      if (!isId(providerId)) return fieldFailure({ providerId: 'must not be blank' });
+      // Cart SAD §14 (E07-T21): a provider outside the cart's `paymentMethods` is refused (logged providerNotOffered).
+      if (!paymentMethods.includes(providerId)) return failure(409, 'DOMAIN_CONFLICT', 'The payment provider is not offered for this cart');
       if (cart.token) return failure(403, 'signInRequired', 'Sign in to check out a stall cart');
       const stall = MOCK_STALLS.find((s) => s.storeId === cart.storeId);
       if (!isOpen(stall, toMarketTime(now()))) return failure(409, 'stallNotOperating', 'The stall is not operating now');

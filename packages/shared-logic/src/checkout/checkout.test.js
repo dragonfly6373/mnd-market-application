@@ -5,17 +5,17 @@ import { createStorefrontMockFetch } from '../mocks/index.js';
 import { useCartStore } from '../stores/cart-store.js';
 import { useSessionStore } from '../stores/session-store.js';
 import { ApiRequestError, ErrorKind } from '@mnd-market/api-client';
-import { CheckoutProblem, DEFAULT_PAYMENT_METHODS, offeredPaymentMethods, placeOrder, toCheckoutDetails, toCheckoutProblem } from './checkout.js';
+import { CheckoutProblem, offeredPaymentMethods, placeOrder, toCheckoutDetails, toCheckoutProblem } from './checkout.js';
 
-// ADR-006 against the cart mock (built prepare, reset, complete with replay; provisional backend ADR-056, ADR-058
-// and E07-T19), 12:30.
+// ADR-006 and ADR-011 against the cart mock (built prepare, reset, complete with replay, and the cart read with
+// its payment methods (E07-T21); provisional backend ADR-058 and E07-T19), 12:30.
 const LUNCH = new Date('2026-11-23T12:30:00+07:00');
 const CLUSTER = { id: 'cl_mock_ehome3', salesChannelId: 'sc_mock_ehome3', regionId: 'reg_mock_vn' };
 const LUNCH_STALL = { id: 'stl_mock_lunch', storeId: 'st_mock_lunch', name: 'Cơm Nhà Lan' };
 const DELIVERY = { mode: 'SELF_DELIVERY', address: { block: 'Block A2', unit: '04.12' }, note: 'Gọi trước khi giao' };
 
-function client({ now = () => LUNCH, wrap } = {}) {
-  const mock = createStorefrontMockFetch({ now });
+function client({ now = () => LUNCH, wrap, paymentMethods } = {}) {
+  const mock = createStorefrontMockFetch({ now, paymentMethods });
   const fetchImpl = vi.fn(wrap ? wrap(mock) : mock);
   const calls = () => fetchImpl.mock.calls.map(([url, init]) => `${init.method ?? 'GET'} ${new URL(String(url), 'http://x').pathname}`);
   return { apiClient: createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl }), calls, fetchImpl };
@@ -50,7 +50,28 @@ describe('placeOrder (ADR-006 D6, D7)', () => {
     const cart = await fetchCart(apiClient, entry);
     expect(cart.fulfillment).toEqual({ mode: 'SELF_DELIVERY', address: { block: 'Block A2', unit: '04.12' }, note: 'Gọi trước khi giao' });
     expect(offeredPaymentMethods(cart)).toEqual(['cod', 'vietqr_direct']);
-    expect(offeredPaymentMethods({ paymentMethods: [] })).toEqual(DEFAULT_PAYMENT_METHODS);
+  });
+
+  it('offers only the cart’s payment methods, none when it lists none (ADR-011 D1)', async () => {
+    const { apiClient } = client({ paymentMethods: ['vietqr_direct'] });
+    const entry = await signedInCartWithLine(apiClient);
+    expect(offeredPaymentMethods(await fetchCart(apiClient, entry))).toEqual(['vietqr_direct']);
+    expect(offeredPaymentMethods({ paymentMethods: [] })).toEqual([]);
+    expect(offeredPaymentMethods(null)).toEqual([]);
+  });
+
+  it('shows a refused payment method under its field, without a reset (ADR-011 D2; Cart SAD §14)', async () => {
+    // The cart offered cash when the form was drawn; it no longer does.
+    const { apiClient, calls } = client({ paymentMethods: ['vietqr_direct'] });
+    const entry = await signedInCartWithLine(apiClient);
+    const before = calls().length;
+    expect(await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'cod' })).toEqual({
+      ok: false,
+      problem: CheckoutProblem.INVALID,
+      fieldErrors: { providerId: 'Gian hàng không còn nhận cách thanh toán này. Chọn cách khác.' },
+    });
+    expect(calls().slice(before)).toEqual(['PUT /api/carts/cart_mock_1/fulfillment', 'POST /api/carts/cart_mock_1/checkout', 'GET /api/carts/cart_mock_1']);
+    expect(useCartStore.getState().entryFor(LUNCH_STALL.id)).toEqual(entry);
   });
 
   it('resets once when an earlier attempt used another method', async () => {
@@ -134,7 +155,7 @@ describe('placeOrder (ADR-006 D6, D7)', () => {
 });
 
 describe('toCheckoutDetails (client checks)', () => {
-  const options = { modes: ['SELF_DELIVERY', 'PICKUP'] };
+  const options = { modes: ['SELF_DELIVERY', 'PICKUP'], paymentMethods: ['cod', 'vietqr_direct'] };
   it('builds the R12 body and checks required fields in Vietnamese', () => {
     expect(toCheckoutDetails({ mode: 'SELF_DELIVERY', block: ' A2 ', unit: '04.12', note: '  ', paymentMethod: 'cod' }, options)).toEqual({ body: { mode: 'SELF_DELIVERY', address: { block: 'A2', unit: '04.12' } }, fieldErrors: {} });
     expect(toCheckoutDetails({ mode: 'PICKUP', block: 'ignored', note: 'Lấy lúc 7 giờ', paymentMethod: 'vietqr_direct' }, options)).toEqual({ body: { mode: 'PICKUP', note: 'Lấy lúc 7 giờ' }, fieldErrors: {} });
@@ -144,7 +165,9 @@ describe('toCheckoutDetails (client checks)', () => {
       note: 'Ghi chú tối đa 500 ký tự.',
       providerId: 'Chọn cách thanh toán.',
     });
-    expect(toCheckoutDetails({ mode: 'PICKUP', paymentMethod: 'cod' }, { modes: ['SELF_DELIVERY'] }).fieldErrors).toEqual({ mode: 'Chọn cách nhận món.' });
+    expect(toCheckoutDetails({ mode: 'PICKUP', paymentMethod: 'cod' }, { ...options, modes: ['SELF_DELIVERY'] }).fieldErrors).toEqual({ mode: 'Chọn cách nhận món.' });
+    // ADR-011 D1: no method is valid when the cart offers none.
+    expect(toCheckoutDetails({ mode: 'PICKUP', paymentMethod: 'cod' }, { modes: ['PICKUP'] }).fieldErrors).toEqual({ providerId: 'Chọn cách thanh toán.' });
     // Backend ADR-058 D2: at most 64 characters each.
     expect(toCheckoutDetails({ mode: 'SELF_DELIVERY', block: 'B'.repeat(65), unit: 'U'.repeat(64), paymentMethod: 'cod' }, options).fieldErrors).toEqual({ 'address.block': 'Block hoặc toà nhà tối đa 64 ký tự.' });
   });

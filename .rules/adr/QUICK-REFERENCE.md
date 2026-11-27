@@ -1,6 +1,6 @@
 # ADR Quick Reference
 
-**Last Updated:** 2026-11-24.
+**Last Updated:** 2026-11-27 (ADR-011 approved).
 
 | Topic | What | How | Why | ADR |
 |---|---|---|---|---|
@@ -15,8 +15,9 @@
 | Styling | Sass modules and tokens | `@use` only; tokens in `packages/styles`; self-hosted MDI subset; no Tailwind or CDN | Consistency and bundle size | 001 D12 (APPROVED) |
 | Backend answers | R1–R5 accepted, not built | One storefront key in config; Google sign-in at checkout; Zalo sign-in with optional phone; `buyerStatus` wording; Mini App `openChat`, web hint; Web Push on the web only | Backend ADR-048–050 | 003 D1–D8 (APPROVED) |
 | Web sign-in | Backend OIDC issuer, in-memory session | `oidc-client-ts` redirect with PKCE; bearer = `sessionToken` or the ID token; then `POST /me/customer`; device OTP and TOTP only explained; a reload signs out | Backend contract as built; no token in storage | 004 D1–D8 (APPROVED) |
-| Cart client | One cart per stall on the built routes | Guest token stored with the cart ID (cart store v2); cart read with items and totals (backend ADR-056); variants from listings (backend ADR-057); claim at sign-in | The token must survive the sign-in redirect; the backend owns amounts | 005 D1–D8 (APPROVED) |
+| Cart client | One cart per stall on the built routes | Guest token stored with the cart ID (cart store v2); cart read with items, totals and `paymentMethods` (backend ADR-056, built with E07-T21); variants from listings (backend ADR-057); claim at sign-in | The token must survive the sign-in redirect; the backend owns amounts | 005 D1–D8 (APPROVED) |
 | Checkout | Details on the backend cart, then prepare and complete | `PUT /carts/{id}/fulfillment` (backend ADR-058, provisional) → `POST …/checkout {providerId}` → `POST …/checkout/complete {sessionId}`; sign-in on `403 signInRequired`; retry completion with the same session; a codeless `409` reads the cart (`fulfillment_missing` → details, else reset once); no buyer phone | The form survives the sign-in redirect without storing personal data; completion replays never duplicate an order | 006 D1–D8 (APPROVED) |
+| Payment methods | Only what the cart offers | The cart read's `paymentMethods`, in its order, no fallback; none → "Gian hàng chưa nhận thanh toán lúc này…" and no submit; a codeless `409` with the provider missing from the re-read list → error on `providerId`, no reset | Checkout refuses any provider outside the list (backend E07-T21) | 011 D1–D2 (APPROVED); supersedes 006 D3 in part |
 | Payment screen | Read the order, then draw the backend's VietQR payload unchanged | `GET /me/orders/{id}` → for `vietqr_direct`, `GET /orders/{id}/payment-instructions` (R13, provisional); `uqr` SVG in `ui` `QrCode`; copy with fallback, PNG save; cash instructions for `cod`; payee data in the query cache only | Banks scan a NAPAS EMVCo string; the buyer often pays on the same phone; no "I have paid" | 007 D1–D8 (APPROVED) |
 | Stall profile | Delivery area, seating, staff-approved photos | "Giao trong <cluster>" from the modes; `dineIn` and `deliveryNote` (R14); `photos` approved by platform staff (R15); `ui` gallery and `<dialog>` viewer, no library | Trust for household stalls without stored flags that phase 1 makes constant | 008 D1–D6 (APPROVED) |
 | Payment links | Banking-app links only from the backend | `bankApps` in the payment instructions (R16); text buttons by bank name; in-app browser hint with them; amount copy and a 300 px code now | Payee data never goes to a third party from the client; the backend owns the payload | 009 D1–D6 (APPROVED) |

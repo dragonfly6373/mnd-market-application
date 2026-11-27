@@ -6,7 +6,7 @@ import { useCartStore } from '../stores/cart-store.js';
 import { useSessionStore } from '../stores/session-store.js';
 import { addToStallCart, claimGuestCarts, fetchCart, openCart, removeLine, setLineQuantity, toCart } from './carts.js';
 
-// ADR-005 against the cart mock (built routes, plus the provisional R10 read and E07-T19 rule), at 12:30.
+// ADR-005 against the cart mock (built routes and read, plus the provisional ADR-058 details and E07-T19 rule), at 12:30.
 const LUNCH = new Date('2026-11-23T12:30:00+07:00');
 const CLUSTER = { id: 'cl_mock_ehome3', salesChannelId: 'sc_mock_ehome3', regionId: 'reg_mock_vn' };
 const LUNCH_STALL = { id: 'stl_mock_lunch', storeId: 'st_mock_lunch', name: 'Cơm Nhà Lan' };
@@ -128,7 +128,66 @@ describe('customer cart and the claim (ADR-005 D1, D5)', () => {
   });
 });
 
-describe('toCart (PROVISIONAL, backend ADR-056)', () => {
+// E02-T23: the documented example of Cart SAD §14 (backend E07-T21, built 2026-11-24), verbatim.
+const SAD_14_EXAMPLE = {
+  id: 'cart_1', customerId: null, storeId: 'st_7', regionId: 'reg_vn',
+  salesChannelId: 'sc_ehome3', currencyCode: 'VND', email: null, locale: 'vi',
+  completedAt: null,
+  items: [
+    { id: 'li_1', productId: 'prod_31', variantId: 'var_31a', title: 'Phần thường',
+      productTitle: 'Cơm tấm sườn bì chả', variantTitle: 'Phần thường',
+      thumbnail: 'https://…/com-tam.jpg', quantity: 2, unitPrice: 45000,
+      subtotal: 90000, currencyCode: 'VND' },
+  ],
+  totals: { cartId: 'cart_1', currencyCode: 'VND', currencyPrecision: 0,
+    merchandiseSubtotal: 90000, '…': '…', total: 90000,
+    totalsComplete: false, incompleteReasons: ['fulfillment_missing'] },
+  paymentMethods: ['cod', 'vietqr_direct'],
+  fulfillment: null,
+};
+// Cart SAD §14 (ADR-056 D2): the keys of a read's line.
+const SAD_14_ITEM_KEYS = ['currencyCode', 'id', 'productId', 'productTitle', 'quantity', 'subtotal', 'thumbnail', 'title', 'unitPrice', 'variantId', 'variantTitle'];
+
+describe('the built cart read (Cart SAD §14, backend E07-T21)', () => {
+  it('reads every field the client uses from the documented example', () => {
+    expect(toCart(SAD_14_EXAMPLE)).toEqual({
+      id: 'cart_1',
+      storeId: 'st_7',
+      fulfillment: null,
+      paymentMethods: ['cod', 'vietqr_direct'],
+      customerId: null,
+      completed: false,
+      items: [{ id: 'li_1', productId: 'prod_31', variantId: 'var_31a', title: 'Cơm tấm sườn bì chả', variantTitle: 'Phần thường', imageUrl: 'https://…/com-tam.jpg', quantity: 2, unitPrice: 45000 }],
+      lineCount: 2,
+      totals: { subtotal: 90000, total: 90000, complete: false, incompleteReasons: ['fulfillment_missing'] },
+    });
+  });
+
+  it('keeps a line whose whole quantity arrives as a decimal string, and drops a fractional one', () => {
+    // The backend's BigDecimal may serialize as `2` or `"2.00"`; §14 does not say which (as for amounts).
+    const items = [{ ...SAD_14_EXAMPLE.items[0], quantity: '2.00' }, { ...SAD_14_EXAMPLE.items[0], id: 'li_2', quantity: '1.5' }];
+    const cart = toCart({ ...SAD_14_EXAMPLE, items });
+    expect(cart.items.map((i) => [i.id, i.quantity])).toEqual([['li_1', 2]]);
+    expect(cart.lineCount).toBe(2);
+  });
+
+  it('the mock answers the read and the current cart with the documented shape', async () => {
+    const { apiClient } = client();
+    useSessionStore.getState().signIn('id-token-1');
+    useSessionStore.getState().setCustomerId('cus_1');
+    await addToStallCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER, variantId: 'var_mock_06_2' });
+    const { cartId } = useCartStore.getState().entryFor(LUNCH_STALL.id);
+    const { data: read } = await apiClient.get(`/carts/${cartId}`);
+    const { data: current } = await apiClient.get('/carts/current', { query: { customerId: 'cus_1', storeId: 'st_mock_lunch', regionId: 'reg_mock_vn', salesChannelId: 'sc_mock_ehome3' } });
+    for (const cart of [read, current]) {
+      expect(Object.keys(cart).sort()).toEqual([...Object.keys(SAD_14_EXAMPLE)].sort());
+      expect(Object.keys(cart.items[0]).sort()).toEqual(SAD_14_ITEM_KEYS);
+    }
+    expect(current).toEqual(read);
+  });
+});
+
+describe('toCart (malformed input)', () => {
   it('reads whole VND amounts only and drops malformed lines', () => {
     const cart = toCart({
       id: 'c1',

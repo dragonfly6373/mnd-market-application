@@ -3,9 +3,11 @@
 // - Built (Cart SAD §9, §13; backend E07-T20): `POST /carts/{id}/checkout` `{providerId}` → snapshot with
 //   `paymentSession.id`; `POST …/checkout/reset`; `POST …/checkout/complete` `{sessionId}` → `{orderId, replayed}`.
 //   Its other `409`s (incomplete totals, a changed attempt) share one code, so the cart read tells them apart.
+// - Built (Cart SAD §14; backend ADR-056 D4, E07-T21): the cart read's `paymentMethods`, from the resolver checkout
+//   uses, so checkout refuses any other provider with `409` (no code of its own). We offer that list only (ADR-011).
 // - PROVISIONAL (backend ADR-058, E07-T22, our R12; approved, not built): `PUT /carts/{id}/fulfillment`
 //   `{mode, address {block, unit}, note}`; until it is set, the totals list `fulfillment_missing`; `409
-//   fulfillmentModeUnavailable` at checkout; the cart's `paymentMethods` (ADR-056 D4).
+//   fulfillmentModeUnavailable` at checkout; a stall's `paymentMethods` narrowed to `cod`, `vietqr_direct`.
 // - PROVISIONAL (backend E07-T19): `403 signInRequired`, `409 stallNotOperating` at checkout.
 // The address and note are the buyer's personal data: never logged or stored, only sent (SAD §12).
 import { useCallback, useRef, useState } from 'react';
@@ -16,8 +18,6 @@ import { CART_TOKEN_HEADER, cartKeys, fetchCart } from '../carts/carts.js';
 import { useCartStore } from '../stores/cart-store.js';
 
 export const PaymentMethod = Object.freeze({ COD: 'cod', VIETQR: 'vietqr_direct' });
-/** Until the backend lists a cart's methods (R12), a stall offers these (backend E07-T19), in this order (ADR-006 D3). */
-export const DEFAULT_PAYMENT_METHODS = Object.freeze([PaymentMethod.COD, PaymentMethod.VIETQR]);
 export const NOTE_MAX_LENGTH = 500;
 /** Backend ADR-058 D2: block and unit are at most 64 characters each. */
 export const ADDRESS_MAX_LENGTH = 64;
@@ -34,14 +34,17 @@ export const CheckoutProblem = Object.freeze({
 
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 
-/** The methods to offer for a cart read by toCart(): the backend's list when it gives one, else the default. */
-export const offeredPaymentMethods = (cart) => (cart?.paymentMethods?.length ? cart.paymentMethods : DEFAULT_PAYMENT_METHODS);
+/**
+ * The methods to offer for a cart read by toCart(): exactly the backend's list, in its order, and none when it
+ * lists none (ADR-011 D1, superseding ADR-006 D3's fallback): checkout would refuse any other.
+ */
+export const offeredPaymentMethods = (cart) => cart?.paymentMethods ?? [];
 
 /**
  * The form's values → the R12 body, plus client-side checks (Vietnamese copy keyed like backend fields).
  * @returns {{ body: object, fieldErrors: Record<string, string> }}
  */
-export function toCheckoutDetails({ mode, block, unit, note, paymentMethod }, { modes = [], paymentMethods = DEFAULT_PAYMENT_METHODS } = {}) {
+export function toCheckoutDetails({ mode, block, unit, note, paymentMethod }, { modes = [], paymentMethods = [] } = {}) {
   const fieldErrors = {};
   if (!modes.includes(mode)) fieldErrors.mode = 'Chọn cách nhận món.';
   const address = mode === 'SELF_DELIVERY' ? { block: text(block), unit: text(unit) } : null;
@@ -70,6 +73,13 @@ class IncompleteCart extends Error {
   }
 }
 
+/** The cart no longer offers the chosen provider (Cart SAD §14: checkout refuses it with `409`). */
+class ProviderNotOffered extends Error {
+  constructor() {
+    super('The cart does not offer this payment provider');
+  }
+}
+
 async function prepare(apiClient, entry, providerId) {
   const { data } = await apiClient.post(`${cartPath(entry)}/checkout`, { providerId }, { headers: headersFor(entry) });
   const sessionId = text(data?.paymentSession?.id);
@@ -91,9 +101,11 @@ export async function placeOrder(apiClient, { stallId, entry, details, providerI
       sessionId = await prepare(apiClient, entry, providerId);
     } catch (error) {
       if (!unnamedConflict(error)) throw error;
-      // Incomplete totals cannot be reset away (the cart read lists why, ADR-056 D3); a changed attempt can.
+      // Incomplete totals and a provider the cart no longer offers cannot be reset away (the cart read tells,
+      // ADR-056 D3, D4); a changed attempt can.
       const cart = await fetchCart(apiClient, entry);
       if (cart && !cart.totals.complete) throw new IncompleteCart(cart.totals.incompleteReasons);
+      if (cart && !cart.paymentMethods.includes(providerId)) throw new ProviderNotOffered();
       await apiClient.post(`${cartPath(entry)}/checkout/reset`, {}, { headers: headersFor(entry) });
       sessionId = await prepare(apiClient, entry, providerId);
     }
@@ -123,10 +135,12 @@ const BACKEND_FIELD_COPY = Object.freeze({
   providerId: 'Gian hàng không nhận cách thanh toán này.',
 });
 const MODE_UNAVAILABLE = 'Gian hàng không còn nhận cách này. Chọn cách nhận món khác.';
+const PROVIDER_NOT_OFFERED = 'Gian hàng không còn nhận cách thanh toán này. Chọn cách khác.';
 
 /** A failure → `{ problem, fieldErrors, error }` for the form (ADR-006 D8). */
 export function toCheckoutProblem(error) {
   if (error instanceof IncompleteCart) return { problem: error.reasons.includes('fulfillment_missing') ? CheckoutProblem.DETAILS_REQUIRED : CheckoutProblem.CART_CHANGED };
+  if (error instanceof ProviderNotOffered) return { problem: CheckoutProblem.INVALID, fieldErrors: { providerId: PROVIDER_NOT_OFFERED } };
   if (error?.hasCode?.('signInRequired')) return { problem: CheckoutProblem.SIGN_IN_REQUIRED };
   if (error?.hasCode?.('stallNotOperating')) return { problem: CheckoutProblem.STALL_NOT_OPERATING };
   if (error?.hasCode?.('fulfillmentModeUnavailable')) return { problem: CheckoutProblem.INVALID, fieldErrors: { mode: MODE_UNAVAILABLE } };

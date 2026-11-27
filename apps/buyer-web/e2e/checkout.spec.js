@@ -104,3 +104,20 @@ test('guest → sign-in on 403 → back on the filled form → one order → Vie
   const written = JSON.stringify(testInfo.storageWrites);
   for (const value of ['Block B1', '12.03', 'Gọi trước khi giao', '000123456789', 'NGUYEN VAN MAU', '000201']) expect(written).not.toContain(value);
 });
+
+test('a cart that offers no payment method says so, and cannot be submitted (ADR-011 D1)', async ({ page }, testInfo) => {
+  // Registered after beforeEach's, so this mock answers: its carts list no payment method.
+  await serveMockApi(page, testInfo.api, { now: () => LUNCH, paymentMethods: [] });
+  await page.goto('/stalls/stl_mock_lunch');
+  await page.getByRole('button', { name: 'Thêm Cơm gà xối mỡ vào giỏ' }).click();
+  await page.getByRole('link', { name: 'Xem giỏ hàng' }).click();
+  await page.getByRole('link', { name: 'Đặt hàng' }).click();
+  const payment = page.getByRole('group', { name: 'Thanh toán' });
+  await expect(payment).toContainText('Gian hàng chưa nhận thanh toán lúc này. Vui lòng quay lại sau.');
+  await expect(payment.getByRole('radio')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Đặt hàng' })).toBeDisabled();
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath('checkout-no-payment.png'), fullPage: true });
+  expect(testInfo.api.some((c) => c.path.endsWith('/checkout'))).toBe(false);
+});

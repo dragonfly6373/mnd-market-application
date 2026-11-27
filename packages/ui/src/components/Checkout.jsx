@@ -54,7 +54,7 @@ function Choice({ name, value, checked, onChange, label, hint, disabled }) {
  * @param {object} props
  * @param {{ name: string, locationLabel: string, fulfillmentModes: string[] }} props.stall
  * @param {{ mode?: string, block?: string, unit?: string, note?: string, paymentMethod?: string }} [props.initial]
- * @param {string[]} props.paymentMethods offered provider IDs, in order
+ * @param {string[]} props.paymentMethods offered provider IDs, in order; with none, the form cannot be submitted (ADR-011 D1)
  * @param {(values: { mode, block, unit, note, paymentMethod }) => void} props.onSubmit
  * @param {Record<string, string>} [props.fieldErrors] by backend field path
  * @param {boolean} [props.pending]
@@ -132,6 +132,7 @@ export function CheckoutForm({ stall, initial = {}, paymentMethods, onSubmit, fi
 
       <fieldset className="checkout-form__group" aria-describedby={errorId('providerId')}>
         <legend className="checkout-form__legend">Thanh toán</legend>
+        {paymentMethods.length === 0 && <p className="checkout-form__unavailable">Gian hàng chưa nhận thanh toán lúc này. Vui lòng quay lại sau.</p>}
         {paymentMethods.map((method) => (
           <Choice key={method} name="paymentMethod" value={method} checked={values.paymentMethod === method} onChange={set('paymentMethod')} label={PAYMENT_COPY[method]?.label ?? method} hint={PAYMENT_COPY[method]?.hint} disabled={pending} />
         ))}
@@ -139,7 +140,7 @@ export function CheckoutForm({ stall, initial = {}, paymentMethods, onSubmit, fi
       </fieldset>
 
       {notice}
-      <button type="submit" className="button button--primary checkout-form__submit" disabled={pending}>
+      <button type="submit" className={`button button--primary checkout-form__submit${paymentMethods.length === 0 ? ' checkout-form__submit--unavailable' : ''}`} disabled={pending || paymentMethods.length === 0}>
         {pending && <Icon name="loading" className="mdi-spin" />}
         {pending ? 'Đang đặt hàng…' : 'Đặt hàng'}
       </button>

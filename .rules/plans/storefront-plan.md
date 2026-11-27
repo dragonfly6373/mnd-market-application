@@ -61,6 +61,7 @@ Phase C (each waits for its backend tasks): E02-T09 (E02-T25), E02-T10 (E08-T06-
 - [x] E02-T20: Home category row without layout shift (J2 follow-up from E02-T14; SAD §13).
 - [x] E02-T21: Loading icon without a glyph shift (E02-T20 follow-up; ADR-010 D4; SAD §13).
 - [x] E02-T22: Align J1–J3 with the built backend contracts (E19-T02, E19-T04; SAD §9).
+- [x] E02-T23: Align the cart with the built cart read (E07-T21, ADR-056; SAD §9; ADR-011).
 - [ ] E02-T08: Phase 1 acceptance gate (web J1–J6, Mini App J1–J4).
 
 ### Phase C: Waits for backend tasks (briefs written when the phase opens)

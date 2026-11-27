@@ -2,11 +2,11 @@
 // Built backend routes (Cart SAD; backend E07-T05): `POST /carts/guest`, `POST /carts`, `GET /carts/current`,
 // `POST|PATCH|DELETE /carts/{cartId}/line-items[/{lineItemId}]`, `POST /carts/{cartId}/claim`. Guest requests
 // carry `X-Cart-Token`; customer requests the buyer's session (sent by the API client).
-//
-// PROVISIONAL (approved, not built): `GET /carts/{cartId}` with `items`, `totals` and `paymentMethods`
-// (backend ADR-056, E07-T21, our R10), and `fulfillment` (backend ADR-058, E07-T22, our R12). toCart() is the
-// only reader of that shape. Every amount shown comes from the latest read (D3); the client
-// sends variant IDs and quantities only, never a price.
+// Built (Cart SAD §14; backend ADR-056, E07-T21, our R10): `GET /carts/{cartId}`, `GET /carts/current` and the
+// claim return `CartDetailResponse` with `items`, `totals` and `paymentMethods`.
+// PROVISIONAL (approved, not built): `fulfillment` on that read (backend ADR-058, E07-T22, our R12), `null` until
+// then. toCart() is the only reader of that shape. Every amount shown comes from the latest read (D3); the
+// client sends variant IDs and quantities only, never a price.
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ErrorKind } from '@mnd-market/api-client';
@@ -24,25 +24,28 @@ export const CART_TOKEN_HEADER = 'X-Cart-Token';
 const WHOLE_NUMBER = /^\d+(\.0+)?$/;
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 const nonEmpty = (value) => text(value) !== '';
-/** A whole VND amount as a number, or null (the backend's BigDecimal may arrive as `90000` or `"90000.00"`). */
-function vnd(value) {
+/** A whole number, or null (the backend's BigDecimal may arrive as `90000` or `"90000.00"`). */
+function whole(value) {
   if (typeof value === 'number') return Number.isSafeInteger(value) && value >= 0 ? value : null;
-  if (typeof value === 'string' && WHOLE_NUMBER.test(value)) return Number(value);
+  if (typeof value === 'string' && WHOLE_NUMBER.test(value) && Number.isSafeInteger(Number(value))) return Number(value);
   return null;
 }
+const vnd = whole;
+const quantity = (value) => (whole(value) > 0 ? whole(value) : null);
 
 /**
- * PROVISIONAL (backend ADR-056): one cart read → `{ id, storeId, customerId, completed, items, lineCount, totals }`, or null.
- * `items[]` is `{ id, productId, variantId, title, variantTitle, imageUrl, quantity, unitPrice }`; `totals` is
- * `{ subtotal, total, complete, incompleteReasons }`. Amounts in another currency are left out (phase 1 is VND).
- * Backend ADR-058 D5: `fulfillment` is `{ mode, address: { block, unit } | null, note }` or null; `paymentMethods` lists the
- * known provider IDs the cart accepts (empty when the backend does not say).
+ * One cart read (Cart SAD §14) → `{ id, storeId, customerId, completed, items, lineCount, totals, paymentMethods,
+ * fulfillment }`, or null. `items[]` is `{ id, productId, variantId, title, variantTitle, imageUrl, quantity,
+ * unitPrice }`; `totals` is `{ subtotal, total, complete, incompleteReasons }`. Amounts in another currency are left
+ * out (phase 1 is VND). `paymentMethods` lists the known provider IDs checkout accepts, in the backend's order
+ * (empty for a completed cart, or when none is offered). PROVISIONAL (backend ADR-058 D5): `fulfillment` is
+ * `{ mode, address: { block, unit } | null, note }` or null.
  */
 export function toCart(raw) {
   if (raw === null || typeof raw !== 'object' || !nonEmpty(raw.id)) return null;
   const isVnd = raw.currencyCode === 'VND';
   const items = (Array.isArray(raw.items) ? raw.items : [])
-    .filter((i) => nonEmpty(i?.id) && nonEmpty(i?.variantId) && Number.isSafeInteger(i?.quantity) && i.quantity > 0)
+    .filter((i) => nonEmpty(i?.id) && nonEmpty(i?.variantId) && quantity(i?.quantity) !== null)
     .map((i) => ({
       id: i.id,
       productId: text(i.productId) || null,
@@ -51,7 +54,7 @@ export function toCart(raw) {
       title: text(i.productTitle) || text(i.title),
       variantTitle: text(i.variantTitle),
       imageUrl: /^https:\/\//.test(text(i.thumbnail)) ? text(i.thumbnail) : null,
-      quantity: i.quantity,
+      quantity: quantity(i.quantity),
       unitPrice: (i.currencyCode ?? raw.currencyCode) === 'VND' ? vnd(i.unitPrice) : null,
     }));
   const totals = raw.totals && typeof raw.totals === 'object' ? raw.totals : {};

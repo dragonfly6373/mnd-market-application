@@ -7,7 +7,7 @@ import { CheckoutForm } from './Checkout.jsx';
 const STALL = { name: 'Bếp Cô Ba', locationLabel: 'Block A, Kiot 01', fulfillmentModes: ['PICKUP', 'SELF_DELIVERY'] };
 const METHODS = ['cod', 'vietqr_direct'];
 
-describe('CheckoutForm (ADR-006 D1, D3, D8)', () => {
+describe('CheckoutForm (ADR-006 D1, D3, D8; ADR-011)', () => {
   it('asks for the mode, the address only for delivery, a note, and the payment method, then submits the values', async () => {
     const onSubmit = vi.fn();
     const user = userEvent.setup();
@@ -43,6 +43,16 @@ describe('CheckoutForm (ADR-006 D1, D3, D8)', () => {
     expect(unit.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(unit.getAttribute('aria-describedby')).textContent).toBe('Nhập số căn hộ.');
     expect(document.activeElement).toBe(unit);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('says the stall takes no payment now, and cannot be submitted, when the cart offers no method (ADR-011 D1)', async () => {
+    const onSubmit = vi.fn();
+    const { container } = render(<CheckoutForm stall={STALL} paymentMethods={[]} initial={{ mode: 'PICKUP', paymentMethod: 'cod' }} onSubmit={onSubmit} />);
+    const group = screen.getByRole('group', { name: 'Thanh toán' });
+    expect(group.textContent).toBe('Thanh toánGian hàng chưa nhận thanh toán lúc này. Vui lòng quay lại sau.');
+    expect(screen.queryAllByRole('radio', { name: /Tiền mặt|VietQR/ })).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Đặt hàng' }).disabled).toBe(true);
     expect(await axeViolations(container)).toEqual([]);
   });
 

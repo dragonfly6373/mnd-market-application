@@ -22,6 +22,15 @@
   font-weight: var(--font-weight-bold);
 }
 
+// ADR-011 D1: the cart offers no payment method.
+.checkout-form__unavailable {
+  margin: 0;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+}
+
 .choice {
   display: flex;
   align-items: flex-start;
@@ -96,4 +105,12 @@
 
 .checkout-form__submit {
   align-self: stretch;
+}
+
+// ADR-011 D1: nothing can be ordered, so the button reads as unavailable (while pending, the spinner says why).
+.checkout-form__submit--unavailable,
+.checkout-form__submit--unavailable:hover {
+  background: var(--color-border);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
 }

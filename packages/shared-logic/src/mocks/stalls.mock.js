@@ -1,19 +1,20 @@
 // Mock of the public stall profile `GET /local-market/stalls/{stallId}` and `GET /local-market/stalls?storeId=`
 // (backend Local Market SAD §8; built by E19-T04, approved 2026-11-26), for development without a backend.
 // The shape follows the built profile `{ id, storeId, clusterId, name, locationLabel, fulfillmentModes,
-// todayHours, operatingNow }`; see stalls/stalls.js toStallProfile(). How the backend joins block and unit into `locationLabel` is not
-// documented, so the mock joins them with a comma. "Operating now" uses the stall's default hours (Local
-// Market SAD §5, fees off).
+// todayHours, operatingNow }`; see stalls/stalls.js toStallProfile(). As backend ADR-067 D1–D2: `todayHours`
+// is `"HH:mm:ss"`, and `locationLabel` is block then unit joined with ", ". "Operating now" uses the stall's
+// default hours (Local Market SAD §5, fees off).
 // `dineIn` and `deliveryNote` follow backend ADR-062 D3 (built by E19-T14): a stall without the setting has
 // `{ available: false, seats: null }`, and the note is `null` while the stall does not offer self-delivery,
 // even when one is stored.
 import { toMarketTime } from '../utils/time-slot.js';
 import { MOCK_STALLS, isOpen } from './listings.mock.js';
 
-// PROVISIONAL: `photos` follows backend ADR-063 D10 (R15; E19-T16, not built): approved photos only, in the stall's
-// order; `url`, `width`, `height` are the 800 rendition and `sizes` lists 800 and 1600. The image host is
-// one fixed origin (ADR-064 D6). This one does not exist: browser checks answer it with fixture images, and
-// a development build with mocks shows the alt text.
+// `photos` follows backend ADR-063 D10 and ADR-064 D6 (built by E19-T15, E19-T16): approved photos only, in the
+// stall's order; `url`, `width`, `height` are the 800 rendition and `sizes` lists 800 and 1600, at
+// `<store.media.public-base-url>/local-market/stall-photos/{photoId}/{size}`. The image host is one fixed origin
+// per environment. This one does not exist: browser checks answer it with fixture images, and a development
+// build with mocks shows the alt text.
 export const MOCK_PHOTO_ORIGIN = 'https://media.mock.mnd-market.test';
 export const MOCK_STALL_PHOTOS = Object.freeze({
   stl_mock_morning: [
@@ -45,7 +46,7 @@ export function toMockStallProfile(stall, at) {
     name: stall.name,
     locationLabel: [stall.block, stall.unit].filter(Boolean).join(', '),
     fulfillmentModes: stall.modes,
-    todayHours: { opening: stall.opens, closing: stall.closes },
+    todayHours: { opening: `${stall.opens}:00`, closing: `${stall.closes}:00` },
     operatingNow: isOpen(stall, at),
     dineIn: stall.dineIn ?? { available: false, seats: null },
     deliveryNote: stall.modes.includes('SELF_DELIVERY') ? (stall.deliveryNote ?? null) : null,

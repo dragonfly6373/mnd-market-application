@@ -59,6 +59,8 @@ test('signed out on my orders → sign in → list, next page, and an order', as
   await expect(page.getByText('Đang chuẩn bị')).toBeVisible();
   await expect(page.getByText('Block B, Kiot 03')).toBeVisible();
   await expect(page.getByText('Giao tận nơi: Block A2, 04.12')).toBeVisible();
+  // The dish name is the line's productTitle, not the variant title the backend sends as `title` (backend ADR-066 D4).
+  await expect(page.getByRole('region', { name: 'Món đã đặt' }).getByRole('listitem')).toHaveText([/^Cơm gà xối mỡ2 × /]);
   await expect(page.getByText('Cần huỷ hoặc thay đổi đơn hàng? Vui lòng liên hệ trực tiếp gian hàng.')).toBeVisible();
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   expect(await axeViolations(page)).toEqual([]);

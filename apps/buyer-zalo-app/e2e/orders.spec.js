@@ -53,6 +53,8 @@ test('signed in with Zalo: the order list from the account bar, the next page, o
   await list.locator(`a[href="/zapps/${APP_ID}/orders/order_mock_paid"]`).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Đơn hàng #1001' })).toBeVisible();
   await expect(page.getByText('Giao tận nơi: Block A2, 04.12')).toBeVisible();
+  // The dish name is the line's productTitle, not the variant title the backend sends as `title` (backend ADR-066 D4).
+  await expect(page.getByRole('region', { name: 'Món đã đặt' }).getByRole('listitem')).toHaveText([/^Cơm gà xối mỡ2 × /]);
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   expect(await axeViolations(page)).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('order-detail.png'), fullPage: true });

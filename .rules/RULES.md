@@ -15,7 +15,7 @@ The pipeline is adapted from the backend's [RULES.md](backend-api/RULES.md). Thi
 | 5 | Activate | backlog brief, parent epic | move to `tasks/active/`; status `active` | User selects the task and approves the startup statement |
 | 6 | Implement | brief, cited ADRs and spec sections, owning app or package | code, tests, brief ledger | Acceptance criteria verified with recorded evidence |
 | 7 | Record decisions | what changed during stage 6 | new or superseding ADR, `INDEX.md`, `QUICK-REFERENCE.md`, specs | Every new or changed decision is findable from the index |
-| 8 | Review and close | brief, epic | move to `tasks/completed/`; epic checkbox; input removal | Explicit user approval |
+| 8 | Review and close | brief, epic | move to `tasks/completed/`; epic checkbox; input removal; the task's commit; the next-step options | Explicit user approval; the commit only on the user's yes |
 
 Each stage's outputs link back to their source, so any task can be traced to the proposal that produced it, and any proposal forward to its tasks.
 
@@ -244,7 +244,7 @@ An ADR is how a later session finds out why the code is the way it is, without r
 
 ## 11. Commits
 
-Commit only when the user asks, or when an approved task's workflow says to. Use Conventional Commits: `type(scope): summary (E##-T##)`. Never push to a remote unless the user explicitly asks for that push.
+Commit only when the user asks, or when an approved task's workflow says to: after closing a task, propose its commit and wait for the user's yes (§12 step 4). Use Conventional Commits: `type(scope): summary (E##-T##)`. Never push to a remote unless the user explicitly asks for that push.
 
 ## 12. Stage 8: Review and Close
 
@@ -256,7 +256,13 @@ Commit only when the user asks, or when an approved task's workflow says to. Use
    - (c) the user confirms the removal.
 
    Commit the input before removing it, so `git show <commit>:.rules/input/<file>` still reads it, and record the removal in the summary's "Input file status". If the repository is not yet under git, keep the input until it is committed. Deferred proposals stay in `input/`.
-4. Reassess the roadmap: compare what you learned with downstream tasks and open backend requests. Propose changes; apply only routine in-scope corrections yourself. Then ask whether to continue in this session or start a new one. Ask before activating the next task.
+4. **Commit the completed task.** Once the task is closed (step 1), propose one commit that holds the task's code and its closure records: the brief in `tasks/completed/` with the status `approved`, the ticked epic and plan lines, and the updated ADR, index, and spec statuses. Give the Conventional Commits message (§11) and ask the user. Commit only on a yes, check that the working tree is clean afterwards, and never push.
+5. Reassess the roadmap: compare what you learned with downstream tasks and open backend requests. Propose changes; apply only routine in-scope corrections yourself.
+6. **Offer the next step.** List the open tasks with their blocker status, then give the user two options:
+   - **Continue here:** name the task to start next; activate it only when the user selects it (§8).
+   - **Fresh session:** a ready-to-paste "Start a new task" (or "Resume a task") kick-off prompt from §5, filled in with the task ID, its brief or epic path, and anything the next session must know (open requests, uncommitted work, history that must be cleaned before a push).
+
+   Recommend the fresh session when this one is long: for example, after two or more tasks, or once earlier context has been summarized.
 
 ## 13. Templates
 

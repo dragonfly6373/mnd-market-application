@@ -8,12 +8,12 @@
 // - Products: the cluster listings filtered by `stallId` (listings/listings.js; backend ADR-051, built).
 // - `dineIn {available, seats}` and `deliveryNote` follow backend ADR-062 D3 (the answer to R14; built by
 //   E19-T14, approved 2026-11-27): information only, shown on the stall page (ADR-008 D2, E02-T17).
-//
-// Still PROVISIONAL:
-// - the time format of `todayHours` is not documented; `HH:mm` is assumed (MARKET-REQ-2026-11-27-
-//   storefront-contract-details, R18);
-// - `photos` follows backend ADR-063 D10 and ADR-064 D6 (the answers to R15 and R17; E19-T16, not built):
-//   approved photos only, in the stall's order, each with its 800 rendition and `sizes` (E02-T18).
+// - `todayHours {opening, closing}` is `"HH:mm:ss"` market time, a fraction only if one was stored, never
+//   null in phase 1 (backend ADR-067 D1, the answer to R18); it is kept as `HH:mm`, its first five characters.
+// - `photos` follows backend ADR-063 D10 and ADR-064 D1–D6 (the answers to R15 and R17; built by E19-T15 and
+//   E19-T16, approved 2026-11-27): approved photos only, in the stall's order, each with its 800 rendition and
+//   `sizes` (800 and 1600). URLs are `<store.media.public-base-url>/local-market/stall-photos/{photoId}/{size}`,
+//   served without a key (E02-T18, compared with the built route in E02-T30).
 //
 // Personal data: the profile may carry `contact.zaloUserId` (after opt-in, E19-T11). It is not read here,
 // so it never reaches the query cache, the screen, or a log; Contact via Zalo comes in E02-T11. A merchant
@@ -28,7 +28,16 @@ import { useClusterStore } from '../stores/cluster-store.js';
 
 export const stallKeys = createQueryKeys('stall');
 
-const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+// `HH:mm`, optionally `:ss` and a fraction (backend ADR-067 D1); the first five characters are the time shown.
+const MARKET_TIME = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?$/;
+const toHhMm = (value) => (typeof value === 'string' && MARKET_TIME.test(value) ? value.slice(0, 5) : null);
+
+/** `{ opening, closing }` as `HH:mm`, or null unless both are market times. */
+function toTodayHours(raw) {
+  const opening = toHhMm(raw?.opening);
+  const closing = toHhMm(raw?.closing);
+  return opening && closing ? { opening, closing } : null;
+}
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 // Backend ADR-062 D2 (built, E19-T14): seats 1–200; the note trimmed, at most 160 characters, no control characters.
 const MAX_SEATS = 200;
@@ -105,7 +114,6 @@ export const stallPath = (stallId) => `/stalls/${encodeURIComponent(stallId)}`;
  */
 export function toStallProfile(raw) {
   if (raw === null || typeof raw !== 'object' || !text(raw.id) || !text(raw.name)) return null;
-  const hours = raw.todayHours;
   const fulfillmentModes = Array.isArray(raw.fulfillmentModes) ? raw.fulfillmentModes.filter((m) => m === Fulfillment.SELF_DELIVERY || m === Fulfillment.PICKUP) : [];
   return {
     id: text(raw.id),
@@ -116,7 +124,7 @@ export function toStallProfile(raw) {
     // there (Local Market SAD §10).
     locationLabel: text(raw.locationLabel),
     fulfillmentModes,
-    todayHours: hours && HHMM.test(hours.opening) && HHMM.test(hours.closing) ? { opening: hours.opening, closing: hours.closing } : null,
+    todayHours: toTodayHours(raw.todayHours),
     operatingNow: raw.operatingNow === true,
     dineIn: toDineIn(raw.dineIn),
     deliveryNote: toDeliveryNote(raw.deliveryNote, fulfillmentModes),

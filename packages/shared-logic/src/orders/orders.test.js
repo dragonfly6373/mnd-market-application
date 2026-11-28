@@ -33,10 +33,10 @@ function client() {
   return { apiClient: createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl }), fetchImpl };
 }
 
-async function orderWith(apiClient, providerId) {
+async function orderWith(apiClient, providerId, variantId = 'var_mock_07_1') {
   useSessionStore.getState().signIn('id-token-1');
   useSessionStore.getState().setCustomerId('cus_1');
-  await addToStallCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER, variantId: 'var_mock_07_1', quantity: 2 });
+  await addToStallCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER, variantId, quantity: 2 });
   const entry = useCartStore.getState().entryFor(LUNCH_STALL.id);
   const result = await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId });
   return result.orderId;
@@ -45,6 +45,16 @@ async function orderWith(apiClient, providerId) {
 beforeEach(() => {
   useCartStore.setState(useCartStore.getInitialState(), true);
   useSessionStore.setState(useSessionStore.getInitialState(), true);
+});
+
+describe('the order lines of the mock, as the built backend sends them (backend ADR-066 D3, D4)', () => {
+  it('sends the variant title as `title` and the dish as `productTitle`; the line shows the dish with its option', async () => {
+    const { apiClient } = client();
+    const orderId = await orderWith(apiClient, 'cod', 'var_mock_06_2');
+    const { data } = await apiClient.get(`/me/orders/${orderId}`);
+    expect(data.items).toEqual([expect.objectContaining({ title: 'Phần đặc biệt', productTitle: 'Cơm tấm sườn bì chả', variantTitle: 'Phần đặc biệt' })]);
+    expect((await fetchOrder(apiClient, orderId)).lines).toEqual([{ title: 'Cơm tấm sườn bì chả', variantTitle: 'Phần đặc biệt', quantity: 2, unitPrice: 55000, subtotal: 110000 }]);
+  });
 });
 
 describe('the order and its instructions (mock)', () => {
@@ -168,8 +178,8 @@ describe('the order detail fields (E02-T10)', () => {
     currencyCode: 'VND',
     totals: { currencyCode: 'VND', total: '95000.00', merchandiseSubtotal: '95000.00' },
     items: [
-      { title: ' Cơm tấm ', variantTitle: 'Phần đặc biệt', thumbnail: 'https://x/t.jpg', productId: 'p1', variantId: 'v1', quantity: '1.000', unitPrice: '55000.00', subtotal: '55000.00' },
-      { title: 'Trà tắc', variantTitle: null, quantity: 2, unitPrice: 20000, subtotal: 40000 },
+      { title: 'Phần đặc biệt', productTitle: ' Cơm tấm ', variantTitle: 'Phần đặc biệt', thumbnail: 'https://x/t.jpg', productId: 'p1', variantId: 'v1', quantity: '1.000', unitPrice: '55000.00', subtotal: '55000.00' },
+      { title: 'Trà tắc', productTitle: null, variantTitle: null, quantity: 2, unitPrice: 20000, subtotal: 40000 },
       { title: 'Bad', quantity: 0.5, unitPrice: 1, subtotal: 1 },
       { title: '', quantity: 1 },
     ],
@@ -194,6 +204,15 @@ describe('the order detail fields (E02-T10)', () => {
     expect(order).toMatchObject({ storeId: 'st_1', total: 95000, buyerStatus: 'out_for_delivery', createdAt: '2026-11-23T05:31:00Z', canceledAt: null });
     const kept = JSON.stringify(order);
     for (const secret of ['Lan', 'Trần', 'ACME', '+849', 'HCM', '700000', 'pc_1', 'u_1', 'Staff', 'thumbnail', 'p1', 'v1']) expect(kept).not.toContain(secret);
+  });
+
+  it('names a line by its productTitle, falling back to title, with variantTitle as the option (backend ADR-066 D4)', () => {
+    const line = (raw) => toOrder({ ...RAW, items: [{ quantity: 1, unitPrice: 1, subtotal: 1, ...raw }] }).lines[0] ?? null;
+    expect(line({ title: 'Phần đặc biệt', productTitle: 'Cơm tấm', variantTitle: 'Phần đặc biệt' })).toMatchObject({ title: 'Cơm tấm', variantTitle: 'Phần đặc biệt' });
+    expect(line({ title: 'Cơm gà', productTitle: '  ', variantTitle: null })).toMatchObject({ title: 'Cơm gà', variantTitle: null });
+    expect(line({ title: 'Cơm gà' })).toMatchObject({ title: 'Cơm gà' });
+    expect(line({ title: '', productTitle: 'Cơm tấm' })).toMatchObject({ title: 'Cơm tấm' });
+    expect(line({ title: '', productTitle: null })).toBeNull();
   });
 
   it('drops amounts outside VND, an address with neither part, and a time that is not an ISO instant', () => {

@@ -5,10 +5,10 @@
 //     paging in `meta {total, page, limit}`. The `status` filter is not used: it scans only the newest 500
 //     orders (`meta.truncated`).
 //   - `GET /me/orders/{orderId}` → `BuyerOrderDetail`.
-//   OMS SAD §14 names these fields by meaning; the JSON keys read here come from the backend's `Buyer*`
-//   records (evidence, not authority) until the SAD lists them (MARKET-REQ-2026-11-27-buyer-order-response-
-//   keys, R19). The address keys `address1` (block) and `address2` (unit) follow backend ADR-058 D3.
-// - PROVISIONAL (backend ADR-060, our R13; E08-T15 and E07-T18 approved, not built):
+//   The JSON keys are documented by backend ADR-066 (the answer to R19; OMS SAD §14 "Response keys"), including
+//   `items[].productTitle` (D4, built by E08-T18). The address keys `address1` (block) and `address2` (unit)
+//   follow backend ADR-058 D3.
+// - PROVISIONAL (backend ADR-060, our R13; E07-T18 built, E08-T15 not built):
 //   `GET /orders/{orderId}/payment-instructions` → `{ orderId, displayId, providerId, qrPayload, amount,
 //   reference, payee, state }` for a `vietqr_direct` order. Outside `pending_collection`, `qrPayload`, `payee`
 //   and `reference` are null (D7); `reference` is the display ID in digits (D4).
@@ -59,9 +59,13 @@ const fulfillmentModeOf = (raw) => {
   return mode === 'DELIVERY' || mode === 'PICKUP' ? mode : null;
 };
 
-/** One line → `{ title, variantTitle, quantity, unitPrice, subtotal }`; amounts are whole VND or null. Null without a title or quantity. */
+/**
+ * One line → `{ title, variantTitle, quantity, unitPrice, subtotal }`; amounts are whole VND or null. Null without a
+ * name or quantity. Backend ADR-066 D3, D4 (built by E08-T18): `title` is the variant title when there is one, so the
+ * dish name is `productTitle`, falling back to `title`; `variantTitle` is the option (as the cart line, ADR-056 D2).
+ */
 function toOrderLine(raw, isVnd) {
-  const title = text(raw?.title);
+  const title = text(raw?.productTitle) || text(raw?.title);
   const count = quantity(raw?.quantity);
   if (!title || count === null) return null;
   return {

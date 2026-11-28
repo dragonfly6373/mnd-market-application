@@ -4,7 +4,7 @@
 //   first, `page` from 0, `limit` 1–50 (else `400`), `404` for an unknown order. The mock has one buyer, so
 //   every order is the caller's. The address carries `address1` = block and `address2` = unit (backend
 //   ADR-058 D3), plus a fictional name and phone that the storefront must never read.
-// - PROVISIONAL `GET /orders/{orderId}/payment-instructions` (backend ADR-060, our R13; E08-T15, E07-T18):
+// - PROVISIONAL `GET /orders/{orderId}/payment-instructions` (backend ADR-060, our R13; E08-T15 not built):
 //   `{ orderId, displayId, providerId, qrPayload, amount, reference, payee, state }` for a `vietqr_direct` order,
 //   `404` for any other provider; outside `pending_collection`, `qrPayload`, `payee` and `reference` are null.
 // Orders come from the cart mock's completion (see carts.mock.js), plus seeded orders in settled states.
@@ -114,7 +114,8 @@ const canceledAt = (o) => (o.buyerStatus === 'canceled' ? new Date(Date.parse(o.
 
 const toLine = ({ variantId, quantity }) => {
   const variant = MOCK_VARIANTS.get(variantId);
-  return { title: variant.title, variantTitle: variant.variantTitle, thumbnail: null, productId: variant.productId, variantId, quantity, unitPrice: variant.amount, subtotal: variant.amount * quantity };
+  // As the backend (ADR-066 D3, D4): `title` is the variant title when there is one; the product name is `productTitle`.
+  return { title: variant.variantTitle || variant.title, productTitle: variant.title, variantTitle: variant.variantTitle, thumbnail: null, productId: variant.productId, variantId, quantity, unitPrice: variant.amount, subtotal: variant.amount * quantity };
 };
 
 const header = (o) => ({

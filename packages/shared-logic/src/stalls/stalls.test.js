@@ -41,7 +41,7 @@ const PHOTO = (n, extra = {}) => ({
   ...extra,
 });
 
-describe('toStallProfile (backend E19-T04, E19-T14 built; photos PROVISIONAL)', () => {
+describe('toStallProfile (backend E19-T04, E19-T14, E19-T16 built)', () => {
   it('reads the built profile fields, not the earlier guess at table columns (E02-T22)', () => {
     const guessed = { ...RAW, displayName: RAW.name, buildingBlock: 'Block A', unitLabel: 'Kiot 01' };
     delete guessed.name;
@@ -127,6 +127,16 @@ describe('toStallProfile (backend E19-T04, E19-T14 built; photos PROVISIONAL)', 
     for (const value of ['   ', '', null, undefined, 42, { text: 'x' }, 'a'.repeat(161), 'dòng 1\ndòng 2', 'tab\tnote', 'bell\u0007']) expect(note(value)).toBeNull();
   });
 
+  it('reads todayHours as the backend sends it, "HH:mm:ss" in market time (backend ADR-067 D1), as HH:mm', () => {
+    const hours = (opening, closing) => toStallProfile({ ...RAW, todayHours: { opening, closing } }).todayHours;
+    expect(hours('06:00:00', '10:30:00')).toEqual({ opening: '06:00', closing: '10:30' });
+    expect(hours('05:30:15.250', '23:59:59.999999')).toEqual({ opening: '05:30', closing: '23:59' });
+    expect(hours('05:30', '10:30')).toEqual({ opening: '05:30', closing: '10:30' });
+    for (const bad of ['6:00', '6:00:00', '24:00:00', '06:60:00', '06:00:60', '06:00:0', '06:00:00.', '06:00:00Z', ' 06:00:00', null, 600])
+      expect(hours(bad, '10:30:00')).toBeNull();
+    expect(toStallProfile({ ...RAW, todayHours: null }).todayHours).toBeNull();
+  });
+
   it('handles missing or malformed fields', () => {
     expect(toStallProfile(null)).toBeNull();
     expect(toStallProfile({ ...RAW, name: ' ' })).toBeNull();
@@ -142,7 +152,7 @@ describe('toStallProfile (backend E19-T04, E19-T14 built; photos PROVISIONAL)', 
   });
 });
 
-describe('fetchStall against the provisional mock', () => {
+describe('fetchStall against the stall mock', () => {
   it('returns dine-in and the delivery note in the shape of backend ADR-062 D3', async () => {
     const { apiClient } = client();
     const evening = MOCK_STALLS.find((s) => s.id === 'stl_mock_evening');

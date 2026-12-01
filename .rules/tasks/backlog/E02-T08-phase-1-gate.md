@@ -101,3 +101,12 @@ Close Phase B: run J1–J6 on the web and J1–J4 in the Mini App against the re
 - **Changes:** this ledger entry and the R20 and R21 rows in `tasks/README.md`. The brief stays in `backlog/` with the status `blocked`.
 - **Blockers/Decisions:** the blockers listed under "parked" still apply. The Mini App part stays J1–J4 only. The `openChat` (E02-T11) and `getLocation` (E02-T15) device checks are skipped until backend E19-T11 and E19-T12 exist; those tasks keep their marked mocks. Backend E02-T19 may be how the user issues the storefront publishable key.
 - **Next:** on the user's backend commit and gateway URL, follow "Next (on resume)" above.
+
+### 2026-12-01 (resume check 2, not activated)
+- **Verified:**
+  - `docker ps`: `mnd-dev-store-api-1` still runs `mnd/store-api:dev` built 2026-11-25 03:56; the gateway, Keycloak and `buyer-web` containers are from 2026-11-25 too. **Not rebuilt.** The kick-off prompt still had the `<commit>` and `<gateway URL>` placeholders.
+  - Root `local.env` (gitignored, last changed 2026-11-23; key names and non-secret values read only): `VITE_USE_MOCKS=true`, `VITE_API_BASE_URL=/api`, `API_PROXY_TARGET=http://localhost:8081` (no container publishes 8081), a `pk_` storefront key; **no `VITE_OIDC_ISSUER` or `VITE_OIDC_CLIENT_ID`**.
+  - Backend head still `31fd436`; no ADR after ADR-067; its uncommitted work is E05-T11 (staff price lists), with no buyer contract. R20 and R21 still unprocessed in the backend's `input/`. Backend E02-T25, E19-T11, E02-T28 and E19-T12 not started.
+- **Changes:** this ledger entry only. The brief stays in `backlog/` with the status `blocked`.
+- **Blockers/Decisions:** unchanged from "parked".
+- **Next:** unchanged: the user rebuilds mnd-dev from backend `31fd436` (or later), gives its gateway URL, and sets the OIDC values, the proxy target and `VITE_USE_MOCKS=false` in `local.env`.

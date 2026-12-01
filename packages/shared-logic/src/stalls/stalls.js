@@ -16,8 +16,8 @@
 //   served without a key (E02-T18, compared with the built route in E02-T30).
 //
 // - `contact` follows backend ADR-048 D10 (the answer to R5): `{channel: "zalo", zaloUserId, url: null}` after the
-//   stall opts in, and no key otherwise. PROVISIONAL: built by backend E19-T11 (not started); the stall mock
-//   sends it for one stall (E02-T11).
+//   stall opts in, and no key otherwise. Built by backend E19-T11 (`PublicStallContact`; staff set it with
+//   `PATCH /stores/{storeId}/local-market/stall` `zaloContact: {enabled}`); the stall mock sends it for one stall.
 // Personal data: `contact.zaloUserId` is the seller's app-scoped Zalo user ID. It is kept in the query cache
 // only, and never logged, stored, put in a URL or a query key, or shown (ADR-003 D6); the Mini App passes it to
 // `openChat` only. `contact.url` is never read (reserved, always null). A merchant phone is never read, whatever
@@ -36,8 +36,9 @@ export const stallKeys = createQueryKeys('stall');
 const MARKET_TIME = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?$/;
 const toHhMm = (value) => (typeof value === 'string' && MARKET_TIME.test(value) ? value.slice(0, 5) : null);
 
-// An app-scoped Zalo user ID: letters, digits, `_` or `-`, at most 64 characters (Zalo reference §1, §4).
-const ZALO_USER_ID = /^[A-Za-z0-9_-]{1,64}$/;
+// An app-scoped Zalo user ID: letters, digits, `_`, `-` or `.`, at most 64 characters (Zalo reference §1, §4; the
+// built backend stores it under the same pattern, V072 `CK_stall_zalo_contact_user_id`, E19-T11).
+const ZALO_USER_ID = /^[A-Za-z0-9_.-]{1,64}$/;
 
 /** `{ channel: 'zalo', zaloUserId }`, or null for no contact, another channel, or an ID that is not one (ADR-003 D6). */
 function toContact(raw) {

@@ -78,6 +78,8 @@ describe('toStallProfile (backend E19-T04, E19-T14, E19-T16 built)', () => {
     expect(contact({ channel: 'oa', zaloUserId: 'oa_1' })).toBeNull();
     expect(contact({ channel: 'zalo', zaloUserId: '' })).toBeNull();
     expect(contact({ channel: 'zalo', zaloUserId: 42 })).toBeNull();
+    // The built backend accepts a dot in the ID (V072), so the contact must not be dropped for one.
+    expect(contact({ channel: 'zalo', zaloUserId: 'zl.user-1_a' })).toEqual({ channel: 'zalo', zaloUserId: 'zl.user-1_a' });
     expect(contact({ channel: 'zalo', zaloUserId: '+84 901 234 567' })).toBeNull();
     expect(contact({ channel: 'zalo', zaloUserId: 'x'.repeat(65) })).toBeNull();
     expect(contact({ channel: 'zalo', url: 'https://zalo.me/0901234567' })).toBeNull();

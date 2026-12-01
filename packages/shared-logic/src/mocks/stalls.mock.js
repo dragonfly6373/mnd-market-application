@@ -38,8 +38,7 @@ const withKey = (handler) => (request) =>
   /^pk_\S+$/.test(request.headers.get('X-API-Key') ?? '') ? handler(request) : failure(401, 'UNAUTHORIZED', 'A publishable key is required');
 
 /**
- * The profile as the backend would return it; `contact` only for a stall that opted in (ADR-048 D10; PROVISIONAL
- * until backend E19-T11): `stl_mock_evening`, with a fictional ID, read by E02-T11.
+ * The profile as the backend would return it; `contact` only for a stall that opted in (ADR-048 D10; built by backend E19-T11): `stl_mock_evening`, with a fictional ID, read by E02-T11.
  */
 export function toMockStallProfile(stall, at) {
   return {

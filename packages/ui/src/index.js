@@ -15,3 +15,4 @@ export { CheckoutForm } from './components/Checkout.jsx';
 export { QrCode, qrModules, qrPngBlob, CopyValue, VietQrPayment, CashPayment, PaymentStatus } from './components/Payment.jsx';
 export { OrderStatus, OrderList, OrderDetail } from './components/Orders.jsx';
 export { ZALO_CONTACT_HINT, ZaloContactButton, ZaloContactHint } from './components/Contact.jsx';
+export { PushSettings } from './components/PushSettings.jsx';

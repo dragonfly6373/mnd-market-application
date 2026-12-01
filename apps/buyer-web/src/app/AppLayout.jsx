@@ -98,6 +98,10 @@ function AccountEntry() {
             <Icon name="receipt-text-outline" />
             Đơn hàng của tôi
           </Link>
+          <Link to="/notifications" className="app-account__item" onClick={closeMenu}>
+            <Icon name="bell-outline" />
+            Thông báo đơn hàng
+          </Link>
           <button type="button" className="button button--secondary" onClick={() => useSessionStore.getState().signOut()}>
             Đăng xuất
           </button>

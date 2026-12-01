@@ -46,6 +46,7 @@
 .cart-page,
 .checkout-page,
 .orders-page,
+.notifications-page,
 .order-detail-page,
 .order-payment-page {
   display: flex;
@@ -59,6 +60,7 @@
 
 // The payment screen fits a phone without zoom: the code stays within the card (ADR-007 D3).
 .orders-page,
+.notifications-page,
 .order-detail-page,
 .order-payment-page {
   max-width: 36rem;

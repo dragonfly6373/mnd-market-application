@@ -36,7 +36,10 @@ test('night: a stall from home under the basename, at 360 px', async ({ page }, 
   await expect(page.getByText('Có chỗ ngồi tại quầy', { exact: true })).toBeVisible();
   await expect(page.locator('.stall-header__note')).toHaveCount(0);
   await expect(page.getByRole('list', { name: 'Món ăn' }).getByRole('listitem')).toHaveCount(12);
+  // E02-T11 (ADR-003 D6): the opted-in stall's contact button, never its Zalo user ID.
+  await expect(page.getByRole('button', { name: 'Liên hệ qua Zalo' })).toBeVisible();
   await expect(page.locator('body')).not.toContainText('zl_mock_');
+  expect(await page.content()).not.toContain('zl_mock_');
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   expect(await axeViolations(page)).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('stall-night.png'), fullPage: true });

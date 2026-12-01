@@ -153,3 +153,19 @@ test('stall photos take their space before they load, and a stall without photos
   await expect(page.getByRole('heading', { level: 1, name: 'Ăn Vặt Bé Na' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Ảnh gian hàng' })).toHaveCount(0);
 });
+
+test('contact via Zalo: a hint for an opted-in stall, with no button, link, or ID, at 360 px (E02-T11)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('/stalls/stl_mock_evening');
+  await expect(page.getByText('Liên hệ gian hàng qua Zalo trong ứng dụng MND Market trên Zalo')).toBeVisible();
+  await expect(page.getByRole('button', { name: /zalo/i })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /zalo/i })).toHaveCount(0);
+  expect(await page.content()).not.toContain('zl_mock_');
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath('stall-zalo-hint-360.png'), fullPage: true });
+
+  await page.goto('/stalls/stl_mock_lunch');
+  await expect(page.getByRole('heading', { level: 1, name: 'Cơm Nhà Lan' })).toBeVisible();
+  await expect(page.getByText(/Liên hệ gian hàng qua Zalo/)).toHaveCount(0);
+});

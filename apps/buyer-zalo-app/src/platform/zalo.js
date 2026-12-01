@@ -1,5 +1,5 @@
 // Zalo platform bindings (Storefront SAD §2, §3). Everything that depends on running inside Zalo lives here.
-import { getAccessToken, getPhoneNumber, nativeStorage, saveImageToGallery } from 'zmp-sdk/apis';
+import { getAccessToken, getPhoneNumber, nativeStorage, openChat, saveImageToGallery } from 'zmp-sdk/apis';
 
 // The Zalo environments, besides a production build, that serve the app under /zapps/<APP_ID>
 // (the same rule as zmp-ui's ZMPRouter, which this app does not use: ADR-001 D12).
@@ -48,7 +48,10 @@ const dataUrlOf = (blob) =>
  *   are passed straight on and never kept. `getPhoneToken()` shows Zalo's consent sheet; it resolves to null
  *   when Zalo gives no token (outside Zalo), and rejects when the buyer declines;
  * - `saveImage(blob)`: the VietQR PNG into the phone's gallery (ADR-007 D4: "the Mini App's save goes
- *   through ZMP").
+ *   through ZMP");
+ * - `openChat(zaloUserId, message)`: a 1-on-1 chat with a stall's seller (ADR-003 D6; Zalo reference §4). The
+ *   app-scoped ID is passed straight on and never kept or logged; an empty message is left out. Rejects outside
+ *   Zalo.
  */
 export const zaloBinding = Object.freeze({
   getAccessToken: () => getAccessToken(),
@@ -58,5 +61,8 @@ export const zaloBinding = Object.freeze({
   },
   async saveImage(blob) {
     await saveImageToGallery({ imageBase64Data: await dataUrlOf(blob) });
+  },
+  async openChat(zaloUserId, message = '') {
+    await openChat({ type: 'user', id: zaloUserId, ...(message ? { message } : {}) });
   },
 });

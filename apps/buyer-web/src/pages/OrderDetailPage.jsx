@@ -2,7 +2,7 @@
 // total, how it is received, and when it was placed. A VietQR order awaiting payment links to its
 // instructions (ADR-007). There is no cancel button. Needs the buyer's session.
 import { SessionStatus, needsPaymentInstructions, useOrderDetail, useSessionStore } from '@mnd-market/shared-logic';
-import { ErrorState, Icon, LoadingState, OrderDetail } from '@mnd-market/ui';
+import { ErrorState, Icon, LoadingState, OrderDetail, ZaloContactHint } from '@mnd-market/ui';
 import { Link, useParams } from 'react-router';
 import { usePageTitle } from '../app/use-page-title.js';
 import { useUnknownStatusWarning } from '../app/use-unknown-status-warning.js';
@@ -27,7 +27,8 @@ export function OrderDetailPage() {
         Xem thông tin chuyển khoản
       </Link>
     ) : null;
-    body = <OrderDetail order={order.data} stall={stall} paymentAction={payment} />;
+    // The web cannot open a Zalo chat: a hint only, no button or link (ADR-003 D6; E02-T11).
+    body = <OrderDetail order={order.data} stall={stall} paymentAction={payment} contact={stall?.contact ? <ZaloContactHint /> : null} />;
   }
 
   return (

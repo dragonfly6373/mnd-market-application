@@ -12,11 +12,11 @@ import { routes } from '../app/routes.jsx';
 // mock (E19-T04, R8): the evening stall is selling.
 const NIGHT = new Date('2026-11-23T21:15:00+07:00');
 
-function renderAt(path) {
+function renderAt(path, { zalo } = {}) {
   const fetchImpl = vi.fn(createStorefrontMockFetch());
   const router = createMemoryRouter(routes, { initialEntries: [`/zapps/42${path}`], basename: '/zapps/42' });
   const view = render(
-    <App router={router} queryClient={createQueryClient({ queries: { retryDelay: 0 } })} apiClient={createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl })} />,
+    <App router={router} queryClient={createQueryClient({ queries: { retryDelay: 0 } })} apiClient={createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl })} zalo={zalo} />,
   );
   return { ...view, router };
 }
@@ -56,5 +56,40 @@ describe('buyer-zalo-app stall detail', () => {
     renderAt('/stalls/stl_missing');
     expect(await screen.findByRole('heading', { level: 1, name: 'Không tìm thấy gian hàng' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Về trang chủ' }).getAttribute('href')).toBe('/zapps/42');
+  });
+});
+
+describe('buyer-zalo-app contact via Zalo (E02-T11; ADR-003 D6)', () => {
+  const EVENING_ZALO_ID = MOCK_STALLS.find((s) => s.id === 'stl_mock_evening').zaloUserId;
+  const binding = (openChat) => ({ getAccessToken: async () => 'zat_lan', getPhoneToken: async () => null, saveImage: async () => {}, openChat });
+
+  it('opens a chat with the seller of an opted-in stall, with no pre-filled message and no ID on screen', async () => {
+    const user = userEvent.setup();
+    const openChat = vi.fn(async () => {});
+    const { container } = renderAt('/stalls/stl_mock_evening', { zalo: binding(openChat) });
+    await user.click(await screen.findByRole('button', { name: 'Liên hệ qua Zalo' }));
+    expect(openChat).toHaveBeenCalledExactlyOnceWith(EVENING_ZALO_ID);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(container.innerHTML).not.toContain(EVENING_ZALO_ID);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('says so when Zalo cannot open the chat, without the ID or a log', async () => {
+    const user = userEvent.setup();
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { container } = renderAt('/stalls/stl_mock_evening', { zalo: binding(vi.fn(async () => Promise.reject(new Error(`openChat failed for ${EVENING_ZALO_ID}`)))) });
+    await user.click(await screen.findByRole('button', { name: 'Liên hệ qua Zalo' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Không mở được Zalo. Vui lòng thử lại.');
+    expect(container.innerHTML).not.toContain(EVENING_ZALO_ID);
+    expect(log.mock.calls.flat().join(' ')).not.toContain(EVENING_ZALO_ID);
+    log.mockRestore();
+  });
+
+  it('shows no contact for a stall that has not opted in', async () => {
+    const openChat = vi.fn();
+    renderAt('/stalls/stl_mock_lunch', { zalo: binding(openChat) });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cơm Nhà Lan' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Liên hệ qua Zalo' })).toBeNull();
+    expect(openChat).not.toHaveBeenCalled();
   });
 });

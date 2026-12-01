@@ -1,9 +1,12 @@
 // One of the buyer's orders in the Mini App (Storefront SAD §4 J7; E02-T29, as the web's E02-T10; ADR-003 D5):
 // status, stall (by store), lines, total, how it is received, and when it was placed. A VietQR order awaiting
 // payment links to its instructions (ADR-007). There is no cancel button. Needs the buyer's session.
-import { SessionStatus, needsPaymentInstructions, useOrderDetail, useSessionStore } from '@mnd-market/shared-logic';
-import { ErrorState, Icon, LoadingState, OrderDetail } from '@mnd-market/ui';
+// "Liên hệ qua Zalo" opens a chat with the stall when it has a Zalo contact, pre-filled with the order number
+// only (ADR-003 D6; E02-T11).
+import { SessionStatus, needsPaymentInstructions, useOrderDetail, useSessionStore, zaloContactMessage } from '@mnd-market/shared-logic';
+import { ErrorState, Icon, LoadingState, OrderDetail, ZaloContactButton } from '@mnd-market/ui';
 import { Link, useParams } from 'react-router';
+import { useZalo } from '../app/zalo.js';
 import { useUnknownStatusWarning } from '../app/use-unknown-status-warning.js';
 import { OrderNotFound, SignInRequired, needsSignIn, orderPath, orderPaymentPath } from './order-states.jsx';
 
@@ -11,6 +14,7 @@ export function OrderDetailPage() {
   const { orderId } = useParams();
   const status = useSessionStore((s) => s.status);
   const { order, stall, notFound } = useOrderDetail(orderId);
+  const zalo = useZalo();
   useUnknownStatusWarning(order.data ? [order.data.buyerStatus] : []);
 
   let body;
@@ -25,7 +29,9 @@ export function OrderDetailPage() {
         Xem thông tin chuyển khoản
       </Link>
     ) : null;
-    body = <OrderDetail order={order.data} stall={stall} paymentAction={payment} />;
+    const zaloUserId = stall?.contact?.zaloUserId;
+    const contact = zaloUserId ? <ZaloContactButton onOpen={() => zalo.openChat(zaloUserId, zaloContactMessage(order.data.displayId))} /> : null;
+    body = <OrderDetail order={order.data} stall={stall} paymentAction={payment} contact={contact} />;
   }
 
   return (

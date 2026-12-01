@@ -11,7 +11,7 @@ import { routes } from '../app/routes.jsx';
 // My orders in the Mini App (E02-T29; Storefront SAD §4 J7; ADR-003 D5) against the order mock (built E08-T06-B
 // and E19-T04 shapes), under the Mini App basename, with the shared E02-T10 code.
 const json = (data, status = 200, meta = null) => new Response(JSON.stringify({ data, meta, errors: status < 400 ? [] : [{ code: 'X', message: 'x' }] }), { status, headers: { 'Content-Type': 'application/json' } });
-const zalo = { getAccessToken: async () => 'zat_lan', getPhoneToken: async () => 'pht_900000123', saveImage: async () => {} };
+const zalo = { getAccessToken: async () => 'zat_lan', getPhoneToken: async () => 'pht_900000123', saveImage: async () => {}, openChat: vi.fn(async () => {}) };
 
 /** `overrides` maps a path to a response maker; anything else goes to the mock backend. */
 function renderAt(path, { overrides = {} } = {}) {
@@ -71,6 +71,22 @@ describe('buyer-zalo-app my orders (E02-T29)', () => {
     expect(screen.queryByRole('button', { name: /huỷ/i })).toBeNull();
     expect(await axeViolations(container)).toEqual([]);
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'Đơn hàng của tôi' }).getAttribute('href')).toBe('/zapps/42/orders');
+  });
+
+  it('opens a chat with the stall from the order, pre-filled with the order number only (E02-T11; ADR-003 D6)', async () => {
+    const user = userEvent.setup();
+    zalo.openChat.mockClear();
+    const { container } = renderAt('/orders/order_mock_past_2');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Đơn hàng #902' })).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: 'Liên hệ qua Zalo' }));
+    expect(zalo.openChat).toHaveBeenCalledExactlyOnceWith('zl_mock_8841027', 'Đơn hàng #902');
+    expect(container.innerHTML).not.toContain('zl_mock_8841027');
+  });
+
+  it('shows no contact on an order whose stall has not opted in', async () => {
+    renderAt('/orders/order_mock_paid');
+    expect(await screen.findByText('Cơm Nhà Lan')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Liên hệ qua Zalo' })).toBeNull();
   });
 
   it('links a VietQR order awaiting payment to its instructions, and the payment screen back to the order', async () => {

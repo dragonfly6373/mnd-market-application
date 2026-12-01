@@ -66,3 +66,24 @@ test('signed in with Zalo: the order list from the account bar, the next page, o
   const stored = await page.evaluate(() => Object.values(localStorage).join('\n'));
   expect(stored).not.toMatch(/Block A2|04\.12|order_mock/);
 });
+
+test('contact via Zalo: the stall screen opens a chat with no message, the order detail with its number (E02-T11)', async ({ page }, testInfo) => {
+  await page.goto(`${BASE}/stalls/stl_mock_evening`);
+  await page.getByRole('button', { name: 'Liên hệ qua Zalo' }).click();
+  await expect.poll(() => page.evaluate(() => window.__zaloStandIn.chats ?? [])).toEqual([{ type: 'user', id: 'zl_mock_8841027' }]);
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+
+  await page.goto(`${BASE}/sign-in?returnTo=%2Forders%2Forder_mock_past_2`);
+  await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Đơn hàng #902' })).toBeVisible();
+  await page.getByRole('button', { name: 'Liên hệ qua Zalo' }).click();
+  await expect.poll(() => page.evaluate(() => window.__zaloStandIn.chats.at(-1))).toEqual({ type: 'user', id: 'zl_mock_8841027', message: 'Đơn hàng #902' });
+  expect(await axeViolations(page)).toEqual([]);
+
+  // Outside Zalo the chat cannot open: the buyer is told, and the ID never reaches the page.
+  await page.evaluate(() => (window.__zaloStandIn.chatFails = true));
+  await page.getByRole('button', { name: 'Liên hệ qua Zalo' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Không mở được Zalo. Vui lòng thử lại.');
+  expect(await page.content()).not.toContain('zl_mock_');
+  await page.screenshot({ path: testInfo.outputPath('order-contact.png'), fullPage: true });
+});

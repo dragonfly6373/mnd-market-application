@@ -39,7 +39,7 @@ export {
   hasNextPage,
 } from './listings/listings.js';
 export { SLOT_CATEGORY_HANDLES, defaultCategoryFor } from './listings/slot-categories.js';
-export { stallKeys, stallPath, stallByStoreKey, toStallProfile, fetchStall, fetchStallByStore, useStall, useStallDetail } from './stalls/stalls.js';
+export { stallKeys, stallPath, stallByStoreKey, toStallProfile, fetchStall, fetchStallByStore, useStall, useStallDetail, zaloContactMessage } from './stalls/stalls.js';
 export {
   cartKeys,
   CART_TOKEN_HEADER,

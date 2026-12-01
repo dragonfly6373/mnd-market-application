@@ -22,8 +22,9 @@ const seatingText = ({ seats }) => (seats ? `Có chỗ ngồi tại quầy · ${
  * when to come back; ordering is disabled from `stall.operatingNow` (E02-T04). `clusterName` is the stall's
  * own cluster, or null while unknown (E02-T16). Under the modes: the stall's delivery note (present only
  * for a self-delivering stall; stall-authored, so plain text) and its dine-in seating (E02-T17).
+ * `contact` is the app's Zalo contact piece, under the location label, or null (ADR-003 D6, E02-T11).
  */
-export function StallHeader({ stall, titleId, clusterName = null }) {
+export function StallHeader({ stall, titleId, clusterName = null, contact = null }) {
   const { todayHours: hours } = stall;
   return (
     <header className="stall-header">
@@ -37,6 +38,7 @@ export function StallHeader({ stall, titleId, clusterName = null }) {
           <span>{stall.locationLabel}</span>
         </p>
       )}
+      {contact}
       <p className="stall-header__line">
         <Icon name="clock-outline" />
         <span>{hours ? `Hôm nay mở cửa ${hoursText(hours)}` : 'Hôm nay không mở cửa'}</span>

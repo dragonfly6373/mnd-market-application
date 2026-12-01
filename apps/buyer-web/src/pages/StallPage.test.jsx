@@ -35,6 +35,24 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('buyer-web contact via Zalo (E02-T11; ADR-003 D6)', () => {
+  const HINT = 'Liên hệ gian hàng qua Zalo trong ứng dụng MND Market trên Zalo';
+  it('shows the hint for an opted-in stall, with no button, link, or ID', async () => {
+    const { container } = renderAt('/stalls/stl_mock_evening');
+    expect(await screen.findByText(HINT)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /zalo/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /zalo/i })).toBeNull();
+    expect(container.innerHTML).not.toContain('zl_mock_8841027');
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('shows no hint for a stall that has not opted in', async () => {
+    renderAt('/stalls/stl_mock_lunch');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cơm Nhà Lan' })).toBeTruthy();
+    expect(screen.queryByText(HINT)).toBeNull();
+  });
+});
+
 describe('buyer-web stall detail', () => {
   it('opens from a listing card’s stall name and shows the profile and its products in one request', async () => {
     const user = userEvent.setup();
@@ -119,7 +137,7 @@ describe('buyer-web stall detail', () => {
     expect(calls('/listings')[0].pathname).toBe('/api/local-market/clusters/cl_mock_sunview/listings');
   });
 
-  it('never renders, logs, caches, or stores a phone or the stall’s Zalo user ID (ADR-001 D9, ADR-003 D6)', async () => {
+  it('never renders, logs, or stores a phone or the stall’s Zalo user ID, and caches the ID only as the contact (ADR-001 D9, ADR-003 D6)', async () => {
     const PHONE = '0901234567';
     const zaloUserId = MOCK_STALLS.find((s) => s.id === 'stl_mock_evening').zaloUserId;
     const mock = createStorefrontMockFetch();
@@ -142,7 +160,11 @@ describe('buyer-web stall detail', () => {
     expect(container.innerHTML).not.toMatch(leaks);
     expect(document.title).not.toMatch(leaks);
     expect(JSON.stringify(logged)).not.toMatch(leaks);
-    expect(JSON.stringify(queryClient.getQueryCache().getAll().map((q) => q.state.data))).not.toMatch(leaks);
+    // ADR-003 D6: the ID may live in the query cache, as the profile's contact only (the Mini App needs it).
+    const cached = queryClient.getQueryCache().getAll().map((q) => q.state.data);
+    expect(cached.find((data) => data?.id === 'stl_mock_evening').contact).toEqual({ channel: 'zalo', zaloUserId });
+    expect(JSON.stringify(cached).split(zaloUserId)).toHaveLength(2);
+    expect(JSON.stringify(cached)).not.toMatch(new RegExp([PHONE, PHONE.slice(1)].join('|')));
     expect(JSON.stringify({ ...localStorage })).not.toMatch(leaks);
   });
 });

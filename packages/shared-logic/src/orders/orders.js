@@ -201,7 +201,9 @@ export function useOrderList() {
 /**
  * The order detail screen (J7): the order, then its stall by store. The stall's own `404` or failure leaves
  * `stall` null and never hides the order (ADR-048 D9).
- * @returns {{ order: import('@tanstack/react-query').UseQueryResult, stall: { name: string, locationLabel: string } | null,
+ * The stall's Zalo contact (ADR-003 D6) comes with it, null when the stall has none.
+ * @returns {{ order: import('@tanstack/react-query').UseQueryResult, stall: { name: string, locationLabel: string,
+ *   contact: { channel: 'zalo', zaloUserId: string } | null } | null,
  *   notFound: boolean }}
  */
 export function useOrderDetail(orderId) {
@@ -210,7 +212,7 @@ export function useOrderDetail(orderId) {
   const stall = useQuery(stallQuery(apiClient, order.data?.storeId ?? null));
   return {
     order,
-    stall: stall.data ? { name: stall.data.name, locationLabel: stall.data.locationLabel } : null,
+    stall: stall.data ? { name: stall.data.name, locationLabel: stall.data.locationLabel, contact: stall.data.contact } : null,
     // A response the client cannot read is shown as not found, like a 404.
     notFound: order.error?.kind === ErrorKind.NOT_FOUND || (order.isSuccess && order.data === null),
   };

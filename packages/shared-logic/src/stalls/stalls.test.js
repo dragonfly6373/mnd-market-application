@@ -3,7 +3,7 @@ import { ErrorKind } from '@mnd-market/api-client';
 import { createStorefrontApiClient } from '../api/storefront-api.js';
 import { fetchListingsPage } from '../listings/listings.js';
 import { MOCK_PHOTO_ORIGIN, MOCK_STALLS, createStorefrontMockFetch, toMockStallProfile } from '../mocks/index.js';
-import { fetchStall, stallKeys, stallPath, toStallProfile } from './stalls.js';
+import { fetchStall, fetchStallByStore, stallKeys, stallPath, toStallProfile, zaloContactMessage } from './stalls.js';
 
 const PK = 'pk_test_storefront';
 function client(now = () => new Date('2026-11-23T12:30:00+07:00')) {
@@ -51,8 +51,8 @@ describe('toStallProfile (backend E19-T04, E19-T14, E19-T16 built)', () => {
     expect(toStallProfile({ ...RAW, locationLabel: 42 }).locationLabel).toBe('');
   });
 
-  it('keeps only the public profile: no contact, Zalo user ID, or phone', () => {
-    const profile = toStallProfile(RAW);
+  it('keeps only the public profile and the Zalo contact: no phone, no contact URL', () => {
+    const profile = toStallProfile({ ...RAW, contact: { ...RAW.contact, url: 'https://zalo.me/0901234567' } });
     expect(profile).toEqual({
       id: 'stl_1',
       storeId: 'st_1',
@@ -65,8 +65,22 @@ describe('toStallProfile (backend E19-T04, E19-T14, E19-T16 built)', () => {
       dineIn: { seats: 12 },
       deliveryNote: 'Giao tận cửa căn hộ.',
       photos: [],
+      contact: { channel: 'zalo', zaloUserId: 'zl_secret_1' },
     });
-    expect(JSON.stringify(profile)).not.toMatch(/zl_secret_1|0901234567|contact|phone|tables/);
+    expect(JSON.stringify(profile)).not.toMatch(/0901234567|zalo\.me|url|phone|tables/);
+  });
+
+  it('reads a Zalo contact only with the zalo channel and an app-scoped ID (backend ADR-048 D10; ADR-003 D6)', () => {
+    const contact = (value) => toStallProfile({ ...RAW, contact: value }).contact;
+    expect(contact({ channel: 'zalo', zaloUserId: ' 4318807462851139021 ', url: null })).toEqual({ channel: 'zalo', zaloUserId: '4318807462851139021' });
+    expect(toStallProfile({ ...RAW, contact: undefined }).contact).toBeNull();
+    expect(contact(null)).toBeNull();
+    expect(contact({ channel: 'oa', zaloUserId: 'oa_1' })).toBeNull();
+    expect(contact({ channel: 'zalo', zaloUserId: '' })).toBeNull();
+    expect(contact({ channel: 'zalo', zaloUserId: 42 })).toBeNull();
+    expect(contact({ channel: 'zalo', zaloUserId: '+84 901 234 567' })).toBeNull();
+    expect(contact({ channel: 'zalo', zaloUserId: 'x'.repeat(65) })).toBeNull();
+    expect(contact({ channel: 'zalo', url: 'https://zalo.me/0901234567' })).toBeNull();
   });
 
   it('keeps dine-in seating only when available, with a count of 1–200 or none (backend ADR-062, E02-T17)', () => {
@@ -185,12 +199,23 @@ describe('fetchStall against the stall mock', () => {
     expect(fetchImpl.mock.calls[0][1].headers.get('X-API-Key')).toBe(PK);
   });
 
-  it('drops the opted-in contact the mock returns, and gives 404 for an unknown stall', async () => {
+  it('keeps the opted-in contact the mock returns, by ID and by store, none for other stalls, and gives 404 for an unknown stall (E02-T11)', async () => {
     const { apiClient } = client();
     const evening = MOCK_STALLS.find((s) => s.id === 'stl_mock_evening');
-    expect(toMockStallProfile(evening, '12:30').contact.zaloUserId).toBe(evening.zaloUserId);
-    expect(JSON.stringify(await fetchStall(apiClient, 'stl_mock_evening'))).not.toContain(evening.zaloUserId);
+    expect(toMockStallProfile(evening, '12:30').contact).toEqual({ channel: 'zalo', zaloUserId: evening.zaloUserId, url: null });
+    expect((await fetchStall(apiClient, 'stl_mock_evening')).contact).toEqual({ channel: 'zalo', zaloUserId: evening.zaloUserId });
+    expect((await fetchStallByStore(apiClient, 'st_mock_evening')).contact).toEqual({ channel: 'zalo', zaloUserId: evening.zaloUserId });
+    expect((await fetchStall(apiClient, 'stl_mock_lunch')).contact).toBeNull();
     await expect(fetchStall(apiClient, 'stl_missing')).rejects.toMatchObject({ kind: ErrorKind.NOT_FOUND, status: 404 });
+  });
+});
+
+describe('zaloContactMessage (ADR-003 D6; user decision 2026-12-01)', () => {
+  it('holds the order number only, and nothing without one', () => {
+    expect(zaloContactMessage('1041')).toBe('Đơn hàng #1041');
+    expect(zaloContactMessage(' 1041 ')).toBe('Đơn hàng #1041');
+    expect(zaloContactMessage(null)).toBe('');
+    expect(zaloContactMessage('')).toBe('');
   });
 });
 

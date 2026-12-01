@@ -134,6 +134,18 @@ describe('buyer-web order list (E02-T10)', () => {
 });
 
 describe('buyer-web order detail (E02-T10)', () => {
+  it('shows the Zalo hint with the stall of an opted-in stall, and none otherwise (E02-T11; ADR-003 D6)', async () => {
+    const HINT = 'Liên hệ gian hàng qua Zalo trong ứng dụng MND Market trên Zalo';
+    const { container, unmount } = renderAt('/orders/order_mock_past_2');
+    expect(await within(await screen.findByRole('region', { name: 'Gian hàng' })).findByText(HINT)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /zalo/i })).toBeNull();
+    expect(container.innerHTML).not.toContain('zl_mock_8841027');
+    unmount();
+    renderAt('/orders/order_mock_paid');
+    expect(await screen.findByText('Block B, Kiot 03')).toBeTruthy();
+    expect(screen.queryByText(HINT)).toBeNull();
+  });
+
   it('shows the order with its stall, lines, total, the buyer’s address and no cancel button', async () => {
     const { container, calls } = renderAt('/orders/order_mock_paid');
     expect(await screen.findByRole('heading', { level: 1, name: 'Đơn hàng #1001' })).toBeTruthy();

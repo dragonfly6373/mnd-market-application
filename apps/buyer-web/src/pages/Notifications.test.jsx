@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../app/App.jsx';
 import { routes } from '../app/routes.jsx';
 
-// Order notifications (E02-T12; ADR-003 D7) against the PROVISIONAL Web Push mock, with a fake browser.
+// Order notifications (E02-T12, E02-T35; ADR-003 D7) against the mock of the built Web Push routes, with a fake browser.
 let permission;
 let subscription;
 let calls;

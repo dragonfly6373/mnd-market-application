@@ -1,8 +1,8 @@
 // Web Push routes for development and tests (E02-T12). Fictional data only.
-// - PROVISIONAL (accepted, not built; backend ADR-050 D4, D5; E15-T04, E15-T08 not started; the bodies are our R22):
-//   `GET /notifications/web-push/vapid-public-key` → `{ publicKey }`; `POST /me/push-subscriptions`
-//   `{ endpoint, keys: { p256dh, auth } }` → `{ id }`, idempotent on the endpoint, at most 10 per buyer, `https`
-//   endpoints only; `DELETE /me/push-subscriptions/{id}` (`404` when unknown); `GET`/`PUT /me/notification-preferences`
+// - BUILT (backend ADR-050 D4, D5; E15-T08; flag `STORE_WEBPUSH_ENABLED`): `GET /notifications/web-push/vapid-public-key`
+//   → `{ publicKey }`, `503` with the channel off; `POST /me/push-subscriptions` `{ endpoint, keys: { p256dh, auth } }`
+//   → `201` `{ id, createdAt }`, idempotent on the endpoint, at most 10 per buyer (`409`), `400` for a bad endpoint or
+//   keys; `DELETE /me/push-subscriptions/{id}` (`204`, `404` when unknown); `GET`/`PUT /me/notification-preferences`
 //   `{ channels: [{ channel: 'web_push', optedOut }] }` / `{ channel, optedOut }`, opted in by default.
 // The mock key is a valid base64url P-256 point shape (65 bytes), fictional: it signs nothing.
 
@@ -21,17 +21,17 @@ export function notificationRoutes({ enabled = true } = {}) {
   const subscriptions = new Map();
   let optedOut = false;
   return {
-    'GET /notifications/web-push/vapid-public-key': () => (enabled ? { body: envelope({ publicKey: MOCK_VAPID_PUBLIC_KEY }) } : failure(404, 'NOT_FOUND', 'Web Push is not enabled')),
+    'GET /notifications/web-push/vapid-public-key': () => (enabled ? { body: envelope({ publicKey: MOCK_VAPID_PUBLIC_KEY }) } : failure(503, 'SERVICE_UNAVAILABLE', 'Web Push is not available')),
     'POST /me/push-subscriptions': ({ headers, body }) => {
       const denied = signedIn(headers);
       if (denied) return denied;
       const endpoint = typeof body?.endpoint === 'string' ? body.endpoint : '';
-      if (!/^https:\/\//.test(endpoint) || !body?.keys?.p256dh || !body?.keys?.auth) return failure(400, 'VALIDATION', 'A push subscription needs an https endpoint and both keys');
+      if (!/^https:\/\//.test(endpoint) || !body?.keys?.p256dh || !body?.keys?.auth) return failure(400, 'VALIDATION_ERROR', 'endpoint: must be an https push service address');
       if (!subscriptions.has(endpoint)) {
         if (subscriptions.size >= MAX_MOCK_SUBSCRIPTIONS) return failure(409, 'DOMAIN_CONFLICT', 'Too many subscriptions');
         subscriptions.set(endpoint, `psub_${(sequence += 1)}`);
       }
-      return { status: 201, body: envelope({ id: subscriptions.get(endpoint) }) };
+      return { status: 201, body: envelope({ id: subscriptions.get(endpoint), createdAt: new Date(0).toISOString() }) };
     },
     'DELETE /me/push-subscriptions/:id': ({ headers, params }) => {
       const denied = signedIn(headers);
@@ -45,7 +45,7 @@ export function notificationRoutes({ enabled = true } = {}) {
     'PUT /me/notification-preferences': ({ headers, body }) => {
       const denied = signedIn(headers);
       if (denied) return denied;
-      if (body?.channel !== 'web_push' || typeof body.optedOut !== 'boolean') return failure(400, 'VALIDATION', 'Unknown channel or opt-out');
+      if (body?.channel !== 'web_push' || typeof body.optedOut !== 'boolean') return failure(400, 'VALIDATION_ERROR', 'Unknown channel or opt-out');
       optedOut = body.optedOut;
       return { body: envelope({ channels: [{ channel: 'web_push', optedOut }] }) };
     },

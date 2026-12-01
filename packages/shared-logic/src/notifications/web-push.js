@@ -1,13 +1,16 @@
 // Order notifications by Web Push (Storefront SAD §4 J7; ADR-003 D7; E02-T12). `buyer-web` only: the Mini App has
 // no order notifications until the backend adds the Zalo channel (backend ADR-050 D7).
-// - Accepted, NOT BUILT (backend ADR-050 D4, D5; E15-T04, E15-T08, E08-T16 not started): the routes and verbs below.
-//   The backend names them, but documents none of the response bodies; our R22 asks. PROVISIONAL until answered:
-//   - `GET /notifications/web-push/vapid-public-key` → `{ publicKey }` (a base64url P-256 point). Needs the key or a session.
+// - Built (backend ADR-050 D4–D6; E15-T04, E15-T08, E08-T16; flag `STORE_WEBPUSH_ENABLED`, not yet on mnd-dev), as
+//   the backend code and System SAD §11 answer our R22:
+//   - `GET /notifications/web-push/vapid-public-key` → `{ publicKey }` (base64url, a 65-byte P-256 point). A
+//     publishable key or a session. The channel off answers `503` ("Web Push is not available"), not `404`.
 //   - `POST /me/push-subscriptions` with a standard `PushSubscription` JSON `{ endpoint, keys: { p256dh, auth } }`
-//     → `{ id }`. Idempotent on the endpoint, at most 10 per buyer; `422` for an endpoint host the backend does not allow.
-//   - `DELETE /me/push-subscriptions/{id}`; `404` when the subscription is already gone.
+//     → `201` `{ id, createdAt }`, always `201`, and the same `id` for the same endpoint of the same buyer. `400` for an
+//     endpoint host the backend does not allow or keys that are not valid; `409` for the 11th subscription, for an
+//     endpoint another buyer registered, and for a buyer with no customer profile yet; `403` for an API key alone.
+//   - `DELETE /me/push-subscriptions/{id}` → `204`; `404` for an unknown ID or another buyer's.
 //   - `GET /me/notification-preferences` → `{ channels: [{ channel: 'web_push', optedOut }] }` and
-//     `PUT /me/notification-preferences` `{ channel: 'web_push', optedOut }`. The default is opted in.
+//     `PUT /me/notification-preferences` `{ channel: 'web_push', optedOut }` → the same shape. The default is opted in.
 // Personal data: the push endpoint and its keys identify one browser. They go to the backend and nowhere else:
 // never logged, never in a query key, never in storage. The subscription ID is kept in the query cache only.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -61,8 +64,8 @@ export async function fetchVapidKey(apiClient, { signal } = {}) {
     const { data } = await apiClient.get('/notifications/web-push/vapid-public-key', { signal });
     return toVapidKey(data);
   } catch (error) {
-    // PROVISIONAL (R22): a backend with the channel off (`store.notifications.web-push.enabled=false`) is taken to answer 404.
-    if (error?.kind === ErrorKind.NOT_FOUND) return null;
+    // The channel off answers `503` (R22, built E15-T08); a `404` is a backend build without the route at all.
+    if (error?.status === 503 || error?.kind === ErrorKind.NOT_FOUND) return null;
     throw error;
   }
 }
@@ -116,6 +119,28 @@ export class PushChannelOffError extends Error {
 }
 
 /**
+ * Turns Web Push off for this browser: finds the backend subscription's ID by repeating the idempotent `POST` for the
+ * browser's own endpoint, deletes it, then removes the browser subscription.
+ * @param {object} apiClient
+ * @param {PushSubscription|null} current the browser's subscription
+ * @param {() => Promise<unknown>} unsubscribe
+ */
+export async function turnOffPush(apiClient, current, unsubscribe) {
+  if (current) {
+    let id = null;
+    try {
+      id = await saveSubscription(apiClient, current);
+    } catch (error) {
+      // `409`: the endpoint is another buyer's (a shared browser profile) or this buyer has no customer yet, so the
+      // backend holds nothing of theirs to delete. Anything else fails and the browser keeps its subscription.
+      if (error?.kind !== ErrorKind.CONFLICT) throw error;
+    }
+    if (id) await removeSubscription(apiClient, id);
+  }
+  await unsubscribe();
+}
+
+/**
  * Subscribe and unsubscribe against the backend, with the browser half passed in, because shared-logic holds no DOM
  * code. The subscription ID is never stored: removing re-registers the browser's own subscription, which the backend
  * answers idempotently on the endpoint (ADR-050 D4) with the same ID, and then deletes it.
@@ -129,13 +154,6 @@ export function usePushActions() {
       if (!key) throw new PushChannelOffError();
       await saveSubscription(apiClient, await subscribe(vapidKeyBytes(key)));
     },
-    /** @param {PushSubscription|null} current the browser's subscription @param {() => Promise<unknown>} unsubscribe */
-    async turnOff(current, unsubscribe) {
-      if (current) {
-        const id = await saveSubscription(apiClient, current);
-        if (id) await removeSubscription(apiClient, id);
-      }
-      await unsubscribe();
-    },
+    turnOff: (current, unsubscribe) => turnOffPush(apiClient, current, unsubscribe),
   };
 }

@@ -112,6 +112,7 @@ export {
   savePushOptedOut,
   usePushPreference,
   usePushActions,
+  turnOffPush,
   PushChannelOffError,
 } from './notifications/web-push.js';
 export { useHomeDiscovery, readDiscoveryParams, writeDiscoveryParams, ALL_CATEGORIES } from './listings/use-home-discovery.js';

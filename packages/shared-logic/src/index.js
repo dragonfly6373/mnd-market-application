@@ -60,7 +60,6 @@ export {
   useAddToCart,
   useCartLineActions,
   useGuestCartClaim,
-  StallNotOperatingError,
   isStallNotOperating,
 } from './carts/carts.js';
 export {

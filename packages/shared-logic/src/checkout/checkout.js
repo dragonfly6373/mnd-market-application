@@ -8,17 +8,17 @@
 // - Built (backend ADR-058, E07-T22, our R12): `PUT /carts/{id}/fulfillment` `{mode, address {block, unit}, note}`;
 //   until it is set, the totals list `fulfillment_missing`; a stall's `paymentMethods` narrowed to `cod`,
 //   `vietqr_direct`. Built (backend E07-T19): a guest stall cart and a stall not taking orders are refused.
-// - PROVISIONAL (our R21, not answered): the built refusals carry their reason only in the message: a guest cart is
-//   `403 VALIDATION_ERROR`, and a closed stall, a mode the stall no longer offers, a provider not offered,
-//   incomplete totals and a changed attempt are all `409 DOMAIN_CONFLICT`. Until a `reason` arrives, a `403` on a
-//   guest cart means sign in, and a `409` without a reason is explained by reading the cart, then the stall.
+// - Built (backend ADR-069, E07-T24, our R21): every refusal carries an additive `reason` on its error entry:
+//   `403` `signInRequired`; `409` `stallNotOperating`, `fulfillmentModeUnavailable`, `fulfillmentNotSupported`,
+//   `providerNotOffered`, `incompleteTotals` (read `GET /carts/{id}` for `totals.incompleteReasons`),
+//   `totalChanged`, `providerChanged`, `attemptEnded` (reset, then prepare again), `noPayableBalance`,
+//   `alreadyPaid`, `alreadyCompleted`, `cartCompleted`. The client never parses a message.
 // The address and note are the buyer's personal data: never logged or stored, only sent (SAD §12).
 import { useCallback, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ErrorKind } from '@mnd-market/api-client';
 import { useApiClient } from '../api/storefront-api.js';
-import { CART_TOKEN_HEADER, StallNotOperatingError, cartKeys, checkStall, fetchCart, isStallNotOperating, isUnexplainedConflict } from '../carts/carts.js';
-import { fetchStall } from '../stalls/stalls.js';
+import { CART_TOKEN_HEADER, cartKeys, fetchCart, isStallNotOperating } from '../carts/carts.js';
 import { useCartStore } from '../stores/cart-store.js';
 
 export const PaymentMethod = Object.freeze({ COD: 'cod', VIETQR: 'vietqr_direct' });
@@ -65,37 +65,11 @@ export function toCheckoutDetails({ mode, block, unit, note, paymentMethod }, { 
 const headersFor = (entry) => (entry.guestToken ? { [CART_TOKEN_HEADER]: entry.guestToken } : undefined);
 const cartPath = (entry) => `/carts/${encodeURIComponent(entry.cartId)}`;
 
-/** True when the refusal names `name` as its code or its reason (our R21). */
+/** True when the refusal names `name` as its `reason` (backend ADR-069 D3) or its code. */
 const refused = (error, name) => Boolean(error?.hasReason?.(name));
-const NAMED_CONFLICTS = ['stallNotOperating', 'fulfillmentModeUnavailable', 'cartCompleted'];
-/**
- * A `409` without a name of its own: incomplete totals, a provider not offered, or a changed earlier attempt, and,
- * until our R21 is answered, a closed stall or a withdrawn mode too.
- */
-const unnamedConflict = (error) => isUnexplainedConflict(error) && !NAMED_CONFLICTS.some((name) => refused(error, name));
-
-/** PROVISIONAL (our R21): a guest stall cart refused at checkout (backend ADR-048 D7), told apart by its guest token. */
-class SignInRequired extends Error {
-  constructor(cause) {
-    super('Sign in to check out from this stall', { cause });
-  }
-}
-const signInRefusal = (error, entry) => (error?.kind === ErrorKind.FORBIDDEN && entry.guestToken && !refused(error, 'signInRequired') ? new SignInRequired(error) : error);
-
-/** The stall no longer offers the cart's fulfillment mode (backend ADR-058 D7; told apart per our R21). */
-class ModeUnavailable extends Error {
-  constructor() {
-    super('The stall no longer offers this fulfillment mode');
-  }
-}
-
-/** PROVISIONAL (our R21): the stall's side of an unnamed `409`: closed or gone, or no longer offering the cart's mode. */
-async function stallRefusal(apiClient, stallId, cart, cause) {
-  const { closed, stall } = await checkStall(() => fetchStall(apiClient, stallId));
-  if (closed) return new StallNotOperatingError(cause);
-  if (stall && cart?.fulfillment && !stall.fulfillmentModes.includes(cart.fulfillment.mode)) return new ModeUnavailable();
-  return null;
-}
+/** A changed or ended earlier attempt: a reset clears it (backend ADR-069 D3). */
+const ATTEMPT_REASONS = ['totalChanged', 'providerChanged', 'attemptEnded'];
+const staleAttempt = (error) => ATTEMPT_REASONS.some((name) => refused(error, name));
 
 /** Why the totals stop checkout, as a problem; reasons stay internal, never shown raw. */
 class IncompleteCart extends Error {
@@ -132,16 +106,12 @@ export async function placeOrder(apiClient, { stallId, entry, details, providerI
     try {
       sessionId = await prepare(apiClient, entry, providerId);
     } catch (error) {
-      if (!unnamedConflict(error)) throw signInRefusal(error, entry);
-      // Incomplete totals and a provider the cart no longer offers cannot be reset away (the cart read tells,
-      // ADR-056 D3, D4), nor can a closed stall or a withdrawn mode (the stall profile tells, R21); a changed
-      // attempt can. A completed cart stays a conflict.
-      const cart = await fetchCart(apiClient, entry);
-      if (cart?.completed) throw error;
-      if (cart && !cart.totals.complete) throw new IncompleteCart(cart.totals.incompleteReasons);
-      if (cart && !cart.paymentMethods.includes(providerId)) throw new ProviderNotOffered();
-      const refusal = await stallRefusal(apiClient, stallId, cart, error);
-      if (refusal) throw refusal;
+      if (refused(error, 'incompleteTotals')) {
+        // The statement carries no list: the cart read does (backend ADR-069 D5).
+        const cart = await fetchCart(apiClient, entry);
+        throw new IncompleteCart(cart?.totals?.incompleteReasons ?? []);
+      }
+      if (!staleAttempt(error)) throw error;
       await apiClient.post(`${cartPath(entry)}/checkout/reset`, {}, { headers: headersFor(entry) });
       sessionId = await prepare(apiClient, entry, providerId);
     }
@@ -156,9 +126,7 @@ export async function placeOrder(apiClient, { stallId, entry, details, providerI
         if (error?.kind !== ErrorKind.NETWORK) break;
       }
     }
-    // The stall may close, or withdraw the mode, between preparing and completing (both are checked again there).
-    if (unnamedConflict(lastError)) throw (await stallRefusal(apiClient, stallId, await fetchCart(apiClient, entry).catch(() => null), lastError)) ?? lastError;
-    throw signInRefusal(lastError, entry);
+    throw lastError;
   } catch (error) {
     return { ok: false, ...toCheckoutProblem(error) };
   }
@@ -178,10 +146,10 @@ const PROVIDER_NOT_OFFERED = 'Gian hàng không còn nhận cách thanh toán n�
 /** A failure → `{ problem, fieldErrors, error }` for the form (ADR-006 D8). */
 export function toCheckoutProblem(error) {
   if (error instanceof IncompleteCart) return { problem: error.reasons.includes('fulfillment_missing') ? CheckoutProblem.DETAILS_REQUIRED : CheckoutProblem.CART_CHANGED };
-  if (error instanceof ProviderNotOffered) return { problem: CheckoutProblem.INVALID, fieldErrors: { providerId: PROVIDER_NOT_OFFERED } };
-  if (error instanceof SignInRequired || refused(error, 'signInRequired')) return { problem: CheckoutProblem.SIGN_IN_REQUIRED };
+  if (error instanceof ProviderNotOffered || refused(error, 'providerNotOffered')) return { problem: CheckoutProblem.INVALID, fieldErrors: { providerId: PROVIDER_NOT_OFFERED } };
+  if (refused(error, 'signInRequired')) return { problem: CheckoutProblem.SIGN_IN_REQUIRED };
   if (isStallNotOperating(error)) return { problem: CheckoutProblem.STALL_NOT_OPERATING };
-  if (error instanceof ModeUnavailable || refused(error, 'fulfillmentModeUnavailable')) return { problem: CheckoutProblem.INVALID, fieldErrors: { mode: MODE_UNAVAILABLE } };
+  if (refused(error, 'fulfillmentModeUnavailable') || refused(error, 'fulfillmentNotSupported')) return { problem: CheckoutProblem.INVALID, fieldErrors: { mode: MODE_UNAVAILABLE } };
   if (error?.kind === ErrorKind.CONFLICT) return { problem: CheckoutProblem.CART_CHANGED, error };
   const fieldErrors = Object.fromEntries(Object.entries(error?.kind === ErrorKind.VALIDATION ? error.fieldErrors : {}).map(([field, message]) => [field, BACKEND_FIELD_COPY[field] ?? message]));
   if (Object.keys(fieldErrors).length) return { problem: CheckoutProblem.INVALID, fieldErrors };

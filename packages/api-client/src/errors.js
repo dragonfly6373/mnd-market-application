@@ -34,7 +34,7 @@ function normalizeErrors(errors) {
   if (!Array.isArray(errors)) return [];
   return errors
     .filter((entry) => entry && typeof entry === 'object')
-    // `reason` is kept only when the backend sends one (our R21 asks for it on cart refusals; not answered yet).
+    // `reason` is kept only when the backend sends one (backend ADR-069, cart and checkout refusals; our R21).
     .map(({ code = null, message = '', field = null, reason }) => ({ code, message: String(message), field, ...(typeof reason === 'string' && reason ? { reason } : {}) }));
 }
 
@@ -79,7 +79,7 @@ export class ApiRequestError extends Error {
 
   /**
    * True when any envelope error names this refusal, either as its `code` or as its `reason`. The built cart sends
-   * its refusals with only a generic code (our R21 asks for an additive `reason`).
+   * its refusals with a generic code and an additive `reason` (backend ADR-069).
    */
   hasReason(name) {
     return this.errors.some((entry) => entry.code === name || entry.reason === name);

@@ -5,7 +5,7 @@ import { createStorefrontMockFetch } from '../mocks/index.js';
 import { useCartStore } from '../stores/cart-store.js';
 import { useSessionStore } from '../stores/session-store.js';
 import { ApiRequestError } from '@mnd-market/api-client';
-import { StallNotOperatingError, addToStallCart, claimGuestCarts, fetchCart, isStallNotOperating, openCart, removeLine, setLineQuantity, toCart } from './carts.js';
+import { addToStallCart, claimGuestCarts, fetchCart, isStallNotOperating, openCart, removeLine, setLineQuantity, toCart } from './carts.js';
 
 // ADR-005 against the cart mock (built routes and read, plus the provisional ADR-058 details and E07-T19 rule), at 12:30.
 const LUNCH = new Date('2026-11-23T12:30:00+07:00');
@@ -68,19 +68,18 @@ describe('guest cart (ADR-005 D1, D2, D3)', () => {
     expect(useCartStore.getState().entryFor(LUNCH_STALL.id)).toMatchObject({ cartId: 'cart_mock_1' });
   });
 
-  it('tells a closed stall from the built 409 by reading the stall, and keeps the cart (E07-T19; our R21, provisional)', async () => {
+  it('refuses a line add for a closed stall by its reason, with no stall read, and keeps the cart (backend ADR-069, E07-T24)', async () => {
     const { apiClient, requests } = client();
     const error = await addToStallCart(apiClient, { stall: MORNING_STALL, cluster: CLUSTER, variantId: 'var_mock_01_1' }).catch((e) => e);
-    expect(error).toBeInstanceOf(StallNotOperatingError);
+    expect(error).toBeInstanceOf(ApiRequestError);
     expect(error).toMatchObject({ kind: ErrorKind.CONFLICT });
-    // The built refusal is a generic DOMAIN_CONFLICT; the profile says the stall is not operating at 12:30.
-    expect(error.cause.hasCode('DOMAIN_CONFLICT')).toBe(true);
+    expect(error.hasReason('stallNotOperating')).toBe(true);
     expect(isStallNotOperating(error)).toBe(true);
-    expect(requests().map((c) => `${c.method} ${c.url}`).slice(-2)).toEqual(['POST /api/carts/cart_mock_1/line-items', 'GET /api/local-market/stalls/stl_mock_morning']);
+    expect(requests().map((c) => `${c.method} ${c.url}`).slice(-1)).toEqual(['POST /api/carts/cart_mock_1/line-items']);
     expect(useCartStore.getState().entryFor(MORNING_STALL.id)).toMatchObject({ cartId: 'cart_mock_1' });
   });
 
-  it('refuses a quantity increase once the stall closes, read by its store (E07-T19; our R21, provisional)', async () => {
+  it('refuses a quantity increase once the stall closes, by its reason (backend ADR-069)', async () => {
     let now = LUNCH;
     const { apiClient } = client(() => now);
     await addToStallCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER, variantId: 'var_mock_07_1' });
@@ -91,16 +90,10 @@ describe('guest cart (ADR-005 D1, D2, D3)', () => {
     expect(isStallNotOperating(error)).toBe(true);
   });
 
-  it('keeps a 409 that names its reason (R21) or that the open stall does not explain', async () => {
-    const named = new ApiRequestError({ status: 409, errors: [{ code: 'DOMAIN_CONFLICT', message: 'x', reason: 'stallNotOperating' }] });
-    expect(isStallNotOperating(named)).toBe(true);
-    // A completed cart at 12:30: the lunch stall is open, so the error stays the backend's.
-    const mock = createStorefrontMockFetch({ now: () => LUNCH });
-    const conflict = () => new Response(JSON.stringify({ data: null, meta: null, errors: [{ code: 'DOMAIN_CONFLICT', message: 'Completed carts cannot be changed' }] }), { status: 409, headers: { 'Content-Type': 'application/json' } });
-    const apiClient = createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl: async (url, init) => (String(url).endsWith('/line-items') ? conflict() : mock(url, init)) });
-    const error = await addToStallCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER, variantId: 'var_mock_07_1' }).catch((e) => e);
-    expect(error).toBeInstanceOf(ApiRequestError);
-    expect(isStallNotOperating(error)).toBe(false);
+  it('does not take another 409 for a closed stall', async () => {
+    const other = new ApiRequestError({ status: 409, errors: [{ code: 'DOMAIN_CONFLICT', message: 'Completed carts cannot be changed', reason: 'cartCompleted' }] });
+    expect(isStallNotOperating(other)).toBe(false);
+    expect(isStallNotOperating(new ApiRequestError({ status: 409, errors: [{ code: 'DOMAIN_CONFLICT', message: 'x' }] }))).toBe(false);
   });
 });
 

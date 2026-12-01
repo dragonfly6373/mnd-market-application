@@ -70,7 +70,8 @@ describe('placeOrder (ADR-006 D6, D7)', () => {
       problem: CheckoutProblem.INVALID,
       fieldErrors: { providerId: 'Gian hàng không còn nhận cách thanh toán này. Chọn cách khác.' },
     });
-    expect(calls().slice(before)).toEqual(['PUT /api/carts/cart_mock_1/fulfillment', 'POST /api/carts/cart_mock_1/checkout', 'GET /api/carts/cart_mock_1']);
+    // `providerNotOffered` names the refusal: no cart read, no reset (backend ADR-069).
+    expect(calls().slice(before)).toEqual(['PUT /api/carts/cart_mock_1/fulfillment', 'POST /api/carts/cart_mock_1/checkout']);
     expect(useCartStore.getState().entryFor(LUNCH_STALL.id)).toEqual(entry);
   });
 
@@ -84,10 +85,7 @@ describe('placeOrder (ADR-006 D6, D7)', () => {
     expect(calls().slice(before)).toEqual([
       'PUT /api/carts/cart_mock_1/fulfillment',
       'POST /api/carts/cart_mock_1/checkout',
-      // The 409 has no reason; the cart read shows complete totals and the stall is open with the cart's mode,
-      // so a reset can clear it (our R21, provisional).
-      'GET /api/carts/cart_mock_1',
-      'GET /api/local-market/stalls/stl_mock_lunch',
+      // `providerChanged` (backend ADR-069): a reset clears it, with no cart or stall read.
       'POST /api/carts/cart_mock_1/checkout/reset',
       'POST /api/carts/cart_mock_1/checkout',
       'POST /api/carts/cart_mock_1/checkout/complete',
@@ -117,7 +115,7 @@ describe('placeOrder (ADR-006 D6, D7)', () => {
     expect(new Set(sessions).size).toBe(1);
   });
 
-  it('reports sign-in required for a guest cart, and a closed stall, from the built 403 and 409 (E07-T19; our R21, provisional)', async () => {
+  it('reports sign-in required for a guest cart, and a closed stall, by their reason (backend ADR-069, E07-T24)', async () => {
     const { apiClient } = client();
     await addToStallCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER, variantId: 'var_mock_07_1' });
     const guest = useCartStore.getState().entryFor(LUNCH_STALL.id);
@@ -131,10 +129,10 @@ describe('placeOrder (ADR-006 D6, D7)', () => {
     const before = later.calls().length;
     expect(await placeOrder(later.apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'cod' })).toEqual({ ok: false, problem: CheckoutProblem.STALL_NOT_OPERATING });
     // No reset: a closed stall cannot be reset away.
-    expect(later.calls().slice(before)).toEqual(['PUT /api/carts/cart_mock_1/fulfillment', 'POST /api/carts/cart_mock_1/checkout', 'GET /api/carts/cart_mock_1', 'GET /api/local-market/stalls/stl_mock_lunch']);
+    expect(later.calls().slice(before)).toEqual(['PUT /api/carts/cart_mock_1/fulfillment', 'POST /api/carts/cart_mock_1/checkout']);
   });
 
-  it('reports a closed stall when it closes between preparing and completing (E07-T19; our R21, provisional)', async () => {
+  it('reports a closed stall when it closes between preparing and completing (`stallNotOperating`, backend ADR-069)', async () => {
     let now = LUNCH;
     const wrap = (mock) => async (url, init) => {
       if (String(url).endsWith('/checkout/complete')) now = new Date('2026-11-23T14:30:00+07:00');
@@ -146,16 +144,13 @@ describe('placeOrder (ADR-006 D6, D7)', () => {
     expect(useCartStore.getState().entryFor(LUNCH_STALL.id)).toEqual(entry);
   });
 
-  it('maps a mode the stall withdrew to the mode field, without a reset (backend ADR-058 D7; our R21, provisional)', async () => {
-    // The stall stops delivering after the details were saved: its profile and checkout no longer offer SELF_DELIVERY.
+  it('maps a mode the stall withdrew to the mode field, without a reset (`fulfillmentModeUnavailable`, backend ADR-058 D7, ADR-069)', async () => {
+    // The stall stops delivering after the details were saved: checkout refuses SELF_DELIVERY.
     let withdrawn = false;
     const wrap = (mock) => async (url, init) => {
       const path = new URL(String(url), 'http://x').pathname;
-      if (withdrawn && path.endsWith('/checkout')) return new Response(JSON.stringify({ data: null, meta: null, errors: [{ code: 'DOMAIN_CONFLICT', message: 'The stall no longer offers this fulfillment mode; choose another one' }] }), { status: 409, headers: { 'Content-Type': 'application/json' } });
-      const response = await mock(url, init);
-      if (!withdrawn || path !== '/api/local-market/stalls/stl_mock_lunch') return response;
-      const body = await response.json();
-      return new Response(JSON.stringify({ ...body, data: { ...body.data, fulfillmentModes: ['PICKUP'] } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (withdrawn && path.endsWith('/checkout')) return new Response(JSON.stringify({ data: null, meta: null, errors: [{ code: 'DOMAIN_CONFLICT', message: 'The stall no longer offers this fulfillment mode; choose another one', reason: 'fulfillmentModeUnavailable' }] }), { status: 409, headers: { 'Content-Type': 'application/json' } });
+      return mock(url, init);
     };
     const { apiClient, calls } = client({ wrap });
     const entry = await signedInCartWithLine(apiClient);
@@ -171,7 +166,7 @@ describe('placeOrder (ADR-006 D6, D7)', () => {
     expect(calls().slice(before)).not.toContain('POST /api/carts/cart_mock_1/checkout/reset');
   });
 
-  it('keeps a 403 on a signed-in cart a failure, not a sign-in (our R21, provisional)', async () => {
+  it('keeps a 403 on a signed-in cart a failure, not a sign-in (no `signInRequired` reason)', async () => {
     const wrap = (mock) => async (url, init) =>
       String(url).endsWith('/checkout') ? new Response(JSON.stringify({ data: null, meta: null, errors: [{ code: 'VALIDATION_ERROR', message: 'Cart access is not permitted' }] }), { status: 403, headers: { 'Content-Type': 'application/json' } }) : mock(url, init);
     const { apiClient } = client({ wrap });
@@ -179,11 +174,16 @@ describe('placeOrder (ADR-006 D6, D7)', () => {
     expect(await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'cod' })).toMatchObject({ ok: false, problem: CheckoutProblem.FAILED });
   });
 
-  it('reads a reason when the backend sends one (our R21), without reading the cart or the stall', () => {
+  it('maps each reason of backend ADR-069 D3 to a problem, without reading the cart or the stall', () => {
     const withReason = (status, reason) => new ApiRequestError({ status, errors: [{ code: status === 403 ? 'VALIDATION_ERROR' : 'DOMAIN_CONFLICT', message: 'x', reason }] });
     expect(toCheckoutProblem(withReason(403, 'signInRequired'))).toEqual({ problem: CheckoutProblem.SIGN_IN_REQUIRED });
     expect(toCheckoutProblem(withReason(409, 'stallNotOperating'))).toEqual({ problem: CheckoutProblem.STALL_NOT_OPERATING });
     expect(toCheckoutProblem(withReason(409, 'fulfillmentModeUnavailable'))).toMatchObject({ problem: CheckoutProblem.INVALID, fieldErrors: { mode: expect.any(String) } });
+    expect(toCheckoutProblem(withReason(409, 'fulfillmentNotSupported'))).toMatchObject({ problem: CheckoutProblem.INVALID, fieldErrors: { mode: expect.any(String) } });
+    expect(toCheckoutProblem(withReason(409, 'providerNotOffered'))).toMatchObject({ problem: CheckoutProblem.INVALID, fieldErrors: { providerId: expect.any(String) } });
+    for (const reason of ['noPayableBalance', 'alreadyPaid', 'alreadyCompleted', 'cartCompleted']) expect(toCheckoutProblem(withReason(409, reason))).toMatchObject({ problem: CheckoutProblem.CART_CHANGED });
+    // A 409 without a reason (an older backend build) is a changed cart, never guessed further.
+    expect(toCheckoutProblem(new ApiRequestError({ status: 409, errors: [{ code: 'DOMAIN_CONFLICT', message: 'x' }] }))).toMatchObject({ problem: CheckoutProblem.CART_CHANGED });
   });
 
   it('asks for the details when the cart lists fulfillment_missing, without a reset (backend ADR-058 D7)', async () => {

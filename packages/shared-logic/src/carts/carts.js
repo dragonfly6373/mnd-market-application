@@ -7,9 +7,8 @@
 // PROVISIONAL (approved, not built): `fulfillment` on that read (backend ADR-058, E07-T22, our R12), `null` until
 // then. toCart() is the only reader of that shape. Every amount shown comes from the latest read (D3); the
 // client sends variant IDs and quantities only, never a price.
-// PROVISIONAL (our R21, not answered): the built cart (backend E07-T19) refuses a line add or a quantity increase
-// for a stall that is not taking orders with `409 DOMAIN_CONFLICT`, its reason only in the message. Until a
-// `reason` arrives, a `409` without one is explained by reading the stall profile (explainStallConflict()).
+// Built (backend ADR-069, E07-T24, our R21): a refusal carries an additive `reason` on its error entry. A stall
+// that is not taking orders refuses a line add or a quantity increase with `409` `stallNotOperating`.
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ErrorKind } from '@mnd-market/api-client';
@@ -17,7 +16,7 @@ import { useApiClient } from '../api/storefront-api.js';
 import { createQueryKeys } from '../query/query-keys.js';
 import { needsStallSwitchConfirmation, useCartStore } from '../stores/cart-store.js';
 import { SessionStatus, useSessionStore } from '../stores/session-store.js';
-import { fetchStall, fetchStallByStore, stallKeys } from '../stalls/stalls.js';
+import { fetchStall, stallKeys } from '../stalls/stalls.js';
 import { variantOption } from '../utils/format.js';
 
 export const cartKeys = createQueryKeys('cart');
@@ -103,43 +102,8 @@ async function refreshCart(queryClient, cartId) {
   await queryClient.invalidateQueries({ queryKey });
 }
 
-/** A stall that is not taking orders refused the cart change (backend ADR-047 D8; told apart per our R21). */
-export class StallNotOperatingError extends Error {
-  constructor(cause) {
-    super('The stall is not taking orders now', { cause });
-    this.name = 'StallNotOperatingError';
-    this.kind = ErrorKind.CONFLICT;
-  }
-}
-
-/** True for a refusal because the stall is not taking orders, by its reason (R21) or as explained here. */
-export const isStallNotOperating = (error) => error instanceof StallNotOperatingError || Boolean(error?.hasReason?.('stallNotOperating'));
-
-/**
- * PROVISIONAL (our R21): the stall profile, read to explain a cart refusal that carries no reason. `closed` is true
- * when the profile is `404` or says the stall is not operating now; `stall` is the profile when it was read.
- * Any other failure leaves both unknown (`closed: false`, `stall: null`), so the caller keeps its own error.
- * @param {() => Promise<object|null>} read
- * @returns {Promise<{ closed: boolean, stall: object|null }>}
- */
-export async function checkStall(read) {
-  try {
-    const stall = await read();
-    return { closed: stall ? !stall.operatingNow : false, stall };
-  } catch (error) {
-    return { closed: error?.kind === ErrorKind.NOT_FOUND, stall: null };
-  }
-}
-
-/** A `409` the backend sent without a reason: the built cart's refusals until our R21 is answered. */
-export const isUnexplainedConflict = (error) => error?.kind === ErrorKind.CONFLICT && !(error.errors ?? []).some((entry) => entry.reason);
-
-/** A cart change refused with an unexplained `409` → StallNotOperatingError when the stall is closed, else the error. */
-async function explainStallConflict(error, readStall) {
-  if (!isUnexplainedConflict(error)) return error;
-  const { closed } = await checkStall(readStall);
-  return closed ? new StallNotOperatingError(error) : error;
-}
+/** True for a refusal because the stall is not taking orders: `409` `stallNotOperating` (backend ADR-069 D3). */
+export const isStallNotOperating = (error) => Boolean(error?.hasReason?.('stallNotOperating'));
 
 const tokenHeaders = (entry) => (entry?.guestToken ? { [CART_TOKEN_HEADER]: entry.guestToken } : undefined);
 const cartPath = (cartId) => `/carts/${encodeURIComponent(cartId)}`;
@@ -188,30 +152,19 @@ export async function addToStallCart(apiClient, { stall, cluster, variantId, qua
   const addLine = (entry) => apiClient.post(`${cartPath(entry.cartId)}/line-items`, { variantId, quantity }, { headers: tokenHeaders(entry) });
   let entry = await openCart(apiClient, { stall, cluster });
   try {
-    try {
-      await addLine(entry);
-    } catch (error) {
-      if (!lostCart(error)) throw error;
-      useCartStore.getState().forgetCart(stall.id);
-      entry = await openCart(apiClient, { stall, cluster });
-      await addLine(entry);
-    }
+    await addLine(entry);
   } catch (error) {
-    throw await explainStallConflict(error, () => fetchStall(apiClient, stall.id));
+    if (!lostCart(error)) throw error;
+    useCartStore.getState().forgetCart(stall.id);
+    entry = await openCart(apiClient, { stall, cluster });
+    await addLine(entry);
   }
   return entry;
 }
 
-/** Changes a line's quantity; an increase the stall refuses because it is not taking orders → StallNotOperatingError. */
+/** Changes a line's quantity; an increase the stall refuses because it is not taking orders fails with `stallNotOperating`. */
 export async function setLineQuantity(apiClient, entry, lineItemId, quantity) {
-  try {
-    await apiClient.patch(`${cartPath(entry.cartId)}/line-items/${encodeURIComponent(lineItemId)}`, { quantity }, { headers: tokenHeaders(entry) });
-  } catch (error) {
-    throw await explainStallConflict(error, async () => {
-      const cart = await fetchCart(apiClient, entry);
-      return cart?.storeId ? fetchStallByStore(apiClient, cart.storeId) : null;
-    });
-  }
+  await apiClient.patch(`${cartPath(entry.cartId)}/line-items/${encodeURIComponent(lineItemId)}`, { quantity }, { headers: tokenHeaders(entry) });
 }
 
 export async function removeLine(apiClient, entry, lineItemId) {

@@ -4,9 +4,10 @@
 // longitude, coverageRadiusM, salesChannelId, regionId }`, plus `distanceM` with a position; the detail adds
 // `adjacent`, which the storefront does not use yet. Without a position the order is by name, with one it
 // is nearest first. A cluster the storefront key does not reach is `404`, like an unknown one.
-// toClusterSummary() is the only code that reads the fields. Still PROVISIONAL: the Mini App's
-// `POST /local-market/clusters/nearby` (backend ADR-054; E02-T28 and E19-T12 not built), used by
-// locateNearbyClusters() (E02-T15).
+// toClusterSummary() is the only code that reads the fields. The Mini App's `POST /local-market/clusters/nearby`
+// (backend ADR-054; built by E02-T28 and E19-T12, not yet on mnd-dev) answers with the same clusters minus
+// `distanceM`, and `422`/`503` carrying `reason: LOCATION_TOKEN_INVALID` / `LOCATION_UNAVAILABLE`; used by
+// locateNearbyClusters() (E02-T15, E02-T34). Every failure ends in the list by name, whatever its reason.
 import { useEffect } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ErrorKind } from '@mnd-market/api-client';

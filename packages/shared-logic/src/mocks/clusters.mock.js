@@ -2,8 +2,8 @@
 // approved 2026-11-26). A cluster has the built fields `{ id, code, name, province, district, ward,
 // addressLine, latitude, longitude, coverageRadiusM, salesChannelId, regionId }`, plus `distanceM` when
 // located; the detail adds `adjacent` (the other clusters within its radius plus 2 km, no distance). See
-// clusters/clusters.js. PROVISIONAL: `POST /local-market/clusters/nearby` (backend ADR-054; E02-T28 and
-// E19-T12 not built), for the Mini App (E02-T15).
+// clusters/clusters.js. `POST /local-market/clusters/nearby` is built (backend ADR-054; E02-T28 and E19-T12; not
+// deployed to mnd-dev), for the Mini App (E02-T15, aligned by E02-T34).
 // Development only: reached through `@mnd-market/shared-logic/mocks` when VITE_USE_MOCKS=true.
 // Fictional clusters; the coordinates are public places, not anyone's address.
 
@@ -15,7 +15,7 @@ export const MOCK_CLUSTERS = Object.freeze([
 ]);
 
 const envelope = (data) => ({ data, meta: null, errors: [] });
-const failure = (status, code, message) => ({ status, body: { data: null, meta: null, errors: [{ code, message }] } });
+const failure = (status, code, message, reason) => ({ status, body: { data: null, meta: null, errors: [{ code, message, ...(reason ? { reason } : {}) }] } });
 
 // Tests also serve malformed clusters, which the client must drop.
 const nameOf = (cluster) => (typeof cluster?.name === 'string' ? cluster.name : '');
@@ -50,8 +50,10 @@ export const MOCK_ZALO_LOCATIONS = Object.freeze({
 });
 
 const NEARBY_FIELDS = ['zaloAccessToken', 'zaloLocationToken'];
-// ADR-054 D1: the nearby list carries no distance and no coordinates.
-const NEARBY_HIDDEN = new Set(['distanceM', 'latitude', 'longitude']);
+// Built (E19-T12): the same clusters as `?lat=&lng=` in the same order, without `distanceM`, so the response never
+// says how far the buyer is. Each cluster keeps its own (public) latitude and longitude; the buyer's position is
+// never returned.
+const NEARBY_HIDDEN = new Set(['distanceM']);
 
 // Like the backend (ADR-048 D2), cluster routes need the storefront key.
 const withKey = (handler) => (request) =>
@@ -76,8 +78,8 @@ export function clusterRoutes({ clusters = MOCK_CLUSTERS } = {}) {
         return { status: 400, body: { data: null, meta: null, errors: invalid.map((field) => ({ code: 'VALIDATION', message: 'must be a non-blank string of at most 4096 characters', field })) } };
       }
       const location = Object.hasOwn(MOCK_ZALO_LOCATIONS, body.zaloLocationToken) ? MOCK_ZALO_LOCATIONS[body.zaloLocationToken] : 'invalid';
-      if (location === 'unavailable') return failure(503, 'LOCATION_UNAVAILABLE', 'The location service is unavailable');
-      if (location === 'invalid') return failure(422, 'LOCATION_TOKEN_INVALID', 'The location token was refused');
+      if (location === 'unavailable') return failure(503, 'SERVICE_UNAVAILABLE', 'LOCATION_UNAVAILABLE', 'LOCATION_UNAVAILABLE');
+      if (location === 'invalid') return failure(422, 'VALIDATION_ERROR', 'LOCATION_TOKEN_INVALID', 'LOCATION_TOKEN_INVALID');
       const nearby = coveringClusters(clusters, location.lat, location.lng).map((cluster) =>
         Object.fromEntries(Object.entries(cluster).filter(([key]) => !NEARBY_HIDDEN.has(key))),
       );

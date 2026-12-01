@@ -172,19 +172,21 @@ describe('nearby clusters from a Zalo location token (backend ADR-054, provision
     expect((await fetchNearbyClusters(apiClient, { zaloAccessToken: ACCESS, zaloLocationToken: 'zloc_mock_ehome3' })).map((c) => c.id)).toEqual(['near', 'wide']);
   });
 
-  it('the mock answers like ADR-054 D1, D5: no coordinates or distance, an empty list, 400, 422, 503, and 401 without a key', async () => {
+  it('the mock answers like ADR-054 D1, D5: no distance, an empty list, 400, 422, 503, and 401 without a key', async () => {
     const { apiClient } = client();
     const { data } = await apiClient.post('/local-market/clusters/nearby', { zaloAccessToken: ACCESS, zaloLocationToken: 'zloc_mock_ehome3' });
     expect(data.map((c) => c.id)).toEqual(['cl_mock_ehome3']);
-    for (const key of ['distanceM', 'latitude', 'longitude']) expect(data[0]).not.toHaveProperty(key);
+    // The built route drops only `distanceM`; the cluster's own coordinates stay (E19-T12).
+    expect(data[0]).not.toHaveProperty('distanceM');
+    expect(data[0]).toMatchObject({ latitude: expect.any(Number), longitude: expect.any(Number) });
     await expect(fetchNearbyClusters(apiClient, { zaloAccessToken: ACCESS, zaloLocationToken: 'zloc_mock_far' })).resolves.toEqual([]);
     await expect(fetchNearbyClusters(apiClient, { zaloAccessToken: ' ', zaloLocationToken: 'x'.repeat(4097) })).rejects.toMatchObject({
       status: 400,
       errors: [{ field: 'zaloAccessToken' }, { field: 'zaloLocationToken' }],
     });
-    await expect(fetchNearbyClusters(apiClient, { zaloAccessToken: ACCESS, zaloLocationToken: 'zloc_mock_expired' })).rejects.toMatchObject({ status: 422, errors: [{ code: 'LOCATION_TOKEN_INVALID' }] });
+    await expect(fetchNearbyClusters(apiClient, { zaloAccessToken: ACCESS, zaloLocationToken: 'zloc_mock_expired' })).rejects.toMatchObject({ status: 422, errors: [{ code: 'VALIDATION_ERROR', reason: 'LOCATION_TOKEN_INVALID' }] });
     await expect(fetchNearbyClusters(apiClient, { zaloAccessToken: ACCESS, zaloLocationToken: 'zloc_unknown' })).rejects.toMatchObject({ status: 422 });
-    await expect(fetchNearbyClusters(apiClient, { zaloAccessToken: ACCESS, zaloLocationToken: 'zloc_mock_down' })).rejects.toMatchObject({ status: 503, errors: [{ code: 'LOCATION_UNAVAILABLE' }] });
+    await expect(fetchNearbyClusters(apiClient, { zaloAccessToken: ACCESS, zaloLocationToken: 'zloc_mock_down' })).rejects.toMatchObject({ status: 503, errors: [{ code: 'SERVICE_UNAVAILABLE', reason: 'LOCATION_UNAVAILABLE' }] });
     const keyless = await createStorefrontMockFetch()('/api/local-market/clusters/nearby', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

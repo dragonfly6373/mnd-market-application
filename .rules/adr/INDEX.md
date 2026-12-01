@@ -60,6 +60,8 @@ Market ADR numbers are local to this repository. Backend records are cited as "b
 | `MARKET-REQ-2026-12-01-invalid-phone-token-code.md` (R23) | ADR-012 D2 (`invalidPhoneToken`) | Pending: written 2026-12-01 under `/contracts/backend-requests/` |
 | `MARKET-REQ-2026-11-24-storefront-key-header.md` (R9) | ADR-003 D2 (key header; backend code reads only `Authorization: Bearer pk_…`) | Accepted: backend ADR-053 D1–D5 (2026-11-24): `X-API-Key` carries a publishable key, a person's bearer wins when both are sent, CORS allows `X-API-Key` and `X-Cart-Token` |
 
+**Correction note (2026-12-01, backend E19-T12 built):** ADR-013 D6 (provisional mock) and the E02-T15 wording "no coordinates" are overtaken: the built route returns each cluster's own latitude and longitude and drops only `distanceM`; the buyer's position is never returned. The `422` and `503` names are in `reason`, not `code`. The client ignores both, so no decision changes. ADR-013 is unchanged (E02-T34).
+
 **Correction note (2026-11-26, backend ADR-060 and ADR-061):**
 - **Backend ADR-060 D7.** Outside `pending_collection`, the payment instructions carry `qrPayload`, `payee` and `reference` as `null`. ADR-007 D6 would have treated such a response as malformed ("Chưa có thông tin chuyển khoản"). The client now reads it as its state, so a confirmed or cancelled order says so (a fix after E02-T07, 2026-11-26).
 - **Backend ADR-061.** It defers banking-app links with no task, and rejects third-party link services. ADR-009 D1, D3 and D4 therefore cannot be delivered until the backend's revisit condition (ADR-061 D4) is met, and E02-T19 is deferred. ADR-009 is unchanged.

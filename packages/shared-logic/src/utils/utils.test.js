@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDistance, formatMarketDateTime, formatVnd } from './format.js';
+import { formatDistance, formatMarketDateTime, formatVnd, variantOption } from './format.js';
 import { TimeSlotCode, getTimeSlot, toMarketTime } from './time-slot.js';
 
 const NBSP = ' ';
@@ -89,5 +89,24 @@ describe('formatMarketDateTime', () => {
 
   it('returns an empty string for anything that is not an instant', () => {
     for (const value of [null, undefined, '', 'yesterday', 1764000000000]) expect(formatMarketDateTime(value)).toBe('');
+  });
+});
+
+describe('variantOption (backend ADR-067 D4; user decision 2026-12-01)', () => {
+  it('shows a variant title that differs from the dish name', () => {
+    expect(variantOption('Cơm tấm sườn bì chả', ' Phần đặc biệt ')).toBe('Phần đặc biệt');
+    expect(variantOption('Cơm gà', 'Phần thường')).toBe('Phần thường');
+  });
+
+  it('hides one that only repeats the dish name, ignoring case, spaces and accents', () => {
+    expect(variantOption('Cơm gà xối mỡ', 'Cơm gà xối mỡ')).toBe('');
+    expect(variantOption('Cơm gà xối mỡ', '  com  GA xoi mo ')).toBe('');
+    expect(variantOption('Đậu hũ', 'dau hu')).toBe('');
+  });
+
+  it('is empty without a variant title', () => {
+    expect(variantOption('Cơm gà', null)).toBe('');
+    expect(variantOption('Cơm gà', '   ')).toBe('');
+    expect(variantOption(null, 'Phần thường')).toBe('Phần thường');
   });
 });

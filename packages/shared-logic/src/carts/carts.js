@@ -7,6 +7,9 @@
 // PROVISIONAL (approved, not built): `fulfillment` on that read (backend ADR-058, E07-T22, our R12), `null` until
 // then. toCart() is the only reader of that shape. Every amount shown comes from the latest read (D3); the
 // client sends variant IDs and quantities only, never a price.
+// PROVISIONAL (our R21, not answered): the built cart (backend E07-T19) refuses a line add or a quantity increase
+// for a stall that is not taking orders with `409 DOMAIN_CONFLICT`, its reason only in the message. Until a
+// `reason` arrives, a `409` without one is explained by reading the stall profile (explainStallConflict()).
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ErrorKind } from '@mnd-market/api-client';
@@ -14,7 +17,8 @@ import { useApiClient } from '../api/storefront-api.js';
 import { createQueryKeys } from '../query/query-keys.js';
 import { needsStallSwitchConfirmation, useCartStore } from '../stores/cart-store.js';
 import { SessionStatus, useSessionStore } from '../stores/session-store.js';
-import { fetchStall, stallKeys } from '../stalls/stalls.js';
+import { fetchStall, fetchStallByStore, stallKeys } from '../stalls/stalls.js';
+import { variantOption } from '../utils/format.js';
 
 export const cartKeys = createQueryKeys('cart');
 
@@ -46,17 +50,21 @@ export function toCart(raw) {
   const isVnd = raw.currencyCode === 'VND';
   const items = (Array.isArray(raw.items) ? raw.items : [])
     .filter((i) => nonEmpty(i?.id) && nonEmpty(i?.variantId) && quantity(i?.quantity) !== null)
-    .map((i) => ({
-      id: i.id,
-      productId: text(i.productId) || null,
-      variantId: i.variantId,
+    .map((i) => {
       // ADR-056 D2: `title` is the variant's title when it has one, so the dish name is `productTitle`.
-      title: text(i.productTitle) || text(i.title),
-      variantTitle: text(i.variantTitle),
-      imageUrl: /^https:\/\//.test(text(i.thumbnail)) ? text(i.thumbnail) : null,
-      quantity: quantity(i.quantity),
-      unitPrice: (i.currencyCode ?? raw.currencyCode) === 'VND' ? vnd(i.unitPrice) : null,
-    }));
+      const title = text(i.productTitle) || text(i.title);
+      return {
+        id: i.id,
+        productId: text(i.productId) || null,
+        variantId: i.variantId,
+        title,
+        // '' when the variant title only repeats the dish name (user decision 2026-12-01).
+        variantTitle: variantOption(title, i.variantTitle),
+        imageUrl: /^https:\/\//.test(text(i.thumbnail)) ? text(i.thumbnail) : null,
+        quantity: quantity(i.quantity),
+        unitPrice: (i.currencyCode ?? raw.currencyCode) === 'VND' ? vnd(i.unitPrice) : null,
+      };
+    });
   const totals = raw.totals && typeof raw.totals === 'object' ? raw.totals : {};
   const f = raw.fulfillment && typeof raw.fulfillment === 'object' ? raw.fulfillment : null;
   const mode = f && (f.mode === 'SELF_DELIVERY' || f.mode === 'PICKUP') ? f.mode : null;
@@ -93,6 +101,44 @@ async function refreshCart(queryClient, cartId) {
   const queryKey = cartKeys.detail(cartId);
   await queryClient.cancelQueries({ queryKey });
   await queryClient.invalidateQueries({ queryKey });
+}
+
+/** A stall that is not taking orders refused the cart change (backend ADR-047 D8; told apart per our R21). */
+export class StallNotOperatingError extends Error {
+  constructor(cause) {
+    super('The stall is not taking orders now', { cause });
+    this.name = 'StallNotOperatingError';
+    this.kind = ErrorKind.CONFLICT;
+  }
+}
+
+/** True for a refusal because the stall is not taking orders, by its reason (R21) or as explained here. */
+export const isStallNotOperating = (error) => error instanceof StallNotOperatingError || Boolean(error?.hasReason?.('stallNotOperating'));
+
+/**
+ * PROVISIONAL (our R21): the stall profile, read to explain a cart refusal that carries no reason. `closed` is true
+ * when the profile is `404` or says the stall is not operating now; `stall` is the profile when it was read.
+ * Any other failure leaves both unknown (`closed: false`, `stall: null`), so the caller keeps its own error.
+ * @param {() => Promise<object|null>} read
+ * @returns {Promise<{ closed: boolean, stall: object|null }>}
+ */
+export async function checkStall(read) {
+  try {
+    const stall = await read();
+    return { closed: stall ? !stall.operatingNow : false, stall };
+  } catch (error) {
+    return { closed: error?.kind === ErrorKind.NOT_FOUND, stall: null };
+  }
+}
+
+/** A `409` the backend sent without a reason: the built cart's refusals until our R21 is answered. */
+export const isUnexplainedConflict = (error) => error?.kind === ErrorKind.CONFLICT && !(error.errors ?? []).some((entry) => entry.reason);
+
+/** A cart change refused with an unexplained `409` → StallNotOperatingError when the stall is closed, else the error. */
+async function explainStallConflict(error, readStall) {
+  if (!isUnexplainedConflict(error)) return error;
+  const { closed } = await checkStall(readStall);
+  return closed ? new StallNotOperatingError(error) : error;
 }
 
 const tokenHeaders = (entry) => (entry?.guestToken ? { [CART_TOKEN_HEADER]: entry.guestToken } : undefined);
@@ -139,20 +185,33 @@ export async function openCart(apiClient, { stall, cluster }) {
 
 /** Adds a variant to the stall's cart; a cart this client lost is forgotten and replaced once. */
 export async function addToStallCart(apiClient, { stall, cluster, variantId, quantity = 1 }) {
+  const addLine = (entry) => apiClient.post(`${cartPath(entry.cartId)}/line-items`, { variantId, quantity }, { headers: tokenHeaders(entry) });
   let entry = await openCart(apiClient, { stall, cluster });
   try {
-    await apiClient.post(`${cartPath(entry.cartId)}/line-items`, { variantId, quantity }, { headers: tokenHeaders(entry) });
+    try {
+      await addLine(entry);
+    } catch (error) {
+      if (!lostCart(error)) throw error;
+      useCartStore.getState().forgetCart(stall.id);
+      entry = await openCart(apiClient, { stall, cluster });
+      await addLine(entry);
+    }
   } catch (error) {
-    if (!lostCart(error) || error.hasCode?.('stallNotOperating')) throw error;
-    useCartStore.getState().forgetCart(stall.id);
-    entry = await openCart(apiClient, { stall, cluster });
-    await apiClient.post(`${cartPath(entry.cartId)}/line-items`, { variantId, quantity }, { headers: tokenHeaders(entry) });
+    throw await explainStallConflict(error, () => fetchStall(apiClient, stall.id));
   }
   return entry;
 }
 
+/** Changes a line's quantity; an increase the stall refuses because it is not taking orders → StallNotOperatingError. */
 export async function setLineQuantity(apiClient, entry, lineItemId, quantity) {
-  await apiClient.patch(`${cartPath(entry.cartId)}/line-items/${encodeURIComponent(lineItemId)}`, { quantity }, { headers: tokenHeaders(entry) });
+  try {
+    await apiClient.patch(`${cartPath(entry.cartId)}/line-items/${encodeURIComponent(lineItemId)}`, { quantity }, { headers: tokenHeaders(entry) });
+  } catch (error) {
+    throw await explainStallConflict(error, async () => {
+      const cart = await fetchCart(apiClient, entry);
+      return cart?.storeId ? fetchStallByStore(apiClient, cart.storeId) : null;
+    });
+  }
 }
 
 export async function removeLine(apiClient, entry, lineItemId) {

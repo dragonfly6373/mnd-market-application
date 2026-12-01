@@ -8,7 +8,7 @@
 //   The JSON keys are documented by backend ADR-066 (the answer to R19; OMS SAD §14 "Response keys"), including
 //   `items[].productTitle` (D4, built by E08-T18). The address keys `address1` (block) and `address2` (unit)
 //   follow backend ADR-058 D3.
-// - PROVISIONAL (backend ADR-060, our R13; E07-T18 built, E08-T15 not built):
+// - Built (backend ADR-060, our R13; E07-T18 and E08-T15, compared with the built `OrderPaymentInstructions` in E02-T08):
 //   `GET /orders/{orderId}/payment-instructions` → `{ orderId, displayId, providerId, qrPayload, amount,
 //   reference, payee, state }` for a `vietqr_direct` order. Outside `pending_collection`, `qrPayload`, `payee`
 //   and `reference` are null (D7); `reference` is the display ID in digits (D4).
@@ -24,6 +24,7 @@ import { useApiClient } from '../api/storefront-api.js';
 import { createQueryKeys } from '../query/query-keys.js';
 import { SessionStatus, useSessionStore } from '../stores/session-store.js';
 import { stallByStoreKey, fetchStallByStore } from '../stalls/stalls.js';
+import { variantOption } from '../utils/format.js';
 
 export const orderKeys = createQueryKeys('order');
 /** The instructions are cached under their order, by order ID only. */
@@ -62,7 +63,8 @@ const fulfillmentModeOf = (raw) => {
 /**
  * One line → `{ title, variantTitle, quantity, unitPrice, subtotal }`; amounts are whole VND or null. Null without a
  * name or quantity. Backend ADR-066 D3, D4 (built by E08-T18): `title` is the variant title when there is one, so the
- * dish name is `productTitle`, falling back to `title`; `variantTitle` is the option (as the cart line, ADR-056 D2).
+ * dish name is `productTitle`, falling back to `title`; `variantTitle` is the option (as the cart line, ADR-056 D2),
+ * null when it only repeats the dish name (user decision 2026-12-01).
  */
 function toOrderLine(raw, isVnd) {
   const title = text(raw?.productTitle) || text(raw?.title);
@@ -70,7 +72,7 @@ function toOrderLine(raw, isVnd) {
   if (!title || count === null) return null;
   return {
     title,
-    variantTitle: text(raw.variantTitle) || null,
+    variantTitle: variantOption(title, raw.variantTitle) || null,
     quantity: count,
     unitPrice: isVnd ? vnd(raw.unitPrice) : null,
     subtotal: isVnd ? vnd(raw.subtotal) : null,
@@ -226,7 +228,7 @@ export function useOrderCacheReset() {
 }
 
 /**
- * PROVISIONAL (backend ADR-060): the instructions. While the collection awaits payment they need a payload, a
+ * The instructions (backend ADR-060, built by E08-T15). While the collection awaits payment they need a payload, a
  * reference and a whole-VND amount, or the result is null (not showable as received, ADR-007 D6). In any
  * other known state the backend withholds the payload, payee and reference (ADR-060 D7): the result then
  * carries the state only, with `qrPayload` null. The payload is kept exactly as sent: never trimmed, parsed,
@@ -278,7 +280,7 @@ export function useOrder(orderId) {
   });
 }
 
-/** PROVISIONAL (R13): the VietQR instructions of an order, only when `enabled` (a `vietqr_direct` order awaiting payment). */
+/** The VietQR instructions of an order, only when `enabled` (a `vietqr_direct` order awaiting payment). */
 export function usePaymentInstructions(orderId, { enabled = true } = {}) {
   const apiClient = useApiClient();
   const status = useSessionStore((s) => s.status);

@@ -4,7 +4,8 @@ import { createStorefrontApiClient } from '../api/storefront-api.js';
 import { createStorefrontMockFetch } from '../mocks/index.js';
 import { useCartStore } from '../stores/cart-store.js';
 import { useSessionStore } from '../stores/session-store.js';
-import { addToStallCart, claimGuestCarts, fetchCart, openCart, removeLine, setLineQuantity, toCart } from './carts.js';
+import { ApiRequestError } from '@mnd-market/api-client';
+import { StallNotOperatingError, addToStallCart, claimGuestCarts, fetchCart, isStallNotOperating, openCart, removeLine, setLineQuantity, toCart } from './carts.js';
 
 // ADR-005 against the cart mock (built routes and read, plus the provisional ADR-058 details and E07-T19 rule), at 12:30.
 const LUNCH = new Date('2026-11-23T12:30:00+07:00');
@@ -67,12 +68,39 @@ describe('guest cart (ADR-005 D1, D2, D3)', () => {
     expect(useCartStore.getState().entryFor(LUNCH_STALL.id)).toMatchObject({ cartId: 'cart_mock_1' });
   });
 
-  it('passes the stall rule refusal on and keeps the cart (E07-T19, provisional)', async () => {
-    const { apiClient } = client();
+  it('tells a closed stall from the built 409 by reading the stall, and keeps the cart (E07-T19; our R21, provisional)', async () => {
+    const { apiClient, requests } = client();
     const error = await addToStallCart(apiClient, { stall: MORNING_STALL, cluster: CLUSTER, variantId: 'var_mock_01_1' }).catch((e) => e);
+    expect(error).toBeInstanceOf(StallNotOperatingError);
     expect(error).toMatchObject({ kind: ErrorKind.CONFLICT });
-    expect(error.hasCode('stallNotOperating')).toBe(true);
+    // The built refusal is a generic DOMAIN_CONFLICT; the profile says the stall is not operating at 12:30.
+    expect(error.cause.hasCode('DOMAIN_CONFLICT')).toBe(true);
+    expect(isStallNotOperating(error)).toBe(true);
+    expect(requests().map((c) => `${c.method} ${c.url}`).slice(-2)).toEqual(['POST /api/carts/cart_mock_1/line-items', 'GET /api/local-market/stalls/stl_mock_morning']);
     expect(useCartStore.getState().entryFor(MORNING_STALL.id)).toMatchObject({ cartId: 'cart_mock_1' });
+  });
+
+  it('refuses a quantity increase once the stall closes, read by its store (E07-T19; our R21, provisional)', async () => {
+    let now = LUNCH;
+    const { apiClient } = client(() => now);
+    await addToStallCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER, variantId: 'var_mock_07_1' });
+    const entry = useCartStore.getState().entryFor(LUNCH_STALL.id);
+    const [line] = (await fetchCart(apiClient, entry)).items;
+    now = new Date('2026-11-23T14:30:00+07:00');
+    const error = await setLineQuantity(apiClient, entry, line.id, 2).catch((e) => e);
+    expect(isStallNotOperating(error)).toBe(true);
+  });
+
+  it('keeps a 409 that names its reason (R21) or that the open stall does not explain', async () => {
+    const named = new ApiRequestError({ status: 409, errors: [{ code: 'DOMAIN_CONFLICT', message: 'x', reason: 'stallNotOperating' }] });
+    expect(isStallNotOperating(named)).toBe(true);
+    // A completed cart at 12:30: the lunch stall is open, so the error stays the backend's.
+    const mock = createStorefrontMockFetch({ now: () => LUNCH });
+    const conflict = () => new Response(JSON.stringify({ data: null, meta: null, errors: [{ code: 'DOMAIN_CONFLICT', message: 'Completed carts cannot be changed' }] }), { status: 409, headers: { 'Content-Type': 'application/json' } });
+    const apiClient = createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl: async (url, init) => (String(url).endsWith('/line-items') ? conflict() : mock(url, init)) });
+    const error = await addToStallCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER, variantId: 'var_mock_07_1' }).catch((e) => e);
+    expect(error).toBeInstanceOf(ApiRequestError);
+    expect(isStallNotOperating(error)).toBe(false);
   });
 });
 

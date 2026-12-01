@@ -109,6 +109,20 @@ describe('errors', () => {
     expect(error.hasCode('SOME_CODE')).toBe(true);
   });
 
+  it('names a refusal by its code or by an additive reason (our R21), and drops a blank reason', async () => {
+    const errors = [{ code: 'DOMAIN_CONFLICT', message: 'The stall is not taking orders now', reason: 'stallNotOperating' }, { code: 'signInRequired', message: 'x', reason: '' }];
+    const { client } = setup({ response: respond(409, { data: null, meta: null, errors }) });
+    const error = await failure(client.get('/x'));
+    expect(error.errors).toEqual([
+      { code: 'DOMAIN_CONFLICT', message: 'The stall is not taking orders now', field: null, reason: 'stallNotOperating' },
+      { code: 'signInRequired', message: 'x', field: null },
+    ]);
+    expect(error.hasReason('stallNotOperating')).toBe(true);
+    expect(error.hasReason('signInRequired')).toBe(true);
+    expect(error.hasReason('cartCompleted')).toBe(false);
+    expect(error.hasCode('stallNotOperating')).toBe(false);
+  });
+
   it('splits validation errors into field and form errors', async () => {
     const errors = [
       { code: 'VALIDATION_ERROR', message: 'quantity: must be positive', field: 'lines[0].quantity' },

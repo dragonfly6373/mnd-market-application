@@ -24,7 +24,7 @@ export const MOCK_STALLS = Object.freeze([
   { id: 'stl_mock_lunch', storeId: 'st_mock_lunch', clusterId: 'cl_mock_ehome3', name: 'Cơm Nhà Lan', block: 'Block B', unit: 'Kiot 03', opens: '10:00', closes: '14:00', modes: ['SELF_DELIVERY'], dineIn: { available: false, seats: null }, deliveryNote: 'Giao đến sảnh block, nhận đơn từ 2 phần.' },
   { id: 'stl_mock_evening', storeId: 'st_mock_evening', clusterId: 'cl_mock_ehome3', name: 'Ăn Vặt Bé Na', block: 'Block A', unit: 'Kiot 07', opens: '14:00', closes: '23:30', modes: ['PICKUP'], zaloUserId: 'zl_mock_8841027', dineIn: { available: true, seats: null }, deliveryNote: 'Ghi chú đã lưu khi còn tự giao.' },
   { id: 'stl_mock_dessert', storeId: 'st_mock_dessert', clusterId: 'cl_mock_ehome3', name: 'Chè Cô Tư', block: 'Block C', unit: 'Kiot 02', opens: '15:00', closes: '22:00', modes: ['PICKUP', 'SELF_DELIVERY'] },
-  { id: 'stl_mock_sunview', storeId: 'st_mock_sunview', clusterId: 'cl_mock_sunview', name: 'Phở Đêm Tâm', block: 'Tháp S2', unit: 'Kiot 12', opens: '18:00', closes: '02:00', modes: ['PICKUP', 'SELF_DELIVERY'] },
+  { id: 'stl_mock_sunview', storeId: 'st_mock_sunview', clusterId: 'cl_mock_sunview', name: 'Phở Đêm Tâm', block: 'Tháp S2', unit: 'Kiot 12', opens: '17:00', closes: '23:30', modes: ['PICKUP', 'SELF_DELIVERY'] },
 ]);
 const STALLS = MOCK_STALLS;
 
@@ -67,13 +67,15 @@ const PRODUCTS = [
   ['p_mock_34', 'stl_mock_dessert', 'Sữa chua trái cây', 25000, 'cat_mock_snacks'],
 ].map(([productId, stallId, title, amount, categoryId], index) => ({ productId, stallId, title, amount, categoryId, createdOrder: index }));
 
-// Backend ADR-057 (R11, ADR-005 D4): each product's orderable variants. Most have one; two offer a choice.
+// Backend ADR-057 (R11, ADR-005 D4): each product's orderable variants. Most have one; two offer a choice. Every
+// variant title is non-blank (backend ADR-067 D4): a product's only variant repeats the product title here, as a
+// merchant may type it.
 const EXTRA_VARIANTS = {
   p_mock_03: [['Ly nhỏ', 20000], ['Ly lớn', 25000]],
   p_mock_06: [['Phần thường', 45000], ['Phần đặc biệt', 55000]],
 };
 for (const product of PRODUCTS) {
-  const choices = EXTRA_VARIANTS[product.productId] ?? [[null, product.amount]];
+  const choices = EXTRA_VARIANTS[product.productId] ?? [[product.title, product.amount]];
   product.variants = choices.map(([title, amount], i) => ({ id: `var_${product.productId.slice(2)}_${i + 1}`, title, price: { amount, currencyCode: 'VND' } }));
 }
 

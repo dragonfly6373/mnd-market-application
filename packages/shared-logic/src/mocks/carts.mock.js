@@ -3,14 +3,13 @@
 // buyer's session, line add/change/remove, the claim, and checkout preparation, reset, and completion with its
 // replay (E07-T20), and the read with `items`, `totals` and `paymentMethods` that `GET /carts/{cartId}`,
 // `GET /carts/current` and the claim return, a completed cart staying readable with `paymentMethods: []`, and
-// checkout refusing a provider the cart does not offer with `409` (Cart SAD §14; backend ADR-056, E07-T21). A
-// checkout `409` without a dedicated code is `DOMAIN_CONFLICT` with the reason only in the message, as the built
-// `CartCheckoutService` sends it. PROVISIONAL parts (approved, not built):
-// - `PUT /carts/{cartId}/fulfillment`, `fulfillment` on the read, a stall cart's totals incomplete with
-//   `fulfillment_missing` until it is set, `409 fulfillmentModeUnavailable` at checkout, and the claim merge
-//   (backend ADR-058, E07-T22);
-// - the stall rules of backend E07-T19: `409 stallNotOperating` on add and at checkout, `403
-//   signInRequired` for a guest cart at checkout, and only `cod` and `vietqr_direct`.
+// checkout refusing a provider the cart does not offer with `409` (Cart SAD §14; backend ADR-056, E07-T21);
+// `PUT /carts/{cartId}/fulfillment`, `fulfillment` on the read, a stall cart's totals incomplete with
+// `fulfillment_missing` until it is set, a mode the stall no longer offers refused at checkout, and the claim
+// merge (backend ADR-058, E07-T22); the stall rules of backend E07-T19: a stall not taking orders refused on add,
+// on a quantity increase, and at checkout preparation and completion, a guest cart refused at checkout, and only
+// `cod` and `vietqr_direct`. As the built backend sends them (our R21 is not answered), a guest cart at checkout is
+// `403 VALIDATION_ERROR`, and every cart `409` is `DOMAIN_CONFLICT`, with the reason only in the message.
 // State lives in the closure of each createStorefrontMockFetch() call. Fictional data only.
 import { toMarketTime } from '../utils/time-slot.js';
 import { MOCK_STALLS, MOCK_VARIANTS, isOpen } from './listings.mock.js';
@@ -74,7 +73,7 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
     const cart = carts.get(params.cartId);
     if (!cart) return { error: failure(404, 'NOT_FOUND', 'Cart was not found') };
     if (cart.token ? headers.get('X-Cart-Token') !== cart.token : !bearer(headers)) return { error: failure(404, 'NOT_FOUND', 'Cart was not found') };
-    if (cart.completedAt && !read) return { error: failure(409, 'cartCompleted', 'Cart is completed') };
+    if (cart.completedAt && !read) return { error: failure(409, 'DOMAIN_CONFLICT', 'Completed carts cannot be changed') };
     return { cart };
   };
 
@@ -127,12 +126,12 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       if (!isId(providerId)) return fieldFailure({ providerId: 'must not be blank' });
       // Cart SAD §14 (E07-T21): a provider outside the cart's `paymentMethods` is refused (logged providerNotOffered).
       if (!paymentMethods.includes(providerId)) return failure(409, 'DOMAIN_CONFLICT', 'The payment provider is not offered for this cart');
-      if (cart.token) return failure(403, 'signInRequired', 'Sign in to check out a stall cart');
+      if (cart.token) return failure(403, 'VALIDATION_ERROR', 'Sign in to check out from this stall');
       const stall = MOCK_STALLS.find((s) => s.storeId === cart.storeId);
-      if (!isOpen(stall, toMarketTime(now()))) return failure(409, 'stallNotOperating', 'The stall is not operating now');
+      if (!isOpen(stall, toMarketTime(now()))) return failure(409, 'DOMAIN_CONFLICT', 'The stall is not taking orders now (closed)');
       const t = totals(cart);
       if (!t.totalsComplete) return failure(409, 'DOMAIN_CONFLICT', `Cart totals are incomplete: ${t.incompleteReasons.join(', ')}`);
-      if (!stall.modes.includes(cart.fulfillment.mode)) return failure(409, 'fulfillmentModeUnavailable', 'The stall no longer offers this fulfillment mode');
+      if (!stall.modes.includes(cart.fulfillment.mode)) return failure(409, 'DOMAIN_CONFLICT', 'The stall no longer offers this fulfillment mode; choose another one');
       if (cart.attempt && (cart.attempt.providerId !== providerId || cart.attempt.total !== t.total)) return failure(409, 'DOMAIN_CONFLICT', 'The checkout attempt no longer matches');
       sequence += 1;
       cart.attempt ??= { providerId, total: t.total, sessionId: `ps_mock_${sequence}` };
@@ -150,8 +149,13 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       if (!cart || (cart.token ? headers.get('X-Cart-Token') !== cart.token : !bearer(headers))) return failure(404, 'NOT_FOUND', 'Cart was not found');
       const result = (replayed) => ({ body: envelope({ cartId: cart.id, orderId: cart.orderId, operationId: cart.orderId, orderStatus: 'pending', currencyCode: 'VND', replayed }) });
       if (cart.orderId) return result(true);
-      if (!cart.attempt) return failure(409, 'notPrepared', 'Checkout is not prepared');
+      if (!cart.attempt) return failure(409, 'DOMAIN_CONFLICT', 'Checkout is not prepared');
       if (body?.sessionId !== cart.attempt.sessionId) return failure(404, 'sessionNotInCheckout', 'Payment session not found');
+      // Backend E07-T19, ADR-058 D7: checked again at completion.
+      if (cart.token) return failure(403, 'VALIDATION_ERROR', 'Sign in to check out from this stall');
+      const stall = MOCK_STALLS.find((s) => s.storeId === cart.storeId);
+      if (!isOpen(stall, toMarketTime(now()))) return failure(409, 'DOMAIN_CONFLICT', 'The stall is not taking orders now (closed)');
+      if (!stall.modes.includes(cart.fulfillment.mode)) return failure(409, 'DOMAIN_CONFLICT', 'The stall no longer offers this fulfillment mode; choose another one');
       cart.orderId = `order_mock_${cart.id.slice(10)}`;
       cart.completedAt = new Date(0).toISOString();
       orders?.record({
@@ -162,6 +166,7 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
         fulfillmentMode: cart.fulfillment.mode === 'PICKUP' ? 'PICKUP' : 'DELIVERY',
         lines: cart.lines.map(({ variantId, quantity }) => ({ variantId, quantity })),
         address: cart.fulfillment.address,
+        note: cart.fulfillment.note,
       });
       return result(false);
     }),
@@ -174,7 +179,7 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       const stall = MOCK_STALLS.find((s) => s.id === variant.stallId);
       if (stall.storeId !== cart.storeId) return failure(400, 'VALIDATION', 'The variant is not sold by this cart’s store');
       // PROVISIONAL: backend E07-T19's rule (Cart SAD §12).
-      if (!isOpen(stall, toMarketTime(now()))) return failure(409, 'stallNotOperating', 'The stall is not operating now');
+      if (!isOpen(stall, toMarketTime(now()))) return failure(409, 'DOMAIN_CONFLICT', 'The stall is not taking orders now (closed)');
       const existing = cart.lines.find((l) => l.variantId === variantId);
       if (existing) existing.quantity += quantity;
       else cart.lines.push({ id: `li_mock_${cart.id.slice(10)}_${cart.lines.length + 1}_${variantId}`, variantId, quantity });
@@ -187,6 +192,9 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       const quantity = request.body?.quantity;
       if (!target) return failure(404, 'NOT_FOUND', 'Line item was not found');
       if (!Number.isSafeInteger(quantity) || quantity < 1) return failure(400, 'VALIDATION', 'quantity must be positive');
+      // Backend E07-T19 (`CartStallRules.requireOperatingForLine`): an increase needs the stall to be taking orders.
+      const stall = MOCK_STALLS.find((s) => s.storeId === cart.storeId);
+      if (quantity > target.quantity && stall && !isOpen(stall, toMarketTime(now()))) return failure(409, 'DOMAIN_CONFLICT', 'The stall is not taking orders now (closed)');
       target.quantity = quantity;
       return { body: envelope(line(cart, target)) };
     }),

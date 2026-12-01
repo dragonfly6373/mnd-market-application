@@ -55,6 +55,17 @@ describe('the order lines of the mock, as the built backend sends them (backend 
     expect(data.items).toEqual([expect.objectContaining({ title: 'Phần đặc biệt', productTitle: 'Cơm tấm sườn bì chả', variantTitle: 'Phần đặc biệt' })]);
     expect((await fetchOrder(apiClient, orderId)).lines).toEqual([{ title: 'Cơm tấm sườn bì chả', variantTitle: 'Phần đặc biệt', quantity: 2, unitPrice: 55000, subtotal: 110000 }]);
   });
+
+  it('hides a dish’s only variant when its title repeats the dish name (backend ADR-067 D4; user decision 2026-12-01)', async () => {
+    const { apiClient } = client();
+    const orderId = await orderWith(apiClient, 'cod', 'var_mock_07_1');
+    const { data } = await apiClient.get(`/me/orders/${orderId}`);
+    // The built backend never sends a blank variant title; the mock's only variant repeats the dish name.
+    expect(data.items).toEqual([expect.objectContaining({ title: 'Cơm gà xối mỡ', productTitle: 'Cơm gà xối mỡ', variantTitle: 'Cơm gà xối mỡ' })]);
+    expect((await fetchOrder(apiClient, orderId)).lines).toEqual([expect.objectContaining({ title: 'Cơm gà xối mỡ', variantTitle: null })]);
+    const differs = toOrder({ id: 'o1', totals: { currencyCode: 'VND' }, items: [{ productTitle: 'Cơm gà', title: 'Phần thường', variantTitle: 'Phần thường', quantity: 1 }] });
+    expect(differs.lines[0].variantTitle).toBe('Phần thường');
+  });
 });
 
 describe('the order and its instructions (mock)', () => {

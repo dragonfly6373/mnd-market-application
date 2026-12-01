@@ -50,3 +50,17 @@ export function formatMarketDateTime(instant) {
   const part = Object.fromEntries(marketTime.formatToParts(time).map(({ type, value }) => [type, value]));
   return `${part.hour}:${part.minute} ${part.day}/${part.month}/${part.year}`;
 }
+
+/** Case-, space- and accent-folded text for comparing names (`đ` → `d`). */
+const foldName = (value) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * The variant title to show under a dish on a cart or order line, or '' when there is none or it only repeats the
+ * dish name. The backend always sends a variant title the merchant typed, even for a dish's only variant (backend
+ * ADR-067 D4); a repeat is hidden (user decision 2026-12-01, E02-T08).
+ */
+export function variantOption(dishTitle, variantTitle) {
+  const option = typeof variantTitle === 'string' ? variantTitle.trim() : '';
+  if (!option) return '';
+  return typeof dishTitle === 'string' && foldName(option) === foldName(dishTitle) ? '' : option;
+}

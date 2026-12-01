@@ -54,6 +54,8 @@ export {
   useAddToCart,
   useCartLineActions,
   useGuestCartClaim,
+  StallNotOperatingError,
+  isStallNotOperating,
 } from './carts/carts.js';
 export {
   PaymentMethod,
@@ -92,7 +94,7 @@ export {
   paymentViewFor,
 } from './orders/orders.js';
 export { useHomeDiscovery, readDiscoveryParams, writeDiscoveryParams, ALL_CATEGORIES } from './listings/use-home-discovery.js';
-export { formatVnd, formatDistance, formatMarketDateTime } from './utils/format.js';
+export { formatVnd, formatDistance, formatMarketDateTime, variantOption } from './utils/format.js';
 export { getTimeSlot, toMarketTime, TimeSlotCode, MARKET_TIME_ZONE } from './utils/time-slot.js';
 export {
   createStorefrontApiClient,

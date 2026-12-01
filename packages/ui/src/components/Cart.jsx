@@ -1,7 +1,7 @@
 // Cart building blocks (Storefront SAD §4 J4, §6; ADR-001 D5, D6; ADR-005). Presentational: the apps own the
 // queries and mutations (shared-logic useCart, useAddToCart, useCartLineActions) and pass values and
 // callbacks in. Every amount comes from the latest backend read; nothing here adds prices up.
-import { formatVnd } from '@mnd-market/shared-logic';
+import { formatVnd, isStallNotOperating } from '@mnd-market/shared-logic';
 import { useId, useState } from 'react';
 import { Icon } from './Icon.jsx';
 import { EmptyState, ErrorState, LoadingState, errorCopy } from './states.jsx';
@@ -17,9 +17,9 @@ export function stallSwitchConfirmOptions({ currentStallName, targetStallName })
   };
 }
 
-/** Cart refusals by code first (backend E07-T19), then by error kind. */
+/** Cart refusals by reason first (backend E07-T19; our R21), then by error kind. */
 export function cartErrorCopy(error) {
-  if (error?.hasCode?.('stallNotOperating')) {
+  if (isStallNotOperating(error)) {
     return { title: 'Gian hàng chưa mở bán', description: 'Bạn có thể đặt món trong giờ mở cửa của gian hàng.', retry: false };
   }
   return errorCopy(error);

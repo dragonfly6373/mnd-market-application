@@ -4,7 +4,9 @@
 //   first, `page` from 0, `limit` 1–50 (else `400`), `404` for an unknown order. The mock has one buyer, so
 //   every order is the caller's. The address carries `address1` = block and `address2` = unit (backend
 //   ADR-058 D3), plus a fictional name and phone that the storefront must never read.
-// - PROVISIONAL `GET /orders/{orderId}/payment-instructions` (backend ADR-060, our R13; E08-T15 not built):
+//   The detail's `fulfillment` carries the buyer's `note` (`null` when absent; backend E08-T17), which the
+//   storefront does not read; the list row's `fulfillment` is `{mode, state}` only.
+// - `GET /orders/{orderId}/payment-instructions` mirrors the BUILT backend (E08-T15, backend ADR-060, our R13):
 //   `{ orderId, displayId, providerId, qrPayload, amount, reference, payee, state }` for a `vietqr_direct` order,
 //   `404` for any other provider; outside `pending_collection`, `qrPayload`, `payee` and `reference` are null.
 // Orders come from the cart mock's completion (see carts.mock.js), plus seeded orders in settled states.
@@ -80,7 +82,7 @@ function pastOrder(i) {
 export function createOrderBook({ history = 22 } = {}) {
   const orders = new Map();
   let displaySequence = 1040;
-  const record = ({ id, storeId, providerId, total, fulfillmentMode, paymentState = 'pending_collection', buyerStatus = 'awaiting_payment_confirmation', displayId, lines = [], address = null }) => {
+  const record = ({ id, storeId, providerId, total, fulfillmentMode, paymentState = 'pending_collection', buyerStatus = 'awaiting_payment_confirmation', displayId, lines = [], address = null, note = null }) => {
     displaySequence += 1;
     const order = {
       id,
@@ -93,6 +95,7 @@ export function createOrderBook({ history = 22 } = {}) {
       buyerStatus,
       lines,
       address: fulfillmentMode === 'DELIVERY' ? address : null,
+      note,
       createdAt: new Date(PLACED_FROM + (displaySequence - 1040) * MINUTE).toISOString(),
     };
     orders.set(id, order);
@@ -141,6 +144,7 @@ const detail = (o) => ({
   totals: { currencyCode: 'VND', total: o.total, merchandiseSubtotal: o.total, merchandiseDiscount: 0, merchandiseTax: 0, shippingSubtotal: 0, shippingDiscount: 0, shippingTax: 0, creditTotal: 0 },
   items: o.lines.map(toLine),
   ...footer(o),
+  fulfillment: { ...footer(o).fulfillment, note: o.note ?? null },
   deliveryAddress: o.address
     ? { firstName: 'Mẫu', lastName: 'Nguyễn', company: null, address1: o.address.block, address2: o.address.unit, city: null, province: null, countryCode: 'vn', postalCode: null, phone: '+84900000000' }
     : null,
@@ -171,7 +175,7 @@ export function orderRoutes({ book }) {
       const { order, error } = find(request);
       return error ?? { body: envelope(detail(order)) };
     },
-    // PROVISIONAL (R13).
+    // Built (E08-T15).
     'GET /orders/:orderId/payment-instructions': (request) => {
       const { order, error } = find(request);
       if (error) return error;

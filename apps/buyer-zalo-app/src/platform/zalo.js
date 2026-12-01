@@ -1,5 +1,5 @@
 // Zalo platform bindings (Storefront SAD §2, §3). Everything that depends on running inside Zalo lives here.
-import { getAccessToken, getPhoneNumber, nativeStorage, openChat, saveImageToGallery } from 'zmp-sdk/apis';
+import { getAccessToken, getLocation, getPhoneNumber, nativeStorage, openChat, saveImageToGallery } from 'zmp-sdk/apis';
 
 // The Zalo environments, besides a production build, that serve the app under /zapps/<APP_ID>
 // (the same rule as zmp-ui's ZMPRouter, which this app does not use: ADR-001 D12).
@@ -34,6 +34,27 @@ export function selectStorage(native = nativeStorage) {
   }
 }
 
+// zmp-sdk's code for a declined permission prompt (its RESPONSE_CODE.USER_DENIED; the native -1 of GET_LOCATION
+// is mapped to it). Zalo remembers the answer, so asking again fails at once.
+const USER_DENIED = -2002;
+
+/**
+ * A location token for the nearby clusters (ADR-054; Zalo reference §3A), asked only after the buyer taps.
+ * Resolves to the token, or null when Zalo gives none (it returns "" outside the Zalo app and in its development
+ * environment). Rejects with `{ denied: true }` when the buyer declines, and with Zalo's error otherwise. The
+ * token is passed straight on and never kept or logged.
+ */
+export async function readLocationToken(getLocationImpl = getLocation) {
+  let result;
+  try {
+    result = await getLocationImpl();
+  } catch (error) {
+    if (error?.code === USER_DENIED) throw { denied: true };
+    throw error;
+  }
+  return typeof result?.token === 'string' && result.token !== '' ? result.token : null;
+}
+
 const dataUrlOf = (blob) =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -51,7 +72,8 @@ const dataUrlOf = (blob) =>
  *   through ZMP");
  * - `openChat(zaloUserId, message)`: a 1-on-1 chat with a stall's seller (ADR-003 D6; Zalo reference §4). The
  *   app-scoped ID is passed straight on and never kept or logged; an empty message is left out. Rejects outside
- *   Zalo.
+ *   Zalo;
+ * - `getLocationToken()`: see readLocationToken(), for shared-logic's locateNearbyClusters() (E02-T15).
  */
 export const zaloBinding = Object.freeze({
   getAccessToken: () => getAccessToken(),
@@ -65,4 +87,5 @@ export const zaloBinding = Object.freeze({
   async openChat(zaloUserId, message = '') {
     await openChat({ type: 'user', id: zaloUserId, ...(message ? { message } : {}) });
   },
+  getLocationToken: () => readLocationToken(),
 });

@@ -77,7 +77,27 @@ describe('ClusterPicker', () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
-  it('has no location controls when the app passes none (the Mini App until R7), and shows a notice', () => {
+  it.each([
+    [LocationStatus.IDLE, true],
+    [LocationStatus.LOCATING, true],
+    [LocationStatus.UNAVAILABLE, true],
+    [LocationStatus.DENIED, false],
+    [LocationStatus.ON, false],
+  ])('location %s: shows the purpose line (Mini App, E02-T15) only while the buyer can ask: %s', async (status, shown) => {
+    const purpose = 'Chia sẻ vị trí để xem các chợ gần bạn trước.';
+    const { container } = renderPicker({ location: { status, onRequest: vi.fn(), onShowAll: vi.fn(), purpose } });
+    expect(container.querySelector('.location-panel__purpose')?.textContent ?? null).toBe(shown ? purpose : null);
+    // Not part of the live status, so it is read once, not announced on every change.
+    expect(container.querySelector('.location-panel__message').textContent).not.toContain(purpose);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('shows no purpose line when the app passes none (the web)', () => {
+    const { container } = renderPicker({ location: { status: LocationStatus.IDLE, onRequest: vi.fn(), onShowAll: vi.fn() } });
+    expect(container.querySelector('.location-panel__purpose')).toBeNull();
+  });
+
+  it('has no location controls when the app passes none, and shows a notice', () => {
     const { container } = renderPicker({ notice: 'Chợ Ehome 3 không còn hoạt động. Vui lòng chọn chợ khác.' });
     expect(container.querySelector('.location-panel')).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('Chợ Ehome 3 không còn hoạt động. Vui lòng chọn chợ khác.');

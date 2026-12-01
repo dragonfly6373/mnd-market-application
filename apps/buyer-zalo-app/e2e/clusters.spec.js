@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 import { axeViolations, horizontalOverflow, serveMockApi } from './checks.js';
 import { APP_ID, ORIGIN, serveMiniApp } from './zalo-host.js';
 
-// The cluster picker (E02-T01) in the emulated Zalo host, with /api answered by the provisional mock.
-// By name only, until the backend accepts a Zalo location token (R7).
+// The cluster picker (E02-T01) in the emulated Zalo host, with /api answered by the provisional mock, on the
+// real zmp-sdk build. Nearest first from a Zalo location token (E02-T15) is in clusters-nearby.spec.js.
 const BASE = `${ORIGIN}/zapps/${APP_ID}`;
 
 test.beforeEach(async ({ page }, testInfo) => {
@@ -31,7 +31,7 @@ test('picker by name; the choice survives a restart through the storage fallback
   await expect(page.getByRole('heading', { level: 1, name: 'Chọn chợ của bạn' })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(`/zapps/${APP_ID}/clusters`);
   await expect.poll(() => clusterNames(page)).toEqual(['Cityland Park Hills', 'Ehome 3', 'Ehome 5', 'Sunview Town']);
-  await expect(page.getByRole('button', { name: 'Dùng vị trí của tôi' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Dùng vị trí của tôi' })).toBeVisible();
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   expect(await axeViolations(page)).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('picker.png'), fullPage: true });
@@ -61,4 +61,12 @@ test('a stored cluster the backend no longer returns is cleared, with a notice',
   );
   await page.goto(`${BASE}/`);
   await expect(page.getByText('Chợ Ehome 5 không còn hoạt động. Vui lòng chọn chợ khác.')).toBeVisible();
+});
+
+test('with the real zmp-sdk outside the Zalo app, a tap ends with the list by name and sends nothing', async ({ page }, testInfo) => {
+  await page.goto(`${BASE}/clusters`);
+  await page.getByRole('button', { name: 'Dùng vị trí của tôi' }).click();
+  await expect(page.getByText('Chưa lấy được vị trí lúc này. Danh sách được xếp theo tên.')).toBeVisible({ timeout: 10000 });
+  await expect.poll(() => clusterNames(page)).toEqual(['Cityland Park Hills', 'Ehome 3', 'Ehome 5', 'Sunview Town']);
+  expect(testInfo.api.filter((call) => call.path.endsWith('/nearby'))).toEqual([]);
 });

@@ -1,6 +1,7 @@
 // Cluster picker body (Storefront SAD §4 J1, E02-T01). Presentational: the app renders the page heading
-// and passes the cluster query result, the selection, and, on the web only, the location controls. The
-// Mini App passes no `location` until the backend accepts a Zalo location token (request R7).
+// and passes the cluster query result, the selection, and the location controls: browser geolocation on the
+// web (E02-T01), a Zalo location token in the Mini App (E02-T15), which also passes a `purpose` line, shown
+// before the buyer asks, as Zalo's review requires.
 import { formatDistance } from '@mnd-market/shared-logic';
 import { Icon } from './Icon.jsx';
 import { EmptyState, ErrorState, LoadingState } from './states.jsx';
@@ -50,10 +51,11 @@ export function ClusterList({ clusters, selectedId, onSelect }) {
   );
 }
 
-function LocationPanel({ status, onRequest, onShowAll }) {
+function LocationPanel({ status, onRequest, onShowAll, purpose = null }) {
   const canRequest = status === LocationStatus.IDLE || status === LocationStatus.UNAVAILABLE || status === LocationStatus.LOCATING;
   return (
     <div className="location-panel">
+      {purpose && canRequest && <p className="location-panel__purpose">{purpose}</p>}
       {/* Always rendered, so a change of status is announced. */}
       <p className="location-panel__message" role="status">
         {LOCATION_MESSAGE[status] ?? ''}
@@ -82,7 +84,7 @@ function LocationPanel({ status, onRequest, onShowAll }) {
  * @param {string|null} [props.selectedId]
  * @param {(cluster: object) => void} props.onSelect
  * @param {string|null} [props.notice] shown once above the list, e.g. a cluster that was removed
- * @param {{ status: string, onRequest: () => void, onShowAll: () => void }} [props.location] web only
+ * @param {{ status: string, onRequest: () => void, onShowAll: () => void, purpose?: string }} [props.location]
  */
 export function ClusterPicker({ clusters, isLoading, error, onRetry, selectedId = null, onSelect, notice = null, location }) {
   const located = location?.status === LocationStatus.ON;

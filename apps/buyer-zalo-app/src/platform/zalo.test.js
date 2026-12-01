@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { miniAppBasename, selectStorage } from './zalo.js';
+import { miniAppBasename, readLocationToken, selectStorage } from './zalo.js';
 
 describe('miniAppBasename', () => {
   it('serves a production build under /zapps/<APP_ID>', () => {
@@ -37,5 +37,19 @@ describe('selectStorage', () => {
 
   it('falls back with the real zmp-sdk outside Zalo (jsdom)', () => {
     expect(selectStorage()).toBeUndefined();
+  });
+});
+
+describe('readLocationToken (E02-T15)', () => {
+  it('returns the token, or null when Zalo gives an empty one (outside the Zalo app, its development environment)', async () => {
+    await expect(readLocationToken(async () => ({ token: 'zloc_1' }))).resolves.toBe('zloc_1');
+    await expect(readLocationToken(async () => ({ token: '' }))).resolves.toBeNull();
+    await expect(readLocationToken(async () => ({}))).resolves.toBeNull();
+  });
+
+  it('marks a declined prompt as denied, and passes any other Zalo error on', async () => {
+    await expect(readLocationToken(async () => Promise.reject(Object.assign(new Error('User denied'), { code: -2002 })))).rejects.toEqual({ denied: true });
+    const limit = Object.assign(new Error('Request limit exceeded'), { code: -1409 });
+    await expect(readLocationToken(async () => Promise.reject(limit))).rejects.toBe(limit);
   });
 });

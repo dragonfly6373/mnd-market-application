@@ -1,6 +1,6 @@
 # Master Roadmap
 
-**Last Updated:** 2026-12-01 (third backend recheck: E08-T15, E08-T17, E19-T05 built; E02-T25 not started; R20, R21 unprocessed; E02-T08 activated, then parked as blocked on the mnd-dev backend rebuild); 2026-11-27 (R19 sent; E02-T10 approved; E02-T23 approved, ADR-011 approved; E02-T09 approved, ADR-012 approved, R20 sent; E02-T29 approved; backend recheck: R18 answered by backend ADR-067, R19 by backend ADR-066 with E08-T18 built, R20 not yet processed; backend E07-T18, E19-T14, E19-T15, E19-T16 built; E02-T30 added by the user and approved; second recheck: backend E07-T19 and E07-T22 built, E08-T17 activated in the backend but not built, E08-T15 and E02-T25 not started, R20 still unprocessed, R21 sent).
+**Last Updated:** 2026-12-01 (E02-T15 approved, ADR-013 approved, on a provisional mock of `POST /local-market/clusters/nearby`; third backend recheck: E08-T15, E08-T17, E19-T05 built; E02-T25 not started; R20, R21 unprocessed; E02-T08 activated, then parked as blocked on the mnd-dev backend rebuild); 2026-11-27 (R19 sent; E02-T10 approved; E02-T23 approved, ADR-011 approved; E02-T09 approved, ADR-012 approved, R20 sent; E02-T29 approved; backend recheck: R18 answered by backend ADR-067, R19 by backend ADR-066 with E08-T18 built, R20 not yet processed; backend E07-T18, E19-T14, E19-T15, E19-T16 built; E02-T30 added by the user and approved; second recheck: backend E07-T19 and E07-T22 built, E08-T17 activated in the backend but not built, E08-T15 and E02-T25 not started, R20 still unprocessed, R21 sent).
 
 ## Epic Index
 

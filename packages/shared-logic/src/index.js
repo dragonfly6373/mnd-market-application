@@ -22,6 +22,12 @@ export {
   fetchCluster,
   toClusterSummary,
   toLocationQuery,
+  fetchNearbyClusters,
+  locateNearbyClusters,
+  useNearbyClusters,
+  NearbyFailure,
+  NearbyClustersError,
+  NEARBY_TIMEOUT_MS,
 } from './clusters/clusters.js';
 export {
   listingKeys,

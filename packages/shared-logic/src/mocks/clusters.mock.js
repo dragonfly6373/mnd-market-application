@@ -2,7 +2,8 @@
 // approved 2026-11-26). A cluster has the built fields `{ id, code, name, province, district, ward,
 // addressLine, latitude, longitude, coverageRadiusM, salesChannelId, regionId }`, plus `distanceM` when
 // located; the detail adds `adjacent` (the other clusters within its radius plus 2 km, no distance). See
-// clusters/clusters.js.
+// clusters/clusters.js. PROVISIONAL: `POST /local-market/clusters/nearby` (backend ADR-054; E02-T28 and
+// E19-T12 not built), for the Mini App (E02-T15).
 // Development only: reached through `@mnd-market/shared-logic/mocks` when VITE_USE_MOCKS=true.
 // Fictional clusters; the coordinates are public places, not anyone's address.
 
@@ -26,6 +27,32 @@ function distanceM(lat1, lng1, lat2, lng2) {
   return Math.round(6371000 * 2 * Math.asin(Math.sqrt(a)));
 }
 
+/** The clusters whose coverage includes the point, nearest first, each with its `distanceM`. */
+function coveringClusters(clusters, lat, lng) {
+  return clusters
+    .map((c) => ({ ...c, distanceM: distanceM(lat, lng, c.latitude, c.longitude) }))
+    .filter((c) => c.distanceM <= c.coverageRadiusM)
+    .sort((a, b) => a.distanceM - b.distanceM);
+}
+
+/**
+ * PROVISIONAL until backend E19-T12 (ADR-054, accepted, not built): what the backend's Zalo conversion
+ * (E02-T28) would answer for each fictional location token. A token is single-use in Zalo; the mock does not
+ * track that, so tests can repeat a token. An unknown token is refused, as Zalo would refuse it.
+ */
+export const MOCK_ZALO_LOCATIONS = Object.freeze({
+  // A public place inside Ehome 3's coverage.
+  zloc_mock_ehome3: { lat: 10.7446, lng: 106.6139 },
+  // Central Hà Nội: no mock cluster covers it.
+  zloc_mock_far: { lat: 21.0285, lng: 105.8542 },
+  zloc_mock_expired: 'invalid',
+  zloc_mock_down: 'unavailable',
+});
+
+const NEARBY_FIELDS = ['zaloAccessToken', 'zaloLocationToken'];
+// ADR-054 D1: the nearby list carries no distance and no coordinates.
+const NEARBY_HIDDEN = new Set(['distanceM', 'latitude', 'longitude']);
+
 // Like the backend (ADR-048 D2), cluster routes need the storefront key.
 const withKey = (handler) => (request) =>
   /^pk_\S+$/.test(request.headers.get('X-API-Key') ?? '') ? handler(request) : failure(401, 'UNAUTHORIZED', 'A publishable key is required');
@@ -40,11 +67,21 @@ export function clusterRoutes({ clusters = MOCK_CLUSTERS } = {}) {
       const lat = query.has('lat') && query.has('lng') ? Number(query.get('lat')) : NaN;
       const lng = query.has('lat') && query.has('lng') ? Number(query.get('lng')) : NaN;
       if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return failure(400, 'VALIDATION', 'lat and lng must be given together, in range');
-      const covering = clusters
-        .map((c) => ({ ...c, distanceM: distanceM(lat, lng, c.latitude, c.longitude) }))
-        .filter((c) => c.distanceM <= c.coverageRadiusM)
-        .sort((a, b) => a.distanceM - b.distanceM);
-      return { body: envelope(covering) };
+      return { body: envelope(coveringClusters(clusters, lat, lng)) };
+    }),
+    // ADR-054 D1, D5: both tokens in the body; the `?lat=&lng=` list without distance or coordinates.
+    'POST /local-market/clusters/nearby': withKey(({ body }) => {
+      const invalid = NEARBY_FIELDS.filter((field) => typeof body?.[field] !== 'string' || body[field].trim() === '' || body[field].length > 4096);
+      if (invalid.length > 0) {
+        return { status: 400, body: { data: null, meta: null, errors: invalid.map((field) => ({ code: 'VALIDATION', message: 'must be a non-blank string of at most 4096 characters', field })) } };
+      }
+      const location = Object.hasOwn(MOCK_ZALO_LOCATIONS, body.zaloLocationToken) ? MOCK_ZALO_LOCATIONS[body.zaloLocationToken] : 'invalid';
+      if (location === 'unavailable') return failure(503, 'LOCATION_UNAVAILABLE', 'The location service is unavailable');
+      if (location === 'invalid') return failure(422, 'LOCATION_TOKEN_INVALID', 'The location token was refused');
+      const nearby = coveringClusters(clusters, location.lat, location.lng).map((cluster) =>
+        Object.fromEntries(Object.entries(cluster).filter(([key]) => !NEARBY_HIDDEN.has(key))),
+      );
+      return { body: envelope(nearby) };
     }),
     'GET /local-market/clusters/:clusterId': withKey(({ params }) => {
       const cluster = clusters.find((c) => c.id === params.clusterId);

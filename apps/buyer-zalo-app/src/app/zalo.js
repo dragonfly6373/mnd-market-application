@@ -9,5 +9,8 @@ export function ZaloProvider({ binding = zaloBinding, children }) {
   return createElement(ZaloContext.Provider, { value: binding }, children);
 }
 
-/** `{ getAccessToken, getPhoneToken, saveImage }`: the first two for signInWithZalo() and useZaloSessionRenewal(). */
+/**
+ * `{ getAccessToken, getPhoneToken, saveImage, openChat, getLocationToken }`: the first two for signInWithZalo() and
+ * useZaloSessionRenewal(); `getLocationToken` with `getAccessToken` for useNearbyClusters() (E02-T15).
+ */
 export const useZalo = () => useContext(ZaloContext);

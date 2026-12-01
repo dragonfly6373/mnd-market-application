@@ -2,7 +2,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createStorefrontApiClient, ErrorKind } from '../api/storefront-api.js';
 import { MOCK_CLUSTERS, createStorefrontMockFetch } from '../mocks/index.js';
 import { useClusterStore } from '../stores/cluster-store.js';
-import { applySelectedClusterCheck, fetchCluster, fetchClusters, toClusterSummary, toLocationQuery } from './clusters.js';
+import {
+  NEARBY_TIMEOUT_MS,
+  NearbyClustersError,
+  NearbyFailure,
+  applySelectedClusterCheck,
+  fetchCluster,
+  fetchClusters,
+  fetchNearbyClusters,
+  locateNearbyClusters,
+  toClusterSummary,
+  toLocationQuery,
+} from './clusters.js';
 
 const PK = 'pk_test_storefront';
 const NEAR_EHOME3 = { lat: 10.74461234, lng: 106.61398765 };
@@ -129,5 +140,101 @@ describe('applySelectedClusterCheck', () => {
     expect(applySelectedClusterCheck(EHOME3.id, { data: EHOME3 })).toBe('unchanged');
     expect(applySelectedClusterCheck('cl_other', { error: { kind: ErrorKind.NOT_FOUND } })).toBe('unchanged');
     expect(useClusterStore.getState().cluster?.id).toBe(EHOME3.id);
+  });
+});
+
+describe('nearby clusters from a Zalo location token (backend ADR-054, provisional mock; E02-T15)', () => {
+  const ACCESS = 'zat_mock_buyer';
+  const zalo = ({ location = 'zloc_mock_ehome3', access = ACCESS } = {}) => ({
+    getLocationToken: vi.fn(typeof location === 'function' ? location : async () => location),
+    getAccessToken: vi.fn(typeof access === 'function' ? access : async () => access),
+  });
+  const calls = (fetchImpl) => fetchImpl.mock.calls.map(([url, init]) => ({ url: String(url), method: init.method, headers: new Headers(init.headers), body: init.body }));
+
+  it('posts exactly both tokens in the body with the storefront key, and nothing in the URL or another header', async () => {
+    const { apiClient, fetchImpl } = client();
+    const clusters = await fetchNearbyClusters(apiClient, { zaloAccessToken: ACCESS, zaloLocationToken: 'zloc_mock_ehome3' });
+    expect(clusters).toEqual([{ id: 'cl_mock_ehome3', name: 'Ehome 3', salesChannelId: 'sc_mock_ehome3', regionId: 'reg_mock_vn', area: 'An Lạc, Bình Tân', distanceM: null }]);
+    const [call] = calls(fetchImpl);
+    expect(call).toMatchObject({ url: '/api/local-market/clusters/nearby', method: 'POST' });
+    expect(JSON.parse(call.body)).toEqual({ zaloAccessToken: ACCESS, zaloLocationToken: 'zloc_mock_ehome3' });
+    expect([...call.headers.keys()].sort()).toEqual(['accept', 'content-type', 'x-api-key']);
+    expect(call.headers.get('X-API-Key')).toBe(PK);
+  });
+
+  it('keeps the backend order (nearest first) and drops clusters that cannot be selected', async () => {
+    const clusters = [
+      raw('wide', 'A rộng', { latitude: 10.75, longitude: 106.62, coverageRadiusM: 5000 }),
+      raw('near', 'Z gần', { latitude: 10.7446, longitude: 106.6139, coverageRadiusM: 500 }),
+      { id: 'broken', name: 'Thiếu kênh', latitude: 10.7446, longitude: 106.6139, coverageRadiusM: 500 },
+    ];
+    const { apiClient } = client({ clusters });
+    expect((await fetchNearbyClusters(apiClient, { zaloAccessToken: ACCESS, zaloLocationToken: 'zloc_mock_ehome3' })).map((c) => c.id)).toEqual(['near', 'wide']);
+  });
+
+  it('the mock answers like ADR-054 D1, D5: no coordinates or distance, an empty list, 400, 422, 503, and 401 without a key', async () => {
+    const { apiClient } = client();
+    const { data } = await apiClient.post('/local-market/clusters/nearby', { zaloAccessToken: ACCESS, zaloLocationToken: 'zloc_mock_ehome3' });
+    expect(data.map((c) => c.id)).toEqual(['cl_mock_ehome3']);
+    for (const key of ['distanceM', 'latitude', 'longitude']) expect(data[0]).not.toHaveProperty(key);
+    await expect(fetchNearbyClusters(apiClient, { zaloAccessToken: ACCESS, zaloLocationToken: 'zloc_mock_far' })).resolves.toEqual([]);
+    await expect(fetchNearbyClusters(apiClient, { zaloAccessToken: ' ', zaloLocationToken: 'x'.repeat(4097) })).rejects.toMatchObject({
+      status: 400,
+      errors: [{ field: 'zaloAccessToken' }, { field: 'zaloLocationToken' }],
+    });
+    await expect(fetchNearbyClusters(apiClient, { zaloAccessToken: ACCESS, zaloLocationToken: 'zloc_mock_expired' })).rejects.toMatchObject({ status: 422, errors: [{ code: 'LOCATION_TOKEN_INVALID' }] });
+    await expect(fetchNearbyClusters(apiClient, { zaloAccessToken: ACCESS, zaloLocationToken: 'zloc_unknown' })).rejects.toMatchObject({ status: 422 });
+    await expect(fetchNearbyClusters(apiClient, { zaloAccessToken: ACCESS, zaloLocationToken: 'zloc_mock_down' })).rejects.toMatchObject({ status: 503, errors: [{ code: 'LOCATION_UNAVAILABLE' }] });
+    const keyless = await createStorefrontMockFetch()('/api/local-market/clusters/nearby', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ zaloAccessToken: ACCESS, zaloLocationToken: 'zloc_mock_ehome3' }),
+    });
+    expect(keyless.status).toBe(401);
+  });
+
+  it('locateNearbyClusters asks Zalo for the location token first, then the access token, and sends both', async () => {
+    const { apiClient, fetchImpl } = client();
+    const binding = zalo();
+    await expect(locateNearbyClusters(apiClient, binding)).resolves.toMatchObject([{ id: 'cl_mock_ehome3' }]);
+    expect(binding.getLocationToken.mock.invocationCallOrder[0]).toBeLessThan(binding.getAccessToken.mock.invocationCallOrder[0]);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('a declined prompt is DENIED; any other Zalo failure, an empty token, or no access token is UNAVAILABLE, with no request', async () => {
+    const cases = [
+      [{ location: async () => Promise.reject({ denied: true }) }, NearbyFailure.DENIED],
+      [{ location: async () => Promise.reject(new Error('Request limit exceeded')) }, NearbyFailure.UNAVAILABLE],
+      [{ location: '' }, NearbyFailure.UNAVAILABLE],
+      [{ location: null }, NearbyFailure.UNAVAILABLE],
+      [{ access: '' }, NearbyFailure.UNAVAILABLE],
+      [{ access: async () => Promise.reject(new Error('no token')) }, NearbyFailure.UNAVAILABLE],
+    ];
+    for (const [options, reason] of cases) {
+      const { apiClient, fetchImpl } = client();
+      const error = await locateNearbyClusters(apiClient, zalo(options)).catch((e) => e);
+      expect(error).toBeInstanceOf(NearbyClustersError);
+      expect(error.reason).toBe(reason);
+      expect(fetchImpl).not.toHaveBeenCalled();
+    }
+  });
+
+  it('a refused token, an unavailable service, offline, and the time budget all end as UNAVAILABLE, with no token in the error', async () => {
+    for (const location of ['zloc_mock_expired', 'zloc_mock_down']) {
+      const { apiClient } = client();
+      const error = await locateNearbyClusters(apiClient, zalo({ location })).catch((e) => e);
+      expect(error).toMatchObject({ reason: NearbyFailure.UNAVAILABLE });
+      expect(JSON.stringify({ message: error.message, cause: error.cause })).not.toMatch(/zloc_|zat_/);
+    }
+    const offline = createStorefrontApiClient({ publishableKey: PK, fetchImpl: async () => Promise.reject(new TypeError('Failed to fetch')) });
+    await expect(locateNearbyClusters(offline, zalo())).rejects.toMatchObject({ reason: NearbyFailure.UNAVAILABLE });
+
+    // A backend that never answers: the request is aborted after the budget.
+    const hanging = createStorefrontApiClient({
+      publishableKey: PK,
+      fetchImpl: (_url, { signal }) => new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
+    });
+    expect(NEARBY_TIMEOUT_MS).toBe(6000);
+    await expect(locateNearbyClusters(hanging, zalo(), { timeoutMs: 20 })).rejects.toMatchObject({ reason: NearbyFailure.UNAVAILABLE });
   });
 });

@@ -10,7 +10,7 @@ import { stallRoutes } from './stalls.mock.js';
 import { cartRoutes } from './carts.mock.js';
 import { createOrderBook, orderRoutes } from './orders.mock.js';
 
-export { MOCK_CLUSTERS, clusterRoutes } from './clusters.mock.js';
+export { MOCK_CLUSTERS, MOCK_ZALO_LOCATIONS, clusterRoutes } from './clusters.mock.js';
 export { MOCK_TAKEN_PHONE_TOKEN, authRoutes } from './auth.mock.js';
 export { MOCK_CATEGORIES, MOCK_STALLS, MOCK_VARIANTS, listingRoutes, fold } from './listings.mock.js';
 export { MOCK_PHOTO_ORIGIN, MOCK_STALL_PHOTOS, stallRoutes, toMockStallProfile } from './stalls.mock.js';

@@ -31,12 +31,13 @@ beforeEach(() => {
 });
 
 describe('buyer-zalo-app shell', () => {
-  it('opens the picker under the Mini App basename, by name and without location controls (until R7)', async () => {
-    const { container, router } = renderApp('/');
+  it('opens the picker under the Mini App basename, by name, with location offered but not asked (E02-T15)', async () => {
+    const { container, router, fetchImpl } = renderApp('/');
     expect(await screen.findByRole('heading', { level: 1, name: 'Chọn chợ của bạn' })).toBeTruthy();
     expect(router.state.location.pathname).toBe('/zapps/42/clusters');
     await waitFor(() => expect(clusterNames()).toEqual(['Cityland Park Hills', 'Ehome 3', 'Ehome 5', 'Sunview Town']));
-    expect(screen.queryByRole('button', { name: 'Dùng vị trí của tôi' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Dùng vị trí của tôi' })).toBeTruthy();
+    expect(fetchImpl.mock.calls.map(([url]) => String(url))).not.toContain('/api/local-market/clusters/nearby');
     // ADR-012 D1: under Zalo's own top bar, the account bar holds only the sign-in entry.
     expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Đăng nhập' })).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);

@@ -1,6 +1,6 @@
 # ADR Quick Reference
 
-**Last Updated:** 2026-11-27 (ADR-011 approved; ADR-012 approved).
+**Last Updated:** 2026-12-01 (ADR-013 approved); 2026-11-27 (ADR-011 approved; ADR-012 approved).
 
 | Topic | What | How | Why | ADR |
 |---|---|---|---|---|
@@ -19,6 +19,7 @@
 | Checkout | Details on the backend cart, then prepare and complete | `PUT /carts/{id}/fulfillment` (backend ADR-058, provisional) → `POST …/checkout {providerId}` → `POST …/checkout/complete {sessionId}`; sign-in on `403 signInRequired`; retry completion with the same session; a codeless `409` reads the cart (`fulfillment_missing` → details, else reset once); no buyer phone | The form survives the sign-in redirect without storing personal data; completion replays never duplicate an order | 006 D1–D8 (APPROVED) |
 | Payment methods | Only what the cart offers | The cart read's `paymentMethods`, in its order, no fallback; none → "Gian hàng chưa nhận thanh toán lúc này…" and no submit; a codeless `409` with the provider missing from the re-read list → error on `providerId`, no reset | Checkout refuses any provider outside the list (backend E07-T21) | 011 D1–D2 (APPROVED); supersedes 006 D3 in part |
 | Zalo sign-in | Header and checkout; the phone once per device | `getAccessToken()` → `POST /auth/zalo-mini-app` with the kept `deviceToken`, or with a `phoneToken` when the device has none; the `deviceToken` in Zalo native storage, deleted on sign-out; silent renewal; then `POST /me/customer` | Ask for the phone once, as the user chose, without failing the backend's new-device check | 012 D1–D5 (APPROVED); supersedes 003 D4 in part |
+| Mini App nearby clusters | Nearest first from a Zalo location token, after a tap | Purpose line, then on the tap `getLocation()` → `getAccessToken()` → `POST /local-market/clusters/nearby` with both in the body (6 s); tokens never kept; declined → no retry; any other failure → "Thử lấy vị trí lại" with a fresh token; the list by name kept | Zalo gives only a token the backend can convert (backend ADR-054); Zalo's review asks for the purpose first | 013 D1–D6 |
 | Payment screen | Read the order, then draw the backend's VietQR payload unchanged | `GET /me/orders/{id}` → for `vietqr_direct`, `GET /orders/{id}/payment-instructions` (R13, provisional); `uqr` SVG in `ui` `QrCode`; copy with fallback, PNG save; cash instructions for `cod`; payee data in the query cache only | Banks scan a NAPAS EMVCo string; the buyer often pays on the same phone; no "I have paid" | 007 D1–D8 (APPROVED) |
 | Stall profile | Delivery area, seating, staff-approved photos | "Giao trong <cluster>" from the modes; `dineIn` and `deliveryNote` (R14); `photos` approved by platform staff (R15); `ui` gallery and `<dialog>` viewer, no library | Trust for household stalls without stored flags that phase 1 makes constant | 008 D1–D6 (APPROVED) |
 | Payment links | Banking-app links only from the backend | `bankApps` in the payment instructions (R16); text buttons by bank name; in-app browser hint with them; amount copy and a 300 px code now | Payee data never goes to a third party from the client; the backend owns the payload | 009 D1–D6 (APPROVED) |

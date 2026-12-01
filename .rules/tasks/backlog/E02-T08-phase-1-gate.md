@@ -91,3 +91,13 @@ Close Phase B: run J1–J6 on the web and J1–J4 in the Mini App against the re
   Resume E02-T08 from .rules/tasks/backlog/E02-T08-phase-1-gate.md (parked, blocked on the mnd-dev backend rebuild).
   Report the last verified checkpoint and blockers, then continue with the live run against <gateway URL>.
   ```
+
+### 2026-12-01 (resume check, not activated)
+- **Verified:**
+  - `docker ps` and `docker image inspect mnd/store-api:dev`: `mnd-dev-store-api-1` still runs the image built 2026-11-25 03:56, and the gateway, Keycloak and `buyer-web` containers are also from 2026-11-25. The mnd-dev deployment is **not rebuilt**.
+  - Backend git log to `31fd436`: after `17732ca` come only E09-T11 (staff fulfillment planning reads) and backend E02-T19 (staff publishable-key management); no buyer contract changed. No backend ADR after ADR-067.
+  - R20 and R21 are still unprocessed in the backend's `input/`. Backend E02-T25, E19-T11, E02-T28 and E19-T12 are not started (no briefs; unticked in `tasks/19-local-market.md` and `tasks/README.md`).
+- **References Consulted:** backend `git log`, `input/`, `adr/`, `tasks/README.md`, `tasks/19-local-market.md`, `tasks/active/`, `tasks/backlog/`.
+- **Changes:** this ledger entry and the R20 and R21 rows in `tasks/README.md`. The brief stays in `backlog/` with the status `blocked`.
+- **Blockers/Decisions:** the blockers listed under "parked" still apply. The Mini App part stays J1–J4 only. The `openChat` (E02-T11) and `getLocation` (E02-T15) device checks are skipped until backend E19-T11 and E19-T12 exist; those tasks keep their marked mocks. Backend E02-T19 may be how the user issues the storefront publishable key.
+- **Next:** on the user's backend commit and gateway URL, follow "Next (on resume)" above.

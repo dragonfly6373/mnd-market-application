@@ -1,10 +1,13 @@
 // Zalo Mini App sign-in (ADR-012; ADR-003 D4 in part; Storefront SAD §4 J8, §12). Platform-neutral: the Mini
 // App passes its zmp-sdk binding (`getAccessToken`, `getPhoneToken`), so this module imports no Zalo code.
 //
-// PROVISIONAL (approved, not built; backend E02-T25, IAM SAD §16, backend ADR-049 D2, D3; our R20 pending):
-// `POST /auth/zalo-mini-app` `{accessToken, phoneToken?, deviceToken?}` → `LoginResponse`. Until R20 is
-// answered, an `AUTHENTICATED` answer without a `sessionToken` is treated as a failure (a Zalo access token is
-// not an IAM bearer). Then `POST /me/customer` (built, E06-T13) through loadCustomer().
+// Built (backend E02-T25, IAM SAD §16, backend ADR-049 D2, D3, ADR-068, our R20; flag `IAM_ZALO_MINI_APP_ENABLED`):
+// `POST /auth/zalo-mini-app` `{accessToken, phoneToken?, deviceToken?}` → `LoginResponse` plus
+// `accountLinkAvailable`. Every `AUTHENTICATED` answer carries `sessionToken` and `sessionExpiresAt` (15 minutes),
+// also with `phoneVerificationRequired` or `accountLinkAvailable` (ADR-068 D1); an answer without a token is
+// malformed and a failure. A valid `phoneToken` trusts the device, and a presented unverified `deviceToken` is
+// upgraded in place, so no new token comes back (D2). Renewal is the same call again (D5). Then `POST /me/customer`
+// (built, E06-T13) through loadCustomer().
 //
 // Kept on the device (ADR-012 D3): only the backend's `deviceToken`, under ZALO_DEVICE_KEY, through the storage
 // backend the app set (Zalo native storage). The Zalo access token and phone token are sent once in the body
@@ -29,11 +32,14 @@ export const forgetZaloDevice = () => safeJsonStorage.removeItem(ZALO_DEVICE_KEY
 
 /** One exchange → `{ data }`, or `{ problem }` for a refusal the buyer is told about. */
 async function exchange(apiClient, body) {
+  const sentPhone = nonEmpty(body.phoneToken);
   try {
     const { data } = await apiClient.post(ROUTE, body);
     return { data };
   } catch (error) {
-    if (error?.hasCode?.('invalidPhoneToken')) return { problem: { ok: false, problem: SignInProblem.PHONE_INVALID } };
+    // The built route sends `400 VALIDATION_ERROR` with the message `invalidPhoneToken` (IAM SAD §16 writes it as a
+    // code, our R23), so a `400` after a phone token was sent is the phone token's refusal; the code is accepted too.
+    if (error?.hasCode?.('invalidPhoneToken') || (sentPhone && error?.status === 400)) return { problem: { ok: false, problem: SignInProblem.PHONE_INVALID } };
     if (error?.status === 503) return { problem: { ok: false, problem: SignInProblem.ZALO_UNAVAILABLE, error } };
     if (refused(error)) return { problem: { ok: false, problem: SignInProblem.ACCOUNT_REFUSED } };
     return { problem: { ok: false, problem: SignInProblem.FAILED, error } };

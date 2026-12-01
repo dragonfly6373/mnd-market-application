@@ -1,15 +1,15 @@
 // Sign-in routes for development and tests. Fictional data only.
-// - PROVISIONAL (approved, not built; backend E02-T25, IAM SAD §16, backend ADR-049 D2, D3; our R20 pending):
-//   `POST /auth/zalo-mini-app` `{accessToken, phoneToken?, deviceToken?}` → `LoginResponse`. As R20 asks, every
-//   `AUTHENTICATED` answer carries a `sessionToken`, and a `deviceToken` is returned once when a device is
-//   registered or becomes trusted. The new-device rules follow IAM SAD (V032): an identity with a verified
+// - BUILT (backend E02-T25, IAM SAD §16, backend ADR-049 D2, D3, ADR-068; flag `IAM_ZALO_MINI_APP_ENABLED`):
+//   `POST /auth/zalo-mini-app` `{accessToken, phoneToken?, deviceToken?}` → `LoginResponse`. Every
+//   `AUTHENTICATED` answer carries a `sessionToken` and `sessionExpiresAt`, and a `deviceToken` is returned once
+//   when a device is registered, but not when a presented one is upgraded in place (ADR-068 D2). The new-device rules follow IAM SAD (V032): an identity with a verified
 //   phone needs a trusted device token or a matching phone token, else `DEVICE_VERIFICATION_PENDING`.
 // - BUILT (backend E06-T13): `POST /me/customer` with a session returns the caller's customer (`201` the first
 //   time, then `200`); `403` with only the key.
 //
 // Stand-in tokens: the Zalo access token names the Zalo user (`zat_<user>`); `zat_expired` is refused (`401`),
 // `zat_unreachable` gives `503` (Zalo down), `zat_mfa` an identity with TOTP. A phone token is
-// `pht_<9 digits>` for the fictional number +84<digits>; `pht_invalid` gives `400 invalidPhoneToken`.
+// `pht_<9 digits>` for the fictional number +84<digits>; `pht_invalid` gives `400 VALIDATION_ERROR` with the message `invalidPhoneToken`, as the built route does.
 // `MOCK_TAKEN_PHONE_TOKEN` is the phone of another identity (the buyer's Google account), so it yields
 // `accountLinkAvailable`.
 
@@ -40,7 +40,7 @@ export function authRoutes() {
   const authenticated = (identity, extra) => {
     const sessionToken = next('ses_mock');
     sessions.set(sessionToken, identity.id);
-    return { body: envelope({ state: 'AUTHENTICATED', sessionToken, phoneVerificationRequired: identity.phone === null, accountLinkAvailable: false, ...extra }) };
+    return { body: envelope({ state: 'AUTHENTICATED', sessionToken, sessionExpiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(), phoneVerificationRequired: identity.phone === null, accountLinkAvailable: false, ...extra }) };
   };
   const newDevice = (identity, trusted) => {
     const deviceToken = next('dev_mock');
@@ -62,7 +62,7 @@ export function authRoutes() {
       let phone = null;
       if (body.phoneToken !== undefined && body.phoneToken !== null) {
         const digits = /^pht_(\d{9})$/.exec(String(body.phoneToken))?.[1];
-        if (!digits) return failure(400, 'invalidPhoneToken', 'The phone token is invalid or expired');
+        if (!digits) return failure(400, 'VALIDATION_ERROR', 'invalidPhoneToken');
         phone = `+84${digits}`;
       }
       if (identity.mfa) return { body: envelope({ state: 'MFA_PENDING', challengeToken: next('mfa_mock') }) };

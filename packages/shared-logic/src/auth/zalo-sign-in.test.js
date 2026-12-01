@@ -6,7 +6,7 @@ import { SessionStatus, useSessionStore } from '../stores/session-store.js';
 import { SignInProblem } from './sign-in.js';
 import { ZALO_DEVICE_KEY, forgetZaloDevice, renewZaloSession, signInWithZalo } from './zalo-sign-in.js';
 
-// ADR-012 against the provisional `POST /auth/zalo-mini-app` mock (backend E02-T25 not built; R20 pending).
+// ADR-012 against the mock of the built `POST /auth/zalo-mini-app` (backend E02-T25, ADR-068; R20 answered).
 
 /** A storage backend in memory, standing in for Zalo native storage; records each write. */
 function memoryStorage() {
@@ -111,6 +111,36 @@ describe('signInWithZalo (ADR-012 D2, D3, D5)', () => {
     expect(await signInWithZalo(apiClient, renewal, { renew: true })).toEqual({ ok: false, problem: SignInProblem.RENEWAL_NEEDS_PHONE });
     expect(renewal.getPhoneToken).not.toHaveBeenCalled();
     expect(storage.items.has(ZALO_DEVICE_KEY)).toBe(false);
+  });
+
+  it('a phone given later upgrades the kept unverified device in place: no new token comes back (backend ADR-068 D2)', async () => {
+    const { apiClient, calls } = client();
+    // First sign-in declines the phone: the device is registered unverified and its token kept.
+    expect(await signInWithZalo(apiClient, zalo({ phoneToken: null }))).toMatchObject({ ok: true });
+    const first = keptDevice().deviceToken;
+    // The same device later sends a phone token together with its token (the account-linking path).
+    const { data } = await apiClient.post('/auth/zalo-mini-app', { accessToken: 'zat_lan', phoneToken: 'pht_900000123', deviceToken: first });
+    expect(data).toMatchObject({ state: 'AUTHENTICATED', phoneVerificationRequired: false });
+    expect(data.sessionToken).toEqual(expect.any(String));
+    expect(data.sessionExpiresAt).toEqual(expect.any(String));
+    expect(data.deviceToken).toBeUndefined();
+    expect(keptDevice().deviceToken).toBe(first);
+    expect(signInCalls(calls)).toHaveLength(2);
+  });
+
+  it('an AUTHENTICATED answer without a session token is a failure, never a sign-in', async () => {
+    const mock = createStorefrontMockFetch();
+    const fetchImpl = async (url, init) => {
+      const response = await mock(url, init);
+      if (!String(url).endsWith('/auth/zalo-mini-app')) return response;
+      const body = await response.json();
+      const rest = { ...body.data };
+      delete rest.sessionToken;
+      return new Response(JSON.stringify({ ...body, data: rest }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    };
+    const apiClient = createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl });
+    expect(await signInWithZalo(apiClient, zalo())).toEqual({ ok: false, problem: SignInProblem.FAILED });
+    expect(useSessionStore.getState().status).toBe(SessionStatus.ANONYMOUS);
   });
 
   it('an invalid phone token: nothing kept; the buyer can continue without the phone', async () => {

@@ -16,7 +16,7 @@
 - [x] `BookingList` (ui) renders rows, empty state per chip, loading, error with retry, "Xem thêm"; unit tests incl. axe.
 - [x] Unknown status shows as it came and warns once (dev); a null `title` shows "Đặt giờ"; a row without `orderId` has no link.
 - [x] `/bookings` route and account-menu entry in both apps; signed out shows the sign-in prompt; page tests in both apps.
-- [ ] e2e specs in both apps (`e2e/bookings.spec.js`, written; host only: unticked until the orchestrator confirms they pass).
+- [x] e2e specs in both apps (`e2e/bookings.spec.js`; host e2e passed at 5a6c4bd (orchestrator, 2026-12-02)).
 - [x] Gates: `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2` (75 files, 751 tests), `yarn build`, `npx playwright test --list` (web 86, Zalo 35).
 - [x] No secrets or unmasked personal data; nothing stored on the client.
 
@@ -32,3 +32,6 @@
 - **Verified:** gates as ticked above; MemAvailable 3.7 GiB. No browser here: **the orchestrator runs the host e2e gate** (rules applied: in-app navigation after sign-in, exact list names, expected-404 rule for the order detail's seller-rating and the closed store).
 - **Blockers/Decisions:** E05-T01 adapters already match the built E17-T12 (reasons) and E17-T13 (`title`, `storeId`) shapes: no change needed. `orderDisplayId` is deferred by the backend, so a row shows no order number and links to the order. ASSUMPTION (needs user confirmation): "Sắp tới" and "Đã qua" filter the loaded pages on the client (the backend filters by status only), so "Đã qua" may need "Xem thêm"; the page opens on "Sắp tới"; a row's quantity reads "n chỗ".
 - **Next:** E05-T03.
+
+### 2026-12-02 (Session, run 11)
+- **Verified:** host e2e passed at 5a6c4bd (orchestrator, 2026-12-02): Mini App 37/37, buyer-web 90/90 (full re-run). Orchestrator spec fix `5a6c4bd`: the cart-booking specs expect the no-active-cart 404 of `GET /carts/current`.

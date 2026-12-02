@@ -7,7 +7,7 @@
 - **Specs & ADRs:** [ADR-016](../../adr/016-post-delivery-surveys-client.md) D2, D4–D7, D9, D12, D13; [ADR-018](../../adr/018-backend-answers-2026-12-02.md) D4; [Storefront SAD](../../specs/02-1_SAD_Storefront.md) §4 J10
 - **Backend Contracts:** built `GET /feedback/surveys/{id}`, `POST /feedback/surveys/{id}/responses` (backend E16-T13); survey `reason`s (E16-T25) not built, read first when present
 - **Prerequisites:** E04-T01, E04-T02 (approved)
-- **Status:** approved (autopilot, 2026-12-02), e2e criterion open
+- **Status:** approved (autopilot, 2026-12-02)
 
 ## Objective
 `/surveys/:surveyId?invitation=` in both apps: one screen per survey page, required questions, every question type, `showIf` conditions, the collection notice with the profile fields, refusals, the thanks with the one-time receipt code; the card "Khảo sát về đơn này" on a delivered order's page; the "Trả lời" link of the pending list lands on the form. Exclusions: the answered history, results and "my answers by receipt" (E04-T04).
@@ -21,7 +21,7 @@
 - [x] Leaving with typed answers asks first (router blocker and `beforeunload`; ADR-016 D9).
 - [x] The order page shows the card for a delivered order with a pending survey, and not otherwise; the pending list's "Trả lời" lands on the form.
 - [x] Gates: `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2` (69 files, 699 tests), `yarn build`, `npx playwright test --list` (web 80 across two projects, Zalo 33).
-- [ ] Platform coverage: `surveys.spec.js` in both apps (answer end to end, the order card; overflow and axe at 360 px); **host-only, not run here: open until the orchestrator confirms**.
+- [x] Platform coverage: `surveys.spec.js` in both apps (answer end to end, the order card; overflow and axe at 360 px); **host e2e passed at 5a6c4bd (orchestrator, 2026-12-02)**.
 - [x] No secrets or personal data stored or logged (answers, profile and receipt live in component state only).
 
 ## Implementation Steps
@@ -42,3 +42,7 @@
 - **Changes:** `apps/buyer-web/e2e/surveys.spec.js` (`exact: true` on the count, expected-404 route), `apps/buyer-zalo-app/e2e/surveys.spec.js` (same count assertion added after the receipt, expected-404 route), `SurveyAnswer.test.jsx` (two tests). No app code changed.
 - **Blockers/Decisions:** browsers cannot run here: **the orchestrator re-runs the host e2e gate**; the e2e criteria stay unticked until then.
 - **Next:** host e2e re-run.
+
+### 2026-12-02 (Session 4, run 11)
+- **Verified:** host e2e passed at 5a6c4bd (orchestrator, 2026-12-02): Mini App 37/37, buyer-web 90/90 (full re-run). Two orchestrator spec fixes are in the tree: `ef03cf6` (survey scale radios checked by role) and `5a6c4bd` (cart-booking specs expect the no-active-cart 404 of `GET /carts/current`).
+- **Next:** none; e2e criterion ticked.

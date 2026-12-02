@@ -17,7 +17,7 @@ Record the state of Epic 05 at the end of run 10: what is built, what stays prov
 - [x] Every request of the epic is in the README with its outcome: R30 parked, R31 not built, R32 built, R33 built in part, R34 sent.
 - [x] The brief ledgers list each unconfirmed host e2e.
 - [ ] R30 answered (a user decision), E05-T02 built, R31 built and the provisional adapters and mock replaced (**open: blocks the archive**).
-- [ ] Host e2e of E05-T03, T04, T05 confirmed by the orchestrator (**open**).
+- [x] Host e2e of E05-T03, T04, T05 confirmed by the orchestrator (host e2e passed at 5a6c4bd (orchestrator, 2026-12-02)).
 
 ## Implementation Steps
 - [x] Update the SAD and the README; list the open items.

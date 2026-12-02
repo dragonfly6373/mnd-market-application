@@ -7,7 +7,7 @@
 **Related ADRs:** ADR-001 D5, D9; ADR-015 D2
 **Backend records relied on:** [Feedback SAD](../backend-api/specs/02-11_SAD_Feedback_Management.md) §11, §12; backend ADR-035 D4, D10, D13, D15; ADR-037 D1, D4; the built `MySurveyController`, `SurveyController`, `SurveyReceiptController`, `SurveySharedResultsController` (backend E16-T08, T13, T14).
 **Backend requests:** R28 own response by account (`MARKET-REQ-2026-12-02-own-survey-response-by-account.md`, moved to `/contracts/backend-requests/processed/`), R29 refusal reasons (`MARKET-REQ-2026-12-02-survey-refusal-reasons.md`, moved to `/contracts/backend-requests/processed/`)
-**Tasks:** [Epic 04](../tasks/04-post-delivery-surveys.md)
+**Tasks:** [Epic 04](../tasks/completed/04-post-delivery-surveys.md)
 
 ---
 
@@ -40,4 +40,4 @@ The backend creates a survey invitation when an order is delivered and lists the
 
 ## 4. Tasks Authorized
 
-[Epic 04](../tasks/04-post-delivery-surveys.md): E04-T01..T06.
+[Epic 04](../tasks/completed/04-post-delivery-surveys.md): E04-T01..T06.

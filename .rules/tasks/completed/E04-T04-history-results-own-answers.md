@@ -7,7 +7,7 @@
 - **Specs & ADRs:** [ADR-016](../../adr/016-post-delivery-surveys-client.md) D6, D10, D11, D13; [ADR-018](../../adr/018-backend-answers-2026-12-02.md) D7; [Storefront SAD](../../specs/02-1_SAD_Storefront.md) §4 J10
 - **Backend Contracts:** built `GET /me/feedback/surveys/answered`, `GET /me/feedback/surveys/{id}/results`, `GET|DELETE /feedback/survey-responses/mine` (backend E16-T13, T14); **provisional** `GET|DELETE /me/feedback/surveys/{id}/response` (R28, backend E16-T27: accepted, not built)
 - **Prerequisites:** E04-T01..T03 (approved)
-- **Status:** approved (autopilot, 2026-12-02), e2e criterion open
+- **Status:** approved (autopilot, 2026-12-02)
 
 ## Objective
 On `/surveys` (both apps): the answered history with the owner's reply, "Xem kết quả" to `/surveys/:surveyId/results`, "Câu trả lời của tôi" by account (provisional), and "Xem câu trả lời của tôi" by receipt code with withdrawal. The results page shows aggregates only. The one-time receipt screen was built in E04-T03.
@@ -18,7 +18,7 @@ On `/surveys` (both apps): the answered history with the owner's reply, "Xem k�
 - [x] Own answers by account (**provisional mock of E16-T27**): an identified response shows with labels and can be withdrawn behind a confirmation; `404` (confidential) says it needs the receipt code.
 - [x] By receipt code: the code is sent once in `X-Survey-Receipt`, the field is cleared at once, the code is in no storage; the result can be withdrawn behind a confirmation; a wrong code says so.
 - [x] Gates: `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2` (71 files, 718 tests), `yarn build`, `npx playwright test --list` (web 82 across two projects, Zalo 34).
-- [ ] Platform coverage: `surveys.spec.js` in both apps (answer, history, lookup by code; overflow and axe at 360 px); **host-only, not run here: open until the orchestrator confirms**.
+- [x] Platform coverage: `surveys.spec.js` in both apps (answer, history, lookup by code; overflow and axe at 360 px); **host e2e passed at 5a6c4bd (orchestrator, 2026-12-02)**.
 - [x] No secrets or personal data stored or logged.
 
 ## Implementation Steps
@@ -39,3 +39,7 @@ On `/surveys` (both apps): the answered history with the owner's reply, "Xem k�
 - **Changes:** `apps/buyer-web/e2e/surveys.spec.js` (`exact: true` on the count, expected-404 route), `apps/buyer-zalo-app/e2e/surveys.spec.js` (same count assertion added after the receipt, expected-404 route), `SurveyAnswer.test.jsx` (two tests). No app code changed.
 - **Blockers/Decisions:** browsers cannot run here: **the orchestrator re-runs the host e2e gate**; the e2e criteria stay unticked until then.
 - **Next:** host e2e re-run.
+
+### 2026-12-02 (Session 4, run 11)
+- **Verified:** host e2e passed at 5a6c4bd (orchestrator, 2026-12-02): Mini App 37/37, buyer-web 90/90 (full re-run). Two orchestrator spec fixes are in the tree: `ef03cf6` (survey scale radios checked by role) and `5a6c4bd` (cart-booking specs expect the no-active-cart 404 of `GET /carts/current`).
+- **Next:** none; e2e criterion ticked.

@@ -2,7 +2,7 @@
 
 ## 1. Scope & References
 - **Owner:** not assigned, and autopilot (`sandbox-autopilot`)
-- **Parent Roadmap/Epic:** [tasks/README.md](../tasks/README.md); [Epic 03](../tasks/03-reviews-and-seller-rating.md), [Epic 04](../tasks/04-post-delivery-surveys.md), [Epic 05](../tasks/05-booking.md)
+- **Parent Roadmap/Epic:** [tasks/README.md](../tasks/README.md); [Epic 03](../tasks/03-reviews-and-seller-rating.md), [Epic 04](../tasks/completed/04-post-delivery-surveys.md), [Epic 05](../tasks/05-booking.md)
 - **Objective:** the storefront takes on three scopes of the built backend, in this order (user decision 2026-12-02): A reviews and seller rating, B post-delivery surveys, C booking (slots). The storefront is now the highest-priority module of the project.
 - **Boundaries:** `apps/buyer-web`, `apps/buyer-zalo-app`, `packages/ui`, `packages/shared-logic`, `packages/api-client` (no change expected). No new dependency. Merchant and platform screens stay with `mnd-admin-webapp`.
 - **Specs:** [Storefront SAD](../specs/02-1_SAD_Storefront.md) §4 J9–J11, §9

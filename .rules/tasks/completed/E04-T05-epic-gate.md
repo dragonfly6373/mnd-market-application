@@ -18,8 +18,8 @@ Align the survey client with the answered requests R28 and R29, compare the adap
 - [x] Adapters compared with the built DTOs: `SurveySubmissionRequest` (profile values, contact types `email|phone`, gender values, name max 100) and the refusal reasons of `SurveyResponseService` / `SurveyInvitationService`: match.
 - [x] SAD §9 row and INDEX updated; README outcomes of R28, R29.
 - [x] Gates: `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2` (71 files, 722 tests), `yarn build`.
-- [ ] Host e2e of E04-T03 and E04-T04 confirmed by the orchestrator: **open**. Archive the epic when it is.
-- [ ] Real backend check on the host (mnd-dev rebuilt with E16-T25, E16-T27): **open, host-only**.
+- [x] Host e2e of E04-T03 and E04-T04 confirmed by the orchestrator (host e2e passed at 5a6c4bd (orchestrator, 2026-12-02)). Epic 04 archived.
+- [ ] (carried, host-only) Real backend check on the host (mnd-dev rebuilt with E16-T25, E16-T27): **open, host-only**.
 
 ## Session Notes & Progress Ledger
 ### 2026-12-02 (Session 1, autopilot run 9)

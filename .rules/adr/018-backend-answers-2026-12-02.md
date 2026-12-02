@@ -4,7 +4,7 @@
 **Date:** 2026-12-02
 **Scope:** The outcome of our nine requests of 2026-12-02 (R25–R33), and what it changes in [ADR-015](015-reviews-and-seller-rating-client.md), [ADR-016](016-post-delivery-surveys-client.md) and [ADR-017](017-booking-client.md). It supersedes in part ADR-015 D5 and D10, ADR-017 D2, D5 and D8, and the "provisional until R25/R26/R30" wording of the epics. The old bodies stay unchanged.
 **Backend records relied on:** [backend ADR-075](../backend-api/adr/075-market-storefront-requests-2026-12-02.md) D1–D11 (APPROVED autopilot 2026-12-02); backend E08-T20, E16-T24, E16-T26 (built and approved 2026-12-02); E16-T25, E16-T27, E07-T25, E17-T12, E17-T13 (authorized, not built when this was written).
-**Tasks:** [Epic 03](../tasks/03-reviews-and-seller-rating.md), [Epic 04](../tasks/04-post-delivery-surveys.md), [Epic 05](../tasks/05-booking.md)
+**Tasks:** [Epic 03](../tasks/03-reviews-and-seller-rating.md), [Epic 04](../tasks/completed/04-post-delivery-surveys.md), [Epic 05](../tasks/05-booking.md)
 
 ---
 

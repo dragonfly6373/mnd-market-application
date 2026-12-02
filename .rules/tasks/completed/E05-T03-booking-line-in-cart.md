@@ -18,7 +18,7 @@ A booking line in the cart read and on the cart page of both apps: the slot (day
 - [x] `CartView`: slot and hold text, "Chọn lại giờ" only on a booking line; `cartErrorCopy` words a booking refusal by its `reason` only (`bookingReasonProblem`), other conflicts stay generic.
 - [x] Both cart pages: "Chọn lại giờ" removes the line, then opens the stall page; a failed removal keeps the line and the page.
 - [x] Unit tests: shared-logic (9 new), ui (4 new), page tests in both apps (3 each).
-- [ ] e2e specs `e2e/cart-booking.spec.js` in both apps (written; host only: unticked until the orchestrator confirms they pass).
+- [x] e2e specs `e2e/cart-booking.spec.js` in both apps (host e2e passed at 5a6c4bd (orchestrator, 2026-12-02)).
 - [x] Gates: `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2` (75 files, 767 tests), `yarn build`, `npx playwright test --list` (web 88, Zalo 36).
 - [x] No secrets or personal data stored or logged; no slot or hold stored on the client.
 
@@ -33,3 +33,6 @@ A booking line in the cart read and on the cart page of both apps: the slot (day
 - **Changes:** `shared-logic`: `toCart` (`booking`, `hasBooking`), `useCartLineActions` actions resolve to a boolean, `bookingReasonProblem`, `mocks/carts.mock.js` (bookable variant `var_mock_court_hour`, `MOCK_BOOKING_VARIANT`), `mocks/booking.mock.js` (`courtSlot`); `ui`: `Cart.jsx`, `_cart.scss`; both `CartPage.jsx`; tests; the e2e specs add the booking line through the mock's route in the page, since the picker is blocked.
 - **Blockers/Decisions:** R31 (E07-T25) is not built, so `booking` on the cart read stays provisional; on the real backend the line has no slot facts and shows only title, quantity and price (the adapter returns `booking: null`, "Chọn lại giờ" is then not offered). ASSUMPTION (needs user confirmation): "Chọn lại giờ" removes the line first, then opens the stall page (the picker does not exist yet; ADR-017 D5 says "reopens the picker"). ASSUMPTION (needs user confirmation): the quantity cap is not checked on the client (the cart does not know the slot's remaining places); the backend's refusal is shown. The mock's guest-cart refusal reason `bookingLineNotMergeable` follows ADR-017 D4.
 - **Next:** E05-T04.
+
+### 2026-12-02 (Session, run 11)
+- **Verified:** host e2e passed at 5a6c4bd (orchestrator, 2026-12-02): Mini App 37/37, buyer-web 90/90 (full re-run). Orchestrator spec fix `5a6c4bd`: the cart-booking specs expect the no-active-cart 404 of `GET /carts/current`.

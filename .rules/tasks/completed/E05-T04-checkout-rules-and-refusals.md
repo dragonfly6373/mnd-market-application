@@ -18,7 +18,7 @@ Checkout of a cart that holds a slot, on both apps: cash is not offered (prepaid
 - [x] Both checkout pages show the notices; after `bookingPrepaidOnly` cash leaves the choices; the cart is kept; the booking queries are invalidated after a slot refusal (ADR-017 D9, D11).
 - [x] Mock (provisional): cash refused `422` `bookingPrepaidOnly`; a started slot `409` `slotClosed`; a lapsed hold `409` `holdLapsed`; a live hold renewed for 15 minutes on prepare; the order mock lists the booking variant.
 - [x] Unit tests: shared-logic (6 new), page tests in both apps (3 each).
-- [ ] e2e: `e2e/cart-booking.spec.js` in both apps, the test "checkout of a booking cart: no cash, VietQR places the order" (written; host only: unticked until the orchestrator confirms it passes).
+- [x] e2e: `e2e/cart-booking.spec.js` in both apps, the test "checkout of a booking cart: no cash, VietQR places the order" (host e2e passed at 5a6c4bd (orchestrator, 2026-12-02)).
 - [x] Gates: `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2` (77 files, 779 tests), `yarn build`, `npx playwright test --list` (web 90, Zalo 37).
 - [x] No secrets or personal data stored or logged; no slot or hold stored on the client.
 
@@ -33,3 +33,6 @@ Checkout of a cart that holds a slot, on both apps: cash is not offered (prepaid
 - **Changes:** `shared-logic`: `checkout.js` (`offeredPaymentMethods`, three new `CheckoutProblem`s, availability invalidation), `mocks/booking.mock.js` (`MOCK_BOOKING_VARIANT` moved here), `mocks/carts.mock.js` (booking rules at prepare and complete), `mocks/orders.mock.js`; both `CheckoutPage.jsx`; tests; e2e.
 - **Blockers/Decisions:** ASSUMPTION (needs user confirmation): the backend's `paymentMethods` for a booking cart is not known to exclude cash (E07-T25 is not built), so the client both hides cash when the read says the cart holds a slot and handles `bookingPrepaidOnly` at checkout; the mock lists both methods for a booking cart. ASSUMPTION (needs user confirmation): the fulfillment step is unchanged for a booking line (ADR-017 D6). A "lapsed" or "closed" slot sends the buyer to the cart rather than offering a retry in place.
 - **Next:** E05-T06 (epic gate, partial: E05-T02 blocked, R30 parked, R31 not built).
+
+### 2026-12-02 (Session, run 11)
+- **Verified:** host e2e passed at 5a6c4bd (orchestrator, 2026-12-02): Mini App 37/37, buyer-web 90/90 (full re-run). Orchestrator spec fix `5a6c4bd`: the cart-booking specs expect the no-active-cart 404 of `GET /carts/current`.

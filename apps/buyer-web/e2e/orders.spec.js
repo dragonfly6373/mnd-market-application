@@ -115,7 +115,11 @@ test('seller rating: a completed order can be rated, edited and withdrawn; an op
   await page.getByRole('dialog', { name: 'Xóa đánh giá quán?' }).getByRole('button', { name: 'Xóa đánh giá' }).click();
   await expect(block.getByRole('button', { name: 'Gửi đánh giá' })).toBeVisible();
 
-  await page.goto('/orders/order_mock_paid');
+  // The session lives in memory: move inside the app (account menu → my orders → a row), never by a reload.
+  await page.getByRole('banner').locator('summary').click();
+  await page.getByRole('banner').getByRole('link', { name: 'Đơn hàng của tôi' }).click();
+  await page.getByRole('list', { name: 'Đơn hàng' }).getByRole('link').nth(1).click();
+  await expect(page).toHaveURL(/\/orders\/order_mock_paid$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Đơn hàng #1001' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Đánh giá quán' })).toHaveCount(0);
 });

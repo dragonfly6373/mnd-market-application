@@ -91,9 +91,9 @@ test('contact via Zalo: the stall screen opens a chat with no message, the order
 
 // E03-T03 (ADR-015 D4): rate the seller of a completed delivery at 360 px, edit it, withdraw it.
 test('seller rating: a completed order can be rated, edited and withdrawn', async ({ page }, testInfo) => {
-  await page.goto(`${BASE}/sign-in?returnTo=%2F`);
+  // The session lives in memory: sign in with the order as returnTo, never reload after signing in.
+  await page.goto(`${BASE}/sign-in?returnTo=%2Forders%2Forder_mock_past_1`);
   await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
-  await page.goto(`${BASE}/orders/order_mock_past_1`);
   const block = page.getByRole('region', { name: 'Đánh giá quán' });
   await expect(block.getByText('Tốc độ giao hàng')).toBeVisible();
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
@@ -113,9 +113,9 @@ test('seller rating: a completed order can be rated, edited and withdrawn', asyn
 
 // E03-T04 (ADR-015 D5): review a delivered line at 360 px, edit it, withdraw it.
 test('line review: a delivered line can be reviewed, edited and withdrawn', async ({ page }, testInfo) => {
-  await page.goto(`${BASE}/sign-in?returnTo=%2F`);
+  // The session lives in memory: sign in with the order as returnTo, never reload after signing in.
+  await page.goto(`${BASE}/sign-in?returnTo=%2Forders%2Forder_mock_past_1`);
   await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
-  await page.goto(`${BASE}/orders/order_mock_past_1`);
   await page.getByRole('button', { name: /^Viết đánh giá cho / }).click();
   const form = page.getByRole('form', { name: /^Đánh giá / });
   await form.getByRole('radio', { name: '4 sao' }).check();

@@ -167,4 +167,3 @@ export async function completeIdentityLink(apiClient, zalo, { challengeId, code 
   const signedIn = await signInAfterLink(apiClient, zalo);
   return signedIn.ok ? { ok: true, signedIn: true } : { ok: true, signedIn: false, signInProblem: signedIn.problem };
 }
-

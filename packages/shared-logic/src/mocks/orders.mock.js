@@ -11,7 +11,10 @@
 //   `404` for any other provider; outside `pending_collection`, `qrPayload`, `payee` and `reference` are null.
 // Orders come from the cart mock's completion (see carts.mock.js), plus seeded orders in settled states.
 // The payee is fictional: bank BIN 970000 is not assigned to a bank, so the code cannot move money.
+import { MOCK_BOOKING_VARIANT } from './booking.mock.js';
 import { MOCK_VARIANTS } from './listings.mock.js';
+
+const variantOf = (id) => MOCK_VARIANTS.get(id) ?? (id === MOCK_BOOKING_VARIANT.variantId ? MOCK_BOOKING_VARIANT : undefined);
 
 
 const envelope = (data) => ({ data, meta: null, errors: [] });
@@ -116,7 +119,7 @@ const fulfillmentState = (o) => ({ completed: 'delivered', out_for_delivery: 'sh
 const canceledAt = (o) => (o.buyerStatus === 'canceled' ? new Date(Date.parse(o.createdAt) + 30 * MINUTE).toISOString() : null);
 
 const toLine = (orderId) => ({ variantId, quantity }) => {
-  const variant = MOCK_VARIANTS.get(variantId);
+  const variant = variantOf(variantId);
   // As the backend (ADR-066 D3, D4): `title` is the variant title when there is one; the product name is `productTitle`.
   // Built (backend E08-T20): `id` is the `orderItemId`.
   const id = `${orderId}:${variantId}`;

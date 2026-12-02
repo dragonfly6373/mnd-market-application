@@ -12,7 +12,7 @@
 // `403 VALIDATION_ERROR` `signInRequired`, and every cart `409` is `DOMAIN_CONFLICT` with its reason.
 // State lives in the closure of each createStorefrontMockFetch() call. Fictional data only.
 import { toMarketTime } from '../utils/time-slot.js';
-import { courtSlot } from './booking.mock.js';
+import { MOCK_BOOKING_VARIANT, courtSlot } from './booking.mock.js';
 import { MOCK_STALLS, MOCK_VARIANTS, isOpen } from './listings.mock.js';
 
 const envelope = (data) => ({ data, meta: null, errors: [] });
@@ -23,10 +23,9 @@ const bearer = (headers) => /^Bearer \S+$/.test(headers.get('Authorization') ?? 
 const isId = (value) => typeof value === 'string' && value.trim() !== '';
 const fieldFailure = (fields) => ({ status: 400, body: { data: null, meta: null, errors: Object.entries(fields).map(([field, message]) => ({ code: 'VALIDATION', message, field })) } });
 const PAYMENT_METHODS = ['cod', 'vietqr_direct'];
-// PROVISIONAL (R30 parked, R31 and backend E07-T25 not built): one bookable variant, sold by `stl_mock_lunch`, held with
-// a `slotId` of `res_mock_court` (booking.mock.js). The read carries `booking {slotId, resourceId, startsAt, endsAt,
+// PROVISIONAL (R30 parked, R31 and backend E07-T25 not built): the bookable variant of booking.mock.js, held with
+// a `slotId` of `res_mock_court`. The read carries `booking {slotId, resourceId, startsAt, endsAt,
 // holdExpiresAt}` on its line (the shape of R31). The hold lasts 15 minutes from the add (backend ADR-075 D6).
-export const MOCK_BOOKING_VARIANT = { variantId: 'var_mock_court_hour', productId: 'p_mock_court', stallId: 'stl_mock_lunch', title: 'Sân cầu lông', variantTitle: '1 giờ', amount: 150000 };
 export const BOOKING_HOLD_MS = 15 * 60 * 1000;
 const variantOf = (id) => MOCK_VARIANTS.get(id) ?? (id === MOCK_BOOKING_VARIANT.variantId ? MOCK_BOOKING_VARIANT : undefined);
 // ADR-058 D2: block and unit at most 64 characters, no control characters; the note may hold line breaks.
@@ -74,6 +73,22 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
     return { id, cartId: c.id, productId, variantId, title, quantity, unitPrice, currencyCode };
   };
   const detail = (c) => ({ ...header(c), items: c.lines.map(item), totals: totals(c), paymentMethods: c.completedAt ? [] : paymentMethods, fulfillment: c.fulfillment });
+  const iso = (ms) => new Date(ms).toISOString().replace('.000Z', 'Z');
+  /**
+   * PROVISIONAL booking rules at checkout (ADR-017 D6, D9; backend E17-T12 reasons): a started slot is closed
+   * (`slotClosed`), a lapsed hold is gone (`holdLapsed`), a live hold is renewed for 15 minutes on prepare, and cash is
+   * refused for a cart that holds a slot (`422` `bookingPrepaidOnly`, backend ADR-069).
+   */
+  const bookingRefusal = (cart, providerId, { renew }) => {
+    const held = cart.lines.filter((l) => l.slot);
+    if (held.length === 0) return null;
+    const at = now().getTime();
+    if (held.some((l) => at >= Date.parse(l.slot.startsAt))) return failure(409, 'DOMAIN_CONFLICT', 'The slot has started', 'slotClosed');
+    if (held.some((l) => at >= Date.parse(l.slot.holdExpiresAt))) return failure(409, 'DOMAIN_CONFLICT', 'The hold has lapsed', 'holdLapsed');
+    if (providerId === 'cod') return failure(422, 'UNPROCESSABLE_ENTITY', 'A booking is paid in advance', 'bookingPrepaidOnly');
+    if (renew) for (const l of held) l.slot.holdExpiresAt = iso(at + BOOKING_HOLD_MS);
+    return null;
+  };
   const scopeOk = (b) => isId(b?.storeId) && isId(b?.regionId) && isId(b?.salesChannelId);
 
   /** The cart, if this request may use it: the guest token for a guest cart, a session for a customer cart. */
@@ -137,6 +152,8 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       if (cart.token) return failure(403, 'VALIDATION_ERROR', 'Sign in to check out from this stall', 'signInRequired');
       const stall = MOCK_STALLS.find((s) => s.storeId === cart.storeId);
       if (!isOpen(stall, toMarketTime(now()))) return failure(409, 'DOMAIN_CONFLICT', 'The stall is not taking orders now (closed)', 'stallNotOperating');
+      const bookingRefused = bookingRefusal(cart, providerId, { renew: true });
+      if (bookingRefused) return bookingRefused;
       const t = totals(cart);
       if (!t.totalsComplete) return failure(409, 'DOMAIN_CONFLICT', `Cart totals are incomplete: ${t.incompleteReasons.join(', ')}`, 'incompleteTotals');
       if (!stall.modes.includes(cart.fulfillment.mode)) return failure(409, 'DOMAIN_CONFLICT', 'The stall no longer offers this fulfillment mode; choose another one', 'fulfillmentModeUnavailable');
@@ -164,6 +181,8 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       const stall = MOCK_STALLS.find((s) => s.storeId === cart.storeId);
       if (!isOpen(stall, toMarketTime(now()))) return failure(409, 'DOMAIN_CONFLICT', 'The stall is not taking orders now (closed)', 'stallNotOperating');
       if (!stall.modes.includes(cart.fulfillment.mode)) return failure(409, 'DOMAIN_CONFLICT', 'The stall no longer offers this fulfillment mode; choose another one', 'fulfillmentModeUnavailable');
+      const bookingRefused = bookingRefusal(cart, cart.attempt.providerId, { renew: false });
+      if (bookingRefused) return bookingRefused;
       cart.orderId = `order_mock_${cart.id.slice(10)}`;
       cart.completedAt = new Date(0).toISOString();
       orders?.record({

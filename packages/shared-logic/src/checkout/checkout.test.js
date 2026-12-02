@@ -229,3 +229,69 @@ describe('toCheckoutDetails (client checks)', () => {
     expect(toCheckoutDetails({ mode: 'SELF_DELIVERY', block: 'B'.repeat(65), unit: 'U'.repeat(64), paymentMethod: 'cod' }, options).fieldErrors).toEqual({ 'address.block': 'Block hoặc toà nhà tối đa 64 ký tự.' });
   });
 });
+
+// E05-T04 (ADR-017 D6, D9; backend ADR-069, E17-T12): a cart that holds a slot, against the PROVISIONAL cart mock (R31).
+describe('checkout of a booking cart (ADR-017 D6, D9)', () => {
+  const VARIANT = 'var_mock_court_hour';
+  async function bookingCart(view, { slotId = 'slot_mock_2', quantity = 2 } = {}) {
+    useSessionStore.getState().signIn('id-token-1');
+    useSessionStore.getState().setCustomerId('cus_1');
+    const { openCart } = await import('../carts/carts.js');
+    const entry = await openCart(view.apiClient, { stall: LUNCH_STALL, cluster: CLUSTER });
+    await view.apiClient.post(`/carts/${entry.cartId}/line-items`, { variantId: VARIANT, quantity, slotId });
+    return entry;
+  }
+
+  it('offers no cash for a cart that holds a slot, and keeps both methods for an ordinary cart', async () => {
+    const view = client();
+    const entry = await bookingCart(view);
+    const cart = await fetchCart(view.apiClient, entry);
+    expect(cart.paymentMethods).toEqual(['cod', 'vietqr_direct']);
+    expect(offeredPaymentMethods(cart)).toEqual(['vietqr_direct']);
+    expect(offeredPaymentMethods({ paymentMethods: ['cod', 'vietqr_direct'], hasBooking: false })).toEqual(['cod', 'vietqr_direct']);
+  });
+
+  it('refuses cash by its reason (`422` `bookingPrepaidOnly`) and keeps the cart; VietQR places the order', async () => {
+    const view = client();
+    const entry = await bookingCart(view);
+    const refused = await placeOrder(view.apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'cod' });
+    expect(refused).toMatchObject({ ok: false, problem: CheckoutProblem.BOOKING_PREPAID_ONLY });
+    expect(useCartStore.getState().entryFor(LUNCH_STALL.id)).not.toBeNull();
+    expect(await placeOrder(view.apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'vietqr_direct' })).toMatchObject({ ok: true });
+  });
+
+  it('a live hold is renewed by checkout: a hold 10 minutes old still completes 10 minutes later', async () => {
+    let clock = LUNCH;
+    const view = client({ now: () => clock });
+    const entry = await bookingCart(view);
+    clock = new Date(LUNCH.getTime() + 10 * 60 * 1000);
+    const prepared = await placeOrder(view.apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'vietqr_direct', completionAttempts: 1 });
+    expect(prepared.ok).toBe(true);
+  });
+
+  it('a lapsed hold is `holdLapsed` and the slot stays in the cart for "Chọn lại giờ"', async () => {
+    let clock = LUNCH;
+    const view = client({ now: () => clock });
+    const entry = await bookingCart(view);
+    clock = new Date(LUNCH.getTime() + 16 * 60 * 1000);
+    expect(await placeOrder(view.apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'vietqr_direct' })).toMatchObject({ ok: false, problem: CheckoutProblem.HOLD_LAPSED });
+    expect(useCartStore.getState().entryFor(LUNCH_STALL.id)).not.toBeNull();
+  });
+
+  it('a slot that has started is `slotClosed`, checked before the hold', async () => {
+    let clock = LUNCH;
+    const view = client({ now: () => clock });
+    // The next slot starts at 13:00 (the stall sells until 14:00); at 13:05 it has started and the hold (12:45) has lapsed.
+    const entry = await bookingCart(view, { slotId: 'slot_mock_0', quantity: 1 });
+    clock = new Date('2026-11-23T13:05:00+07:00');
+    expect(await placeOrder(view.apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'vietqr_direct' })).toMatchObject({ ok: false, problem: CheckoutProblem.SLOT_UNAVAILABLE });
+  });
+
+  it('maps each booking reason to a problem, and leaves a 409 without one as a cart change', () => {
+    const refusal = (status, kind, reason) => new ApiRequestError({ status, kind, errors: [{ code: 'X', message: 'x', ...(reason ? { reason } : {}) }] });
+    expect(toCheckoutProblem(refusal(422, ErrorKind.UNPROCESSABLE, 'bookingPrepaidOnly')).problem).toBe(CheckoutProblem.BOOKING_PREPAID_ONLY);
+    for (const reason of ['slotFull', 'slotClosed', 'slotNotFound']) expect(toCheckoutProblem(refusal(409, ErrorKind.CONFLICT, reason)).problem).toBe(CheckoutProblem.SLOT_UNAVAILABLE);
+    expect(toCheckoutProblem(refusal(409, ErrorKind.CONFLICT, 'holdLapsed')).problem).toBe(CheckoutProblem.HOLD_LAPSED);
+    expect(toCheckoutProblem(refusal(409, ErrorKind.CONFLICT)).problem).toBe(CheckoutProblem.CART_CHANGED);
+  });
+});

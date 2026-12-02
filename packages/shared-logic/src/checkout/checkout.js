@@ -13,11 +13,15 @@
 //   `providerNotOffered`, `incompleteTotals` (read `GET /carts/{id}` for `totals.incompleteReasons`),
 //   `totalChanged`, `providerChanged`, `attemptEnded` (reset, then prepare again), `noPayableBalance`,
 //   `alreadyPaid`, `alreadyCompleted`, `cartCompleted`. The client never parses a message.
+// - Booking (ADR-017 D6, D9; backend ADR-069, E17-T12): a cart that holds a slot is prepaid only, so cash is not offered
+//   for it, and a refusal `422` `bookingPrepaidOnly` is handled if it arrives; `409` `slotFull`, `slotClosed`,
+//   `slotNotFound` (the slot is gone) and `holdLapsed` send the buyer back to the cart to choose another time.
 // The address and note are the buyer's personal data: never logged or stored, only sent (SAD §12).
 import { useCallback, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ErrorKind } from '@mnd-market/api-client';
 import { useApiClient } from '../api/storefront-api.js';
+import { BookingProblem, bookingKeys, bookingReasonProblem } from '../booking/booking.js';
 import { CART_TOKEN_HEADER, cartKeys, fetchCart, isStallNotOperating } from '../carts/carts.js';
 import { useCartStore } from '../stores/cart-store.js';
 
@@ -32,6 +36,12 @@ export const CheckoutProblem = Object.freeze({
   STALL_NOT_OPERATING: 'stall-not-operating',
   CART_CHANGED: 'cart-changed',
   DETAILS_REQUIRED: 'details-required',
+  /** A booking cart cannot be paid on receipt (`bookingPrepaidOnly`). */
+  BOOKING_PREPAID_ONLY: 'booking-prepaid-only',
+  /** A held slot is full, closed or gone (`slotFull`, `slotClosed`, `slotNotFound`). */
+  SLOT_UNAVAILABLE: 'slot-unavailable',
+  /** The hold on a slot ran out (`holdLapsed`). */
+  HOLD_LAPSED: 'hold-lapsed',
   INVALID: 'invalid',
   FAILED: 'failed',
 });
@@ -39,10 +49,11 @@ export const CheckoutProblem = Object.freeze({
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 
 /**
- * The methods to offer for a cart read by toCart(): exactly the backend's list, in its order, and none when it
- * lists none (ADR-011 D1, superseding ADR-006 D3's fallback): checkout would refuse any other.
+ * The methods to offer for a cart read by toCart(): the backend's list, in its order, and none when it lists none
+ * (ADR-011 D1, superseding ADR-006 D3's fallback): checkout would refuse any other. A cart that holds a slot is
+ * prepaid only (ADR-017 D6), so cash is left out of it.
  */
-export const offeredPaymentMethods = (cart) => cart?.paymentMethods ?? [];
+export const offeredPaymentMethods = (cart) => (cart?.paymentMethods ?? []).filter((method) => !(cart.hasBooking && method === PaymentMethod.COD));
 
 /**
  * The form's values → the R12 body, plus client-side checks (Vietnamese copy keyed like backend fields).
@@ -148,6 +159,10 @@ export function toCheckoutProblem(error) {
   if (error instanceof IncompleteCart) return { problem: error.reasons.includes('fulfillment_missing') ? CheckoutProblem.DETAILS_REQUIRED : CheckoutProblem.CART_CHANGED };
   if (error instanceof ProviderNotOffered || refused(error, 'providerNotOffered')) return { problem: CheckoutProblem.INVALID, fieldErrors: { providerId: PROVIDER_NOT_OFFERED } };
   if (refused(error, 'signInRequired')) return { problem: CheckoutProblem.SIGN_IN_REQUIRED };
+  const booking = bookingReasonProblem(error);
+  if (booking === BookingProblem.PREPAID_ONLY) return { problem: CheckoutProblem.BOOKING_PREPAID_ONLY };
+  if (booking === BookingProblem.HOLD_LAPSED) return { problem: CheckoutProblem.HOLD_LAPSED };
+  if (booking === BookingProblem.SLOT_FULL || booking === BookingProblem.SLOT_CLOSED || booking === BookingProblem.NOT_FOUND) return { problem: CheckoutProblem.SLOT_UNAVAILABLE };
   if (isStallNotOperating(error)) return { problem: CheckoutProblem.STALL_NOT_OPERATING };
   if (refused(error, 'fulfillmentModeUnavailable') || refused(error, 'fulfillmentNotSupported')) return { problem: CheckoutProblem.INVALID, fieldErrors: { mode: MODE_UNAVAILABLE } };
   if (error?.kind === ErrorKind.CONFLICT) return { problem: CheckoutProblem.CART_CHANGED, error };
@@ -177,7 +192,11 @@ export function useCheckout({ stallId, entry }) {
       try {
         const result = await placeOrder(apiClient, { stallId, entry, details, providerId });
         await queryClient.invalidateQueries({ queryKey: cartKeys.detail(entry.cartId) });
-        if (!result.ok) setOutcome(result);
+        if (!result.ok) {
+          setOutcome(result);
+          // A slot that is gone changes what is open: the next picker reads the availability again (ADR-017 D9, D11).
+          if (result.problem === CheckoutProblem.SLOT_UNAVAILABLE || result.problem === CheckoutProblem.HOLD_LAPSED) queryClient.invalidateQueries({ queryKey: bookingKeys.all });
+        }
         return result;
       } finally {
         running.current = false;

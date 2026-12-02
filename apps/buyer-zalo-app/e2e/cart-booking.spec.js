@@ -77,3 +77,27 @@ test('signed in with Zalo: a held slot in the cart, a refused change, and "Chọ
   await expect(page).toHaveURL(`${BASE}/stalls/stl_mock_lunch`);
   await expect(page.getByRole('link', { name: 'Giỏ hàng 1 món' })).toBeVisible();
 });
+
+// E05-T04 (ADR-017 D6): a cart that holds a slot is prepaid only; VietQR places the order.
+test('checkout of a booking cart: no cash, VietQR places the order', async ({ page }, testInfo) => {
+  await page.goto(`${BASE}/sign-in?returnTo=%2Fstalls%2Fstl_mock_lunch`);
+  await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
+  await page.getByRole('button', { name: 'Thêm Cơm gà xối mỡ vào giỏ' }).click();
+  await expect(page.getByRole('link', { name: 'Giỏ hàng 1 món' })).toBeVisible();
+  await holdSlot(page, testInfo, { quantity: 2, slotId: 'slot_mock_2' });
+  await page.getByRole('link', { name: 'Giỏ hàng 1 món' }).click();
+  await page.getByRole('link', { name: 'Đặt hàng' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Đặt hàng' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Chuyển khoản VietQR' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Tiền mặt khi nhận hàng' })).toHaveCount(0);
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath('checkout-booking.png'), fullPage: true });
+
+  await page.getByRole('radio', { name: 'Giao tận nơi' }).check();
+  await page.getByRole('textbox', { name: 'Block hoặc toà nhà' }).fill('Block B1');
+  await page.getByRole('textbox', { name: 'Số căn hộ' }).fill('12.03');
+  await page.getByRole('radio', { name: 'Chuyển khoản VietQR' }).check();
+  await page.getByRole('button', { name: 'Đặt hàng' }).click();
+  await expect(page).toHaveURL(/\/orders\/order_mock_\d+\/payment$/);
+});

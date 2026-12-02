@@ -18,9 +18,9 @@ export { MOCK_CLUSTERS, MOCK_ZALO_LOCATIONS, clusterRoutes } from './clusters.mo
 export { MOCK_LINKED_ZALO_PHONE_TOKEN, MOCK_LINK_CODE, MOCK_TAKEN_PHONE_TOKEN, authRoutes } from './auth.mock.js';
 export { MOCK_CATEGORIES, MOCK_STALLS, MOCK_VARIANTS, listingRoutes, fold } from './listings.mock.js';
 export { MOCK_PHOTO_ORIGIN, MOCK_STALL_PHOTOS, stallRoutes, toMockStallProfile } from './stalls.mock.js';
-export { BOOKING_HOLD_MS, MOCK_BOOKING_VARIANT, cartRoutes } from './carts.mock.js';
+export { BOOKING_HOLD_MS, cartRoutes } from './carts.mock.js';
 export { MOCK_REVIEWED_PRODUCT, MOCK_STORE_RATING_COUNTS, createReviewLedger, feedbackRoutes } from './feedback.mock.js';
-export { bookingRoutes } from './booking.mock.js';
+export { MOCK_BOOKING_VARIANT, bookingRoutes } from './booking.mock.js';
 export { MOCK_RECEIPT_CODE, MOCK_SURVEYS, surveyRoutes } from './surveys.mock.js';
 export { MAX_MOCK_SUBSCRIPTIONS, MOCK_VAPID_PUBLIC_KEY, notificationRoutes } from './notifications.mock.js';
 export { MOCK_PAYEE, createOrderBook, crc16, orderRoutes, vietQrPayload } from './orders.mock.js';

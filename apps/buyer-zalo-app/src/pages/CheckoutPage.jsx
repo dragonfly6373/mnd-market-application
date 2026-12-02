@@ -2,7 +2,10 @@
 // current stall's cart, a short summary, then the shared form. The details are saved on the backend cart before
 // checkout (R12), so after sign-in the form opens with them again; the payment choice comes back in `?payment=`.
 import {
+  BookingProblem,
   CheckoutProblem,
+  PaymentMethod,
+  bookingProblemText,
   formatVnd,
   offeredPaymentMethods,
   signInPath,
@@ -53,7 +56,9 @@ function Checkout({ cart, entry, stall, payment }) {
   const navigate = useNavigate();
   const { submit, pending, outcome } = useCheckout({ stallId: stall.id, entry });
   const [clientErrors, setClientErrors] = useState({});
-  const paymentMethods = offeredPaymentMethods(cart);
+  // A booking cart is prepaid only (ADR-017 D6): if the backend still refuses cash, it leaves the choices.
+  const refusedCash = outcome?.problem === CheckoutProblem.BOOKING_PREPAID_ONLY;
+  const paymentMethods = offeredPaymentMethods(cart).filter((method) => !(refusedCash && method === PaymentMethod.COD));
   const saved = cart.fulfillment;
 
   const onSubmit = async (values) => {
@@ -106,6 +111,20 @@ function CheckoutNotice({ outcome }) {
         <div className="checkout__notice" role="alert">
           <p>Giỏ hàng cần cập nhật trước khi đặt hàng.</p>
           <Link to="/cart">Xem lại giỏ hàng</Link>
+        </div>
+      );
+    case CheckoutProblem.BOOKING_PREPAID_ONLY:
+      return (
+        <div className="checkout__notice" role="alert">
+          <p>{bookingProblemText(BookingProblem.PREPAID_ONLY)} Chọn chuyển khoản VietQR để đặt hàng.</p>
+        </div>
+      );
+    case CheckoutProblem.SLOT_UNAVAILABLE:
+    case CheckoutProblem.HOLD_LAPSED:
+      return (
+        <div className="checkout__notice" role="alert">
+          <p>{bookingProblemText(outcome.problem === CheckoutProblem.HOLD_LAPSED ? BookingProblem.HOLD_LAPSED : BookingProblem.SLOT_FULL)}</p>
+          <Link to="/cart">Về giỏ hàng để chọn lại giờ</Link>
         </div>
       );
     case CheckoutProblem.DETAILS_REQUIRED:

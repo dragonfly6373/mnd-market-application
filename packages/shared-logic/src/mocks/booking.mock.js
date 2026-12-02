@@ -35,6 +35,12 @@ function courtSlots(nowMs) {
 /** One slot of `res_mock_court` by its ID at `nowMs`, or null: the cart mock holds slots with it (E05-T03). */
 export const courtSlot = (slotId, nowMs) => courtSlots(nowMs).find((s) => s.slotId === slotId) ?? null;
 
+/**
+ * PROVISIONAL (R30 parked, R31 and backend E07-T25 not built): the one bookable variant of the mocks, sold by `stl_mock_lunch`
+ * and held with a `slotId` of `res_mock_court`. The cart mock holds it (E05-T03), the order mock lists it (E05-T04).
+ */
+export const MOCK_BOOKING_VARIANT = { variantId: 'var_mock_court_hour', productId: 'p_mock_court', stallId: 'stl_mock_lunch', title: 'Sân cầu lông', variantTitle: '1 giờ', amount: 150000 };
+
 const price = (slot) => ({ amount: slot.markdown ? 120000 : 150000, currencyCode: 'VND', source: slot.markdown ? 'MARKDOWN' : 'BASE', discountBp: slot.markdown ? 2000 : null, nextChangeAt: null });
 
 function bookings(nowMs) {

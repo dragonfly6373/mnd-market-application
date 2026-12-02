@@ -6,7 +6,8 @@ import { serveOidcIssuer } from './oidc-issuer.js';
 // memory, so no reload after sign-in) → the list with the stall names → skip one behind the confirmation. The mock
 // seeds two invitations for the buyer's delivered orders.
 // An order with no seller rating yet answers 404, by the built contract (E03-T03).
-const EXPECTED_404 = /^Failed to load resource: .* 404 .*\/api\/orders\/[^/]+\/seller-rating$/;
+// An identified-only route answers 404 for a confidential survey (E16-T27; E04-T05 shows "needs the receipt code").
+const EXPECTED_404 = /^Failed to load resource: .* 404 .*\/api\/(orders\/[^/]+\/seller-rating|me\/feedback\/surveys\/[^/]+\/response)$/;
 const LUNCH = new Date('2026-11-23T12:30:00+07:00');
 
 test.beforeEach(async ({ page }, testInfo) => {
@@ -94,7 +95,8 @@ test('answer a survey: pages, a required question, a condition, the receipt', as
   expect(await axeViolations(page)).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('survey-receipt.png'), fullPage: true });
   await page.getByRole('link', { name: 'Về danh sách khảo sát' }).click();
-  await expect(page.getByRole('list', { name: 'Khảo sát' }).getByRole('listitem')).toHaveCount(1);
+  // `exact` keeps the answered-history list ("Khảo sát đã trả lời") out of the count: it now holds this survey.
+  await expect(page.getByRole('list', { name: 'Khảo sát', exact: true }).getByRole('listitem')).toHaveCount(1);
 });
 
 test('the card "Khảo sát về đơn này" on a delivered order opens the form', async ({ page }) => {

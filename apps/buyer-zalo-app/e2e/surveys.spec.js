@@ -8,7 +8,7 @@ import { APP_ID, ORIGIN, serveMiniApp } from './zalo-host.js';
 // and reach the page again from the account bar.
 const BASE = `${ORIGIN}/zapps/${APP_ID}`;
 // An order with no seller rating yet answers 404, by the built contract (E03-T03); Chromium names only the status.
-const EXPECTED_404 = (message) => / 404 /.test(message.text()) && /\/api\/orders\/[^/]+\/seller-rating$/.test(message.location().url);
+const EXPECTED_404 = (message) => / 404 /.test(message.text()) && /\/api\/(orders\/[^/]+\/seller-rating|me\/feedback\/surveys\/[^/]+\/response)$/.test(message.location().url);
 const EHOME3 = { id: 'cl_mock_ehome3', name: 'Ehome 3', salesChannelId: 'sc_mock_ehome3', regionId: 'reg_mock_vn' };
 
 test.beforeEach(async ({ page }, testInfo) => {
@@ -77,6 +77,9 @@ test('answer a survey: pages, a required question, a condition, the receipt', as
   await form.getByRole('button', { name: 'Gửi' }).click();
   await expect(page.getByLabel('Mã biên nhận')).toHaveText('RC-MOCK-0001');
   await page.screenshot({ path: testInfo.outputPath('survey-receipt.png'), fullPage: true });
+  await page.getByRole('link', { name: 'Về danh sách khảo sát' }).click();
+  // `exact` keeps the answered-history list ("Khảo sát đã trả lời") out of the count.
+  await expect(page.getByRole('list', { name: 'Khảo sát', exact: true }).getByRole('listitem')).toHaveCount(1);
 });
 
 test('the card "Khảo sát về đơn này" on a delivered order opens the form', async ({ page }) => {

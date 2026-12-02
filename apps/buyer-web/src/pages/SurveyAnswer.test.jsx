@@ -168,6 +168,37 @@ describe('survey answering page', () => {
     expect(router.state.location.search).toBe('?invitation=inv_mock_1');
   });
 
+  it('after a submission the pending list is read again and no longer holds the answered invitation (E04-T03 host e2e)', async () => {
+    const user = userEvent.setup();
+    const { requests } = renderAt('/surveys');
+    const list = await screen.findByRole('list', { name: 'Khảo sát' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    await user.click(within(list).getAllByRole('link', { name: 'Trả lời' })[1]);
+    const short = within(await screen.findByRole('form', { name: 'Góp ý nhanh' }));
+    await user.click(short.getByRole('radio', { name: '5' }));
+    await user.click(short.getByRole('button', { name: 'Gửi' }));
+    await user.click(await screen.findByRole('link', { name: 'Về danh sách khảo sát' }));
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Khảo sát' })).getAllByRole('listitem')).toHaveLength(1));
+    expect(requests().filter((r) => r.path.endsWith('/surveys/pending')).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('the long survey with an invitation also leaves the pending list (host e2e a)', async () => {
+    const user = userEvent.setup();
+    renderAt('/surveys');
+    const list = await screen.findByRole('list', { name: 'Khảo sát' });
+    await user.click(within(list).getAllByRole('link', { name: 'Trả lời' })[0]);
+    const view = within(await form());
+    await user.click(score(view, NPS, 10));
+    await user.click(view.getByRole('button', { name: 'Tiếp' }));
+    await user.click(view.getByRole('checkbox', { name: 'Hương vị' }));
+    await user.click(view.getByRole('button', { name: 'Tiếp' }));
+    await user.type(view.getByRole('textbox', { name: 'Bạn muốn nhắn gì cho quán?' }), 'Ngon lắm');
+    await user.click(view.getByRole('button', { name: 'Tiếp' }));
+    await user.click(view.getByRole('button', { name: 'Gửi' }));
+    await user.click(await screen.findByRole('link', { name: 'Về danh sách khảo sát' }));
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Khảo sát' })).getAllByRole('listitem')).toHaveLength(1));
+  });
+
   it('a delivered order shows the card "Khảo sát về đơn này" and it opens the form', async () => {
     const user = userEvent.setup();
     renderAt('/orders/order_mock_past_1');

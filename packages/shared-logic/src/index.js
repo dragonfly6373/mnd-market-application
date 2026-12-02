@@ -199,6 +199,7 @@ export {
   dismissInvitation,
   fetchAnsweredSurveys,
   fetchPendingSurveys,
+  fetchOwnResponse,
   fetchResponseByReceipt,
   fetchSurvey,
   fetchSurveyResults,
@@ -225,6 +226,8 @@ export {
   useSurveyResults,
   validateAnswers,
   visibleQuestions,
+  toStoredResponse,
+  withdrawOwnResponse,
   withdrawResponseByReceipt,
 } from './surveys/surveys.js';
 export {
@@ -236,3 +239,4 @@ export {
   useSurveyAnswering,
   validateProfile,
 } from './surveys/answering.js';
+export { describeAnswers, historyProblemText, useAnsweredHistory, useOwnResponse, useReceiptLookup, useSurveyResultsView } from './surveys/history.js';

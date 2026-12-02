@@ -1,8 +1,8 @@
 // Survey routes for development and tests (ADR-016, E04-T01). Fictional data only. They mirror the BUILT backend
 // (Feedback SAD §11, §12; backend E16-T08, T13, T14; the code is the contract), including its refusals: a status and an
 // English message and, until backend E16-T25 is built, NO `reason` (ADR-018 D5). PROVISIONAL: the own response by
-// account (`GET|DELETE /me/feedback/surveys/{id}/response`, backend E16-T27) is accepted but not built, so it is not
-// mocked here.
+// account (`GET|DELETE /me/feedback/surveys/{id}/response`, backend E16-T27) is accepted but not built: its mock
+// below is shaped like the receipt read, for `identified` responses only (`404` for the others), and is marked provisional.
 // - `GET /me/feedback/surveys/pending`: a person; `complete` true; two seeded invitations for the buyer's delivered
 //   order `order_mock_past_1`.
 // - `POST /me/feedback/survey-invitations/:id/dismissal`: `404` unknown, `409` already answered or dismissed.
@@ -12,6 +12,7 @@
 //   (`400`), the minimum age (`422`), a second answer (`409`); the one-time `receiptCode` comes back once.
 // - `GET /me/feedback/surveys/answered`, `GET /me/feedback/surveys/:id/results`, `GET|DELETE
 //   /feedback/survey-responses/mine` with `X-Survey-Receipt`.
+// - PROVISIONAL (R28, E16-T27): `GET|DELETE /me/feedback/surveys/:id/response`.
 const envelope = (data, meta = null) => ({ data, meta, errors: [] });
 const failure = (status, code, message) => ({ status, body: { data: null, meta: null, errors: [{ code, message }] } });
 const bearer = (headers) => /^Bearer \S+$/.test(headers.get('Authorization') ?? '');
@@ -133,6 +134,22 @@ export function surveyRoutes() {
       if (!answered.has(request.params.surveyId)) return failure(404, 'NOT_FOUND', 'No shared results for this survey');
       if (request.params.surveyId === 'sv_mock_short') return { body: envelope({ surveyId: 'sv_mock_short', storeId: 'st_mock_morning', name: 'Góp ý nhanh', surveyVersion: 1, respondentMode: 'confidential', source: 'live', computedAt: NOW, suppressed: true, responseCount: null, unauthenticatedCount: null, questions: [], profile: [], featuredAnswers: [] }) };
       return { body: envelope({ surveyId: 'sv_mock_csat', storeId: 'st_mock_lunch', name: 'Khảo sát sau giao hàng', surveyVersion: 3, respondentMode: 'identified', source: 'live', computedAt: NOW, suppressed: false, responseCount: 12, unauthenticatedCount: 0, questions: [{ key: 'nps', type: 'nps', suppressed: false, answered: 12, nps: 42, csat: null, mean: null, distribution: [{ value: '10', count: 6, suppressed: false }, { value: '9', count: 3, suppressed: false }, { value: '5', count: 3, suppressed: false }], textAnswers: null }, { key: 'csat', type: 'csat', suppressed: false, answered: 12, nps: null, csat: 83, mean: null, distribution: [{ value: '5', count: 8, suppressed: false }, { value: '4', count: 2, suppressed: false }, { value: '2', count: 2, suppressed: false }], textAnswers: null }, { key: 'liked', type: 'multi_choice', suppressed: true, answered: 3, nps: null, csat: null, mean: null, distribution: [], textAnswers: null }], profile: [], featuredAnswers: [{ questionKey: 'comment', text: 'Cơm nóng, giao nhanh.' }] }) };
+    },
+    // PROVISIONAL (R28, backend E16-T27, accepted and not built): identified responses only.
+    'GET /me/feedback/surveys/:surveyId/response': (request) => {
+      const refused = needSession(request);
+      if (refused) return refused;
+      const found = answered.get(request.params.surveyId);
+      if (!found || MOCK_SURVEYS[found.surveyId].respondentMode !== 'identified') return failure(404, 'NOT_FOUND', 'No response for this survey');
+      return { body: envelope({ surveyId: found.surveyId, surveyVersion: MOCK_SURVEYS[found.surveyId].surveyVersion, respondentMode: 'identified', submittedOn: '2026-11-23', submittedAt: NOW, withdrawn: false, answers: found.answers.map((a) => ({ questionKey: a.questionKey, value: a.value ?? null, choices: a.choices ?? null, text: a.text ?? null })), profile: null }) };
+    },
+    'DELETE /me/feedback/surveys/:surveyId/response': (request) => {
+      const refused = needSession(request);
+      if (refused) return refused;
+      const found = answered.get(request.params.surveyId);
+      if (!found || MOCK_SURVEYS[found.surveyId].respondentMode !== 'identified') return failure(404, 'NOT_FOUND', 'No response for this survey');
+      answered.delete(found.surveyId);
+      return { status: 204, body: null };
     },
     'GET /feedback/survey-responses/mine': ({ headers }) => {
       const receipt = headers.get('X-Survey-Receipt');

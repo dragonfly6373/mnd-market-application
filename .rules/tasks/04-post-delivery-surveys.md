@@ -23,7 +23,7 @@
 - [x] **E04-T01: Survey adapters and mocks (ADR-016 D4–D7, D12, D13).** **Approved (autopilot, 2026-12-02):** [brief](completed/E04-T01-survey-adapters.md); 17 tests. `shared-logic/src/surveys/`: pending, dismissal, survey read, submit, answered, results, receipt read; the `showIf` evaluator and answer validation (pure, tested); `surveys.mock.js`; query keys.
 - [x] **E04-T02: Pending list and dismissal (ADR-016 D2, D3, D8).** **Approved (autopilot, 2026-12-02); host e2e passed at d82311a:** [brief](completed/E04-T02-pending-surveys.md); `/surveys` in both apps, account-menu and order-page entries, stall lookup by `storeId`, dismissal behind `ConfirmDialog`.
 - [x] **E04-T03: Answering form (ADR-016 D4–D7, D12).** **Approved (autopilot, 2026-12-02); host e2e open:** [brief](completed/E04-T03-answering-form.md); the one-time receipt screen is built here; card on the order page, leave guard. `/surveys/:surveyId`: pages, required questions, every question type, conditions, collection notice, profile fields, refusals.
-- [ ] **E04-T04: Result screen, history and shared results (ADR-016 D6, D10, D11).** One-time receipt code, answered history, results page, "my answers by receipt".
+- [x] **E04-T04: Result screen, history and shared results (ADR-016 D6, D10, D11).** **Approved (autopilot, 2026-12-02); host e2e open:** [brief](completed/E04-T04-history-results-own-answers.md); history, results page, own answers (provisional by account, E16-T27) and by receipt code. One-time receipt code, answered history, results page, "my answers by receipt".
 - [ ] **E04-T05: Epic gate.** R28, R29 answered and aligned, host e2e confirmed, SAD rows updated, epic archived.
 
 ## Verification Gates
@@ -34,3 +34,4 @@ As Epic 03.
 - 2026-12-02: backend ADR-075: survey reasons (E16-T25) and the own response by account (E16-T27) are authorized, not built.
 - 2026-12-02 (run 8): E04-T01 and E04-T02 approved.
 - 2026-12-02 (run 9): E04-T03 approved; the answering route, the receipt screen and the order-page card exist; host e2e of E04-T03 open.
+- 2026-12-02 (run 9): E04-T04 approved; by-account reads run on a provisional mock until backend E16-T27 is built.

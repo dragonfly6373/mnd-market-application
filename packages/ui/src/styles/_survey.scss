@@ -153,3 +153,75 @@
   font-size: var(--font-size-lg);
   overflow-wrap: anywhere;
 }
+
+.survey-item__reply {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+
+.survey-answers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.survey-answers__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.survey-answers dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.survey-answers dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.survey-own,
+.survey-lookup,
+.survey-lookup__form,
+.survey-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.survey-lookup {
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.survey-result {
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.survey-distribution {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    justify-content: space-between;
+  }
+}
+
+.survey-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}

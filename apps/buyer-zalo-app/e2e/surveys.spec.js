@@ -85,3 +85,24 @@ test('the card "Khảo sát về đơn này" on a delivered order opens the form
   await page.getByRole('region', { name: 'Khảo sát về đơn này' }).getByRole('link', { name: 'Trả lời' }).click();
   await expect(page.getByRole('form', { name: 'Khảo sát sau giao hàng' })).toBeVisible();
 });
+
+// E04-T04 (ADR-016 D10, D11) at 360 px: answer the short confidential survey, find it in the answered history and read
+// it back with the receipt code.
+test('answered history and my answers by receipt code', async ({ page }) => {
+  await page.goto(`${BASE}/sign-in?returnTo=%2Fsurveys`);
+  await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
+  await page.getByRole('list', { name: 'Khảo sát' }).getByRole('link', { name: 'Trả lời' }).nth(1).click();
+  const form = page.getByRole('form', { name: 'Góp ý nhanh' });
+  await form.getByText('5', { exact: true }).click();
+  await form.getByRole('button', { name: 'Gửi' }).click();
+  const code = (await page.getByLabel('Mã biên nhận').textContent()).trim();
+  await page.getByRole('link', { name: 'Về danh sách khảo sát' }).click();
+
+  const history = page.getByRole('list', { name: 'Khảo sát đã trả lời' });
+  await expect(history.getByText('Góp ý nhanh')).toBeVisible();
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await page.getByLabel('Mã biên nhận').fill(code);
+  await page.getByRole('button', { name: 'Xem', exact: true }).click();
+  await expect(page.getByText('Bạn chấm mấy sao cho bữa sáng?')).toBeVisible();
+});

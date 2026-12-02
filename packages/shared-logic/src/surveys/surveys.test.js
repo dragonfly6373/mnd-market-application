@@ -9,6 +9,7 @@ import {
   dismissInvitation,
   fetchAnsweredSurveys,
   fetchPendingSurveys,
+  fetchOwnResponse,
   fetchResponseByReceipt,
   fetchSurvey,
   fetchSurveyResults,
@@ -23,6 +24,7 @@ import {
   toWireAnswers,
   validateAnswers,
   visibleQuestions,
+  withdrawOwnResponse,
   withdrawResponseByReceipt,
 } from './surveys.js';
 
@@ -185,7 +187,7 @@ describe('the built survey routes (mock)', () => {
     const survey = await fetchSurvey(api, 'sv_mock_short');
     const receipt = await submitSurvey(api, survey.id, buildSubmission({ survey, answers: { rating: 4 } }));
     const stored = await fetchResponseByReceipt(api, receipt.receiptCode);
-    expect(stored).toEqual({ surveyId: 'sv_mock_short', withdrawn: false, answers: [{ questionKey: 'rating', value: 4, choices: null, text: null }] });
+    expect(stored).toEqual({ surveyId: 'sv_mock_short', withdrawn: false, submittedOn: '2026-11-23', respondentMode: 'confidential', answers: [{ questionKey: 'rating', value: 4, choices: null, text: null }] });
     await withdrawResponseByReceipt(api, receipt.receiptCode);
     expect((await failureOf(fetchResponseByReceipt(api, receipt.receiptCode))).kind).toBe(ErrorKind.NOT_FOUND);
     expect((await failureOf(fetchResponseByReceipt(api, 'RC-WRONG'))).kind).toBe(ErrorKind.NOT_FOUND);
@@ -205,5 +207,18 @@ describe('surveyProblem', () => {
     expect(surveyProblem(error(ErrorKind.VALIDATION))).toBe(SurveyProblem.INVALID);
     expect(surveyProblem({ kind: 'server', errors: [{ message: 'Khảo sát đã kết thúc' }] })).toBe(SurveyProblem.FAILED);
     expect(surveyProblemText(SurveyProblem.MINOR)).toBe('Khảo sát này chưa dành cho bạn.');
+  });
+});
+
+describe('the own response by account (PROVISIONAL, R28, backend E16-T27)', () => {
+  it('reads and withdraws an identified response, and answers 404 for a confidential one', async () => {
+    const api = client();
+    await submitSurvey(api, 'sv_mock_csat', { surveyVersion: 3, noticeHash: 'nh_mock_1', answers: [{ questionKey: 'nps', value: 9 }] });
+    await submitSurvey(api, 'sv_mock_short', { surveyVersion: 1, noticeHash: 'nh_mock_2', answers: [{ questionKey: 'rating', value: 4 }] });
+    const own = await fetchOwnResponse(api, 'sv_mock_csat');
+    expect(own).toMatchObject({ surveyId: 'sv_mock_csat', withdrawn: false, respondentMode: 'identified', answers: [{ questionKey: 'nps', value: 9 }] });
+    expect((await failureOf(fetchOwnResponse(api, 'sv_mock_short'))).kind).toBe(ErrorKind.NOT_FOUND);
+    await withdrawOwnResponse(api, 'sv_mock_csat');
+    expect((await failureOf(fetchOwnResponse(api, 'sv_mock_csat'))).kind).toBe(ErrorKind.NOT_FOUND);
   });
 });

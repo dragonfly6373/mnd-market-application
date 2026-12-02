@@ -20,6 +20,7 @@ export const routes = [
       { path: 'checkout', lazy: page(() => import('../pages/CheckoutPage.jsx'), 'CheckoutPage') },
       { path: 'notifications', lazy: page(() => import('../pages/NotificationsPage.jsx'), 'NotificationsPage') },
       { path: 'surveys', lazy: page(() => import('../pages/SurveysPage.jsx'), 'SurveysPage') },
+      { path: 'surveys/:surveyId/results', lazy: page(() => import('../pages/SurveyResultsPage.jsx'), 'SurveyResultsPage') },
       { path: 'surveys/:surveyId', lazy: page(() => import('../pages/SurveyAnswerPage.jsx'), 'SurveyAnswerPage') },
       { path: 'orders', lazy: page(() => import('../pages/OrdersPage.jsx'), 'OrdersPage') },
       { path: 'orders/:orderId', lazy: page(() => import('../pages/OrderDetailPage.jsx'), 'OrderDetailPage') },

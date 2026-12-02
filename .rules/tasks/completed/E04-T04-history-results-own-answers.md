@@ -1,0 +1,35 @@
+# E04-T04 Answered history, shared results and my answers
+
+## Metadata
+- **Owner:** not assigned and autopilot (`sandbox-autopilot`)
+- **Branch:** `sandbox/main`
+- **Parent Epic:** [04-post-delivery-surveys.md](../04-post-delivery-surveys.md); master index [README](../README.md)
+- **Specs & ADRs:** [ADR-016](../../adr/016-post-delivery-surveys-client.md) D6, D10, D11, D13; [ADR-018](../../adr/018-backend-answers-2026-12-02.md) D7; [Storefront SAD](../../specs/02-1_SAD_Storefront.md) §4 J10
+- **Backend Contracts:** built `GET /me/feedback/surveys/answered`, `GET /me/feedback/surveys/{id}/results`, `GET|DELETE /feedback/survey-responses/mine` (backend E16-T13, T14); **provisional** `GET|DELETE /me/feedback/surveys/{id}/response` (R28, backend E16-T27: accepted, not built)
+- **Prerequisites:** E04-T01..T03 (approved)
+- **Status:** approved (autopilot, 2026-12-02), e2e criterion open
+
+## Objective
+On `/surveys` (both apps): the answered history with the owner's reply, "Xem kết quả" to `/surveys/:surveyId/results`, "Câu trả lời của tôi" by account (provisional), and "Xem câu trả lời của tôi" by receipt code with withdrawal. The results page shows aggregates only. The one-time receipt screen was built in E04-T03.
+
+## Acceptance Criteria
+- [x] History: name, answer day, the reply, paging (`Trang trước` / `Trang sau`), empty and failure states (`SurveyHistory.test.jsx` in both apps).
+- [x] Results: NPS, CSAT, mean, distribution, featured answers; a suppressed question or result shows "Chưa đủ câu trả lời để hiển thị"; `404` shows "Chưa có kết quả để xem"; labels come from the survey definition; signed out asks to sign in.
+- [x] Own answers by account (**provisional mock of E16-T27**): an identified response shows with labels and can be withdrawn behind a confirmation; `404` (confidential) says it needs the receipt code.
+- [x] By receipt code: the code is sent once in `X-Survey-Receipt`, the field is cleared at once, the code is in no storage; the result can be withdrawn behind a confirmation; a wrong code says so.
+- [x] Gates: `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2` (71 files, 718 tests), `yarn build`, `npx playwright test --list` (web 82 across two projects, Zalo 34).
+- [ ] Platform coverage: `surveys.spec.js` in both apps (answer, history, lookup by code; overflow and axe at 360 px); **host-only, not run here: open until the orchestrator confirms**.
+- [x] No secrets or personal data stored or logged.
+
+## Implementation Steps
+- [x] `shared-logic` `surveys/history.js` (`useAnsweredHistory`, `useSurveyResultsView`, `useOwnResponse`, `useReceiptLookup`, `describeAnswers`), `fetchOwnResponse`/`withdrawOwnResponse`/`toStoredResponse`, mock routes for E16-T27 marked PROVISIONAL.
+- [x] `ui` `SurveyHistory.jsx` (`AnsweredSurveys`, `OwnAnswers`, `ReceiptLookup`, `SurveyResults`), styles; both apps' `SurveysPage`, `SurveyResultsPage`, route.
+- [x] Tests and e2e; gates.
+
+## Session Notes & Progress Ledger
+### 2026-12-02 (Session 1, autopilot run 9)
+- **Verified:** lint, deps, vitest (71 files, 718 tests), build clean; `playwright test --list` web 82, Zalo 34. No browser: **the orchestrator runs the host e2e gate**.
+- **References Consulted:** ADR-016, ADR-018 D7, the R28 request (`StoredSurveyResponse` without `receiptCode`), the built receipt controller shapes already in `surveys.js`.
+- **Changes:** as the steps; `ui` gets no hook of shared-logic (check:deps): the apps render `OwnAnswers` through `renderOwn`.
+- **Blockers/Decisions:** E16-T27 not built: the by-account read and withdrawal run on the mock only, so on the real backend they answer `404` and the buyer is told to use the receipt code (a safe degrade). ASSUMPTION (needs user confirmation): the by-account response has the receipt's shape (R28 example). ASSUMPTION (needs user confirmation): the receipt code is held in a ref while the lookup result is open, so the response can be withdrawn, and cleared on close, withdrawal or unmount (ADR-016 D11 says "used once and cleared"; a withdrawal needs it again). ASSUMPTION (needs user confirmation): the history pages with previous/next buttons rather than an endless list. The results of a question show distribution values as the backend sends them (option codes), not option labels, because the results carry no labels.
+- **Next:** E04-T05 (epic gate).

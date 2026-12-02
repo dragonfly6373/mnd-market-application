@@ -104,3 +104,32 @@ test('the card "Khảo sát về đơn này" on a delivered order opens the form
   await page.getByRole('region', { name: 'Khảo sát về đơn này' }).getByRole('link', { name: 'Trả lời' }).click();
   await expect(page.getByRole('form', { name: 'Khảo sát sau giao hàng' })).toBeVisible();
 });
+
+// E04-T04 (ADR-016 D10, D11): answer the short confidential survey, then find it in the answered history and read it
+// back with the receipt code, which the page shows once.
+test('answered history and my answers by receipt code', async ({ page }) => {
+  await page.goto('/surveys');
+  await page.getByRole('region', { name: 'Khảo sát' }).getByRole('link', { name: 'Đăng nhập' }).click();
+  await page.getByRole('button', { name: 'Tiếp tục với Google' }).click();
+  await page.getByRole('list', { name: 'Khảo sát' }).getByRole('link', { name: 'Trả lời' }).nth(1).click();
+  const form = page.getByRole('form', { name: 'Góp ý nhanh' });
+  await form.getByText('5', { exact: true }).click();
+  await form.getByRole('button', { name: 'Gửi' }).click();
+  const code = (await page.getByLabel('Mã biên nhận').textContent()).trim();
+  expect(code).toMatch(/^RC-MOCK-/);
+  await page.getByRole('link', { name: 'Về danh sách khảo sát' }).click();
+
+  const history = page.getByRole('list', { name: 'Khảo sát đã trả lời' });
+  await expect(history.getByText('Góp ý nhanh')).toBeVisible();
+  await history.getByRole('button', { name: 'Xem câu trả lời của tôi Góp ý nhanh' }).click();
+  await expect(history.getByRole('alert')).toHaveText('Câu trả lời ẩn danh chỉ xem được bằng mã biên nhận.');
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+
+  await page.getByLabel('Mã biên nhận').fill(code);
+  await page.getByRole('button', { name: 'Xem', exact: true }).click();
+  await expect(page.getByText('Bạn chấm mấy sao cho bữa sáng?')).toBeVisible();
+  await page.getByRole('button', { name: 'Rút lại câu trả lời' }).click();
+  await page.getByRole('dialog', { name: 'Rút lại câu trả lời?' }).getByRole('button', { name: 'Rút lại' }).click();
+  await expect(page.getByText('Đã rút lại câu trả lời của bạn.')).toBeVisible();
+});

@@ -422,20 +422,40 @@ export async function fetchSurveyResults(apiClient, surveyId, { signal } = {}) {
   return toSharedResults(data);
 }
 
+/** A stored response as `{ surveyId, withdrawn, submittedOn, answers }`, or null when unusable. */
+export function toStoredResponse(raw) {
+  const surveyId = text(raw?.surveyId);
+  if (!surveyId) return null;
+  const answers = (Array.isArray(raw.answers) ? raw.answers : []).map((a) => ({ questionKey: text(a?.questionKey), value: Number.isInteger(a?.value) ? a.value : null, choices: Array.isArray(a?.choices) ? a.choices.map(text).filter(Boolean) : null, text: optionalText(a?.text) })).filter((a) => a.questionKey);
+  return { surveyId, withdrawn: raw.withdrawn === true, submittedOn: day(raw.submittedOn), respondentMode: optionalText(raw.respondentMode), answers };
+}
+
 /**
  * The stored answers behind a receipt code (ADR-016 D11): the code is sent once in `X-Survey-Receipt`, never kept.
- * Returns `{ surveyId, withdrawn, answers }`.
+ * Returns `{ surveyId, withdrawn, submittedOn, answers }`.
  */
 export async function fetchResponseByReceipt(apiClient, receiptCode, { signal } = {}) {
   const { data } = await apiClient.get('/feedback/survey-responses/mine', { headers: { 'X-Survey-Receipt': receiptCode }, signal });
-  const surveyId = text(data?.surveyId);
-  if (!surveyId) return null;
-  const answers = (Array.isArray(data.answers) ? data.answers : []).map((a) => ({ questionKey: text(a?.questionKey), value: Number.isInteger(a?.value) ? a.value : null, choices: Array.isArray(a?.choices) ? a.choices.map(text).filter(Boolean) : null, text: optionalText(a?.text) })).filter((a) => a.questionKey);
-  return { surveyId, withdrawn: data.withdrawn === true, answers };
+  return toStoredResponse(data);
 }
 
 export async function withdrawResponseByReceipt(apiClient, receiptCode) {
   await apiClient.delete('/feedback/survey-responses/mine', { headers: { 'X-Survey-Receipt': receiptCode } });
+}
+
+/**
+ * PROVISIONAL (R28, backend E16-T27: accepted, not built; ADR-018 D7): the buyer's own stored response of an
+ * `identified` survey by account, without the receipt code. Same shape as the receipt read. `confidential` and
+ * `open` responses answer `404`. Remove the "provisional" mark when the backend builds it.
+ */
+export async function fetchOwnResponse(apiClient, surveyId, { signal } = {}) {
+  const { data } = await apiClient.get(`/me/feedback/surveys/${encodeURIComponent(surveyId)}/response`, { signal });
+  return toStoredResponse(data);
+}
+
+/** PROVISIONAL (R28, backend E16-T27): withdraws the own response of an `identified` survey. */
+export async function withdrawOwnResponse(apiClient, surveyId) {
+  await apiClient.delete(`/me/feedback/surveys/${encodeURIComponent(surveyId)}/response`);
 }
 
 // --- hooks -----------------------------------------------------------------------------------------------------

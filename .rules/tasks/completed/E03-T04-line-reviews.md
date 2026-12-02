@@ -15,7 +15,7 @@
 ## Acceptance Criteria
 - [x] A completed order's line shows the control only once `GET /me/reviews?orderId=` has been read; submit sends `{orderId, orderItemId, rating, title?, body}` with the trimmed text; edit starts from the stored text and sends only changed fields with the `version`; withdraw asks first (`LineReview.test.jsx`, page tests in both apps, `feedback.test.js`).
 - [x] States: client-side validation messages (stars, body length), a refusal keeps the typed text (`422 unverified` → "Chỉ món đã giao mới đánh giá được."), hidden review read-only, offline blocks sending, an order that is not completed shows no control and reads no reviews. The refusal `reason`s of the built E16-T24 are in the mock and read first.
-- [ ] Platform coverage: e2e specs in both `orders.spec.js`; **host-only, not run here: open until the orchestrator confirms**.
+- [x] Platform coverage: e2e specs in both `orders.spec.js`; **host e2e passed at d82311a, orchestrator 2026-12-02**.
 - [x] Gates: `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2` (61 files, 624 tests), `yarn build`, `npx playwright test --list` (web 72, Zalo 29).
 - [x] No secrets or unmasked personal data in code, bundles, logs or storage: the review text lives in component state and the query cache only; the test renders `<img onerror>` as text.
 

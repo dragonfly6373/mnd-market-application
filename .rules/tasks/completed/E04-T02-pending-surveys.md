@@ -16,7 +16,7 @@
 - [x] The list reads `GET /me/feedback/surveys/pending` only when signed in; each item shows the survey name, the stall (looked up by `storeId`), the expiry day; `complete: false` shows "Chưa tải đủ danh sách khảo sát" with "Thử lại"; an always-on survey has no skip (`SurveyList.test.jsx`, `Surveys.test.jsx` in both apps).
 - [x] "Bỏ qua" asks first ("Giữ lại" leaves it), posts the dismissal and refreshes the list; `409` or `422` says the survey was answered or expired and refreshes.
 - [x] States: loading, empty ("Bạn chưa có khảo sát nào"), failure with retry, signed out ("Đăng nhập để xem khảo sát", returning to `/surveys`).
-- [ ] Platform coverage: `surveys.spec.js` in both apps (sign in without a reload, list, skip, account menu; overflow and axe at 360 px); **host-only, not run here: open until the orchestrator confirms**.
+- [x] Platform coverage: `surveys.spec.js` in both apps (sign in without a reload, list, skip, account menu; overflow and axe at 360 px); **host e2e passed at d82311a, orchestrator 2026-12-02**.
 - [x] Gates: `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2` (66 files, 669 tests), `yarn build`, `npx playwright test --list` (web 76, Zalo 31).
 - [x] No secrets or personal data stored or logged.
 

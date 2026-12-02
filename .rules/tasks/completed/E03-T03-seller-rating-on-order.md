@@ -15,7 +15,7 @@
 ## Acceptance Criteria
 - [x] A completed order shows the block; the form requires the overall score; edit sends only changed scores with the stored `version`; withdraw asks first with "Giữ lại" as the safe action (`SellerRating.test.jsx`, page tests in both apps against the mock).
 - [x] States: loading, load failure with "Thử lại", hidden rating read-only, refusals (`422` → "Chỉ món đã giao mới đánh giá được.", stale `409`), offline disables sending. An order that is not completed shows no block and reads nothing.
-- [ ] Platform coverage: e2e specs in both `orders.spec.js` (web signs in through the stand-in issuer; Mini App at 360 px); **host-only, not run here: open until the orchestrator confirms**. The specs allow the expected `404` of an unrated order in the console check.
+- [x] Platform coverage: e2e specs in both `orders.spec.js` (web signs in through the stand-in issuer; Mini App at 360 px); **host e2e passed at d82311a, orchestrator 2026-12-02**. The specs allow the expected `404` of an unrated order in the console check.
 - [x] Gates: `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2` (60 files, 605 tests), `yarn build`, `npx playwright test --list` (web 70, Zalo 28).
 - [x] No secrets or personal data in code, bundles, logs or storage (scores only).
 

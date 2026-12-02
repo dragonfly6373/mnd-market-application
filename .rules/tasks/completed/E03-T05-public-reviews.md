@@ -16,7 +16,7 @@
 - [x] Nothing about reviews is read until a panel is opened; the list shows rating, title, body, "Đã mua hàng", date, "Đã chỉnh sửa", store reply, helpful count; sort changes re-read the list; "Xem thêm" pages (`ProductReviews.test.jsx`, `StallPage.test.jsx` in both apps).
 - [x] Helpful toggles with the count from the response; an own-review refusal shows the text on that review; the report dialog needs a reason, sends an optional note, and "already reported" closes it and marks the review; a signed-out buyer sees counts as text and a sign-in link back to the stall; no reviewer identity is shown (contract has none).
 - [x] States: loading, empty ("Chưa có đánh giá"), failure with retry, offline disables the actions.
-- [ ] Platform coverage: `reviews.spec.js` in both apps' `e2e/` (open, sort, sign in from the panel without a reload, vote, report; overflow and axe at 360 px); **host-only, not run here: open until the orchestrator confirms**.
+- [x] Platform coverage: `reviews.spec.js` in both apps' `e2e/` (open, sort, sign in from the panel without a reload, vote, report; overflow and axe at 360 px); **host e2e passed at d82311a, orchestrator 2026-12-02**.
 - [x] Gates: `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2` (62 files, 639 tests), `yarn build`, `npx playwright test --list` (web 74, Zalo 30).
 - [x] No secrets or personal data stored or logged: review text and report notes live in component state and the query cache only.
 

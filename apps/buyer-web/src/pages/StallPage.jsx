@@ -1,7 +1,7 @@
 // Stall detail (Storefront SAD §4 J3, E02-T03): the public profile, then the stall's products. Ordering
 // starts in E02-T04 and Contact via Zalo in E02-T11; no phone is ever shown (ADR-001 D9).
-import { useAddToCart, useClusterStore, useStallDetail } from '@mnd-market/shared-logic';
-import { AddToCart, EmptyState, ErrorState, ListingResults, LoadingState, StallHeader, StallPhotos, ZaloContactHint, cartErrorCopy, stallSwitchConfirmOptions, useConfirm } from '@mnd-market/ui';
+import { useAddToCart, useClusterStore, useStallDetail, useStoreRating } from '@mnd-market/shared-logic';
+import { AddToCart, EmptyState, ErrorState, ListingResults, LoadingState, RatingSummary, StallHeader, StallPhotos, ZaloContactHint, cartErrorCopy, stallSwitchConfirmOptions, useConfirm } from '@mnd-market/ui';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { usePageTitle } from '../app/use-page-title.js';
@@ -40,6 +40,7 @@ export function StallPage() {
     <section className="page stall-page" aria-labelledby="stall-title">
       {/* The web cannot open a Zalo chat: a hint only, no button or link (ADR-003 D6; E02-T11). */}
       <StallHeader stall={stall.data} titleId="stall-title" clusterName={stall.clusterName} contact={stall.data.contact ? <ZaloContactHint /> : null} />
+      <StallRating storeId={stall.data.storeId} />
       <StallPhotos photos={stall.data.photos} stallName={stall.data.name} />
       {ordering.notice}
       <h2 className="stall-page__section-title">Thực đơn</h2>
@@ -90,4 +91,10 @@ function useStallOrdering({ stall, cluster }) {
       </>
     ),
   };
+}
+
+/** The stall's seller rating (ADR-015 D3). A failed or pending read shows nothing and never blocks the page. */
+function StallRating({ storeId }) {
+  const rating = useStoreRating(storeId);
+  return <RatingSummary summary={rating.data} />;
 }

@@ -12,13 +12,13 @@ import { routes } from '../app/routes.jsx';
 // mock (E19-T04, R8): the evening stall is selling.
 const NIGHT = new Date('2026-11-23T21:15:00+07:00');
 
-function renderAt(path, { zalo } = {}) {
-  const fetchImpl = vi.fn(createStorefrontMockFetch());
+function renderAt(path, { zalo, fetchImpl = vi.fn(createStorefrontMockFetch()) } = {}) {
   const router = createMemoryRouter(routes, { initialEntries: [`/zapps/42${path}`], basename: '/zapps/42' });
   const view = render(
     <App router={router} queryClient={createQueryClient({ queries: { retryDelay: 0 } })} apiClient={createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl })} zalo={zalo} />,
   );
-  return { ...view, router };
+  const calls = (suffix) => fetchImpl.mock.calls.map(([url]) => new URL(String(url), 'http://x')).filter((u) => u.pathname.includes(suffix));
+  return { ...view, router, fetchImpl, calls };
 }
 
 const titles = () => within(screen.getByRole('list', { name: 'Món ăn' })).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
@@ -91,5 +91,29 @@ describe('buyer-zalo-app contact via Zalo (E02-T11; ADR-003 D6)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Cơm Nhà Lan' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Liên hệ qua Zalo' })).toBeNull();
     expect(openChat).not.toHaveBeenCalled();
+  });
+});
+
+describe('stall rating (E03-T02; ADR-015 D3)', () => {
+  it('shows the store summary read with the profile’s storeId, as one spoken label', async () => {
+    const { calls } = renderAt('/stalls/stl_mock_lunch');
+    expect(await screen.findByRole('img', { name: '4,5 trên 5, 37 đánh giá' })).toBeTruthy();
+    expect(calls('/rating-summary').map((u) => u.pathname)).toEqual(['/api/stores/st_mock_lunch/rating-summary']);
+  });
+
+  it('says there is no rating yet for a stall nobody rated', async () => {
+    const { container } = renderAt('/stalls/stl_mock_morning');
+    expect(await screen.findByRole('img', { name: 'Chưa có đánh giá' })).toBeTruthy();
+    expect(container.querySelector('.stars')).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('hides the block, and keeps the page, when the summary fails', async () => {
+    const mock = createStorefrontMockFetch();
+    const fetchImpl = vi.fn(async (url, init) => (String(url).includes('/rating-summary') ? new Response('{}', { status: 500, headers: { 'Content-Type': 'application/json' } }) : mock(url, init)));
+    renderAt('/stalls/stl_mock_lunch', { fetchImpl });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cơm Nhà Lan' })).toBeTruthy();
+    await waitFor(() => expect(fetchImpl.mock.calls.some(([url]) => String(url).includes('/rating-summary'))).toBe(true));
+    expect(screen.queryByRole('img', { name: /đánh giá/ })).toBeNull();
   });
 });

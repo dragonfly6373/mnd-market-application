@@ -168,3 +168,27 @@ describe('buyer-web stall detail', () => {
     expect(JSON.stringify({ ...localStorage })).not.toMatch(leaks);
   });
 });
+
+describe('stall rating (E03-T02; ADR-015 D3)', () => {
+  it('shows the store summary read with the profile’s storeId, as one spoken label', async () => {
+    const { calls } = renderAt('/stalls/stl_mock_lunch');
+    expect(await screen.findByRole('img', { name: '4,5 trên 5, 37 đánh giá' })).toBeTruthy();
+    expect(calls('/rating-summary').map((u) => u.pathname)).toEqual(['/api/stores/st_mock_lunch/rating-summary']);
+  });
+
+  it('says there is no rating yet for a stall nobody rated', async () => {
+    const { container } = renderAt('/stalls/stl_mock_morning');
+    expect(await screen.findByRole('img', { name: 'Chưa có đánh giá' })).toBeTruthy();
+    expect(container.querySelector('.stars')).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('hides the block, and keeps the page, when the summary fails', async () => {
+    const mock = createStorefrontMockFetch();
+    const fetchImpl = vi.fn(async (url, init) => (String(url).includes('/rating-summary') ? new Response('{}', { status: 500, headers: { 'Content-Type': 'application/json' } }) : mock(url, init)));
+    renderAt('/stalls/stl_mock_lunch', { fetchImpl });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cơm Nhà Lan' })).toBeTruthy();
+    await waitFor(() => expect(fetchImpl.mock.calls.some(([url]) => String(url).includes('/rating-summary'))).toBe(true));
+    expect(screen.queryByRole('img', { name: /đánh giá/ })).toBeNull();
+  });
+});

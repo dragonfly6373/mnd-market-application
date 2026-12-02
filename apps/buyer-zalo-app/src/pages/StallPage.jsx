@@ -2,8 +2,8 @@
 // products. Zalo draws the top bar and its back button. "Liên hệ qua Zalo" opens a chat with the seller when
 // the stall has a Zalo contact, with no pre-filled message (ADR-003 D6; E02-T11); no phone is ever shown
 // (ADR-001 D9).
-import { useAddToCart, useClusterStore, useStallDetail } from '@mnd-market/shared-logic';
-import { AddToCart, EmptyState, ErrorState, ListingResults, LoadingState, StallHeader, StallPhotos, ZaloContactButton, cartErrorCopy, stallSwitchConfirmOptions, useConfirm } from '@mnd-market/ui';
+import { useAddToCart, useClusterStore, useStallDetail, useStoreRating } from '@mnd-market/shared-logic';
+import { AddToCart, EmptyState, ErrorState, ListingResults, LoadingState, RatingSummary, StallHeader, StallPhotos, ZaloContactButton, cartErrorCopy, stallSwitchConfirmOptions, useConfirm } from '@mnd-market/ui';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useZalo } from '../app/zalo.js';
@@ -42,6 +42,7 @@ export function StallPage() {
   return (
     <section className="page stall-page" aria-labelledby="stall-title">
       <StallHeader stall={stall.data} titleId="stall-title" clusterName={stall.clusterName} contact={zaloUserId ? <ZaloContactButton onOpen={() => zalo.openChat(zaloUserId)} /> : null} />
+      <StallRating storeId={stall.data.storeId} />
       <StallPhotos photos={stall.data.photos} stallName={stall.data.name} />
       {ordering.notice}
       <h2 className="stall-page__section-title">Thực đơn</h2>
@@ -92,4 +93,10 @@ function useStallOrdering({ stall, cluster }) {
       </>
     ),
   };
+}
+
+/** The stall's seller rating (ADR-015 D3). A failed or pending read shows nothing and never blocks the page. */
+function StallRating({ storeId }) {
+  const rating = useStoreRating(storeId);
+  return <RatingSummary summary={rating.data} />;
 }

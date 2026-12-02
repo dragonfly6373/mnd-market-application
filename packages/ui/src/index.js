@@ -8,6 +8,7 @@ export { ConfirmDialog, useConfirm } from './components/ConfirmDialog.jsx';
 export { ConfigurationError } from './components/ConfigurationError.jsx';
 export { ClusterPicker, ClusterList, LocationStatus } from './components/ClusterPicker.jsx';
 export { TimeSlotHeading, SearchBox, CategoryChips, FulfillmentFilter, ListingCard, ListingResults } from './components/Discovery.jsx';
+export { RatingSummary, Stars, formatAverage, ratingLabel } from './components/Rating.jsx';
 export { StallHeader } from './components/Stall.jsx';
 export { StallPhotos, PhotoViewer } from './components/StallPhotos.jsx';
 export { AddToCart, CartView, cartErrorCopy, stallSwitchConfirmOptions } from './components/Cart.jsx';

@@ -169,3 +169,14 @@ test('contact via Zalo: a hint for an opted-in stall, with no button, link, or I
   await expect(page.getByRole('heading', { level: 1, name: 'Cơm Nhà Lan' })).toBeVisible();
   await expect(page.getByText(/Liên hệ gian hàng qua Zalo/)).toHaveCount(0);
 });
+
+// E03-T02 (ADR-015 D3): the stall's seller rating from the built store summary, one spoken label.
+test('stall rating: the lunch stall shows its average and count; a stall nobody rated says so', async ({ page }, testInfo) => {
+  await page.goto('/stalls/stl_mock_lunch');
+  await expect(page.getByRole('img', { name: '4,5 trên 5, 37 đánh giá' })).toBeVisible();
+  expect(testInfo.api.filter((c) => c.path.includes('rating-summary')).map((c) => c.path)).toEqual(['/api/stores/st_mock_lunch/rating-summary']);
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await page.goto('/stalls/stl_mock_morning');
+  await expect(page.getByRole('img', { name: 'Chưa có đánh giá' })).toBeVisible();
+});

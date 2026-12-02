@@ -96,3 +96,15 @@ test('night: stall photos and the full-screen viewer, at 360 px', async ({ page 
   await expect(page.getByRole('heading', { level: 1, name: 'Chè Cô Tư' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Ảnh gian hàng' })).toHaveCount(0);
 });
+
+// E03-T02 (ADR-015 D3): the stall's seller rating from the built store summary, one spoken label.
+test('stall rating: the lunch stall shows its average and count at 360 px; a stall nobody rated says so', async ({ page }) => {
+  await page.goto(`${BASE}/clusters`);
+  await page.getByRole('button', { name: /^Ehome 3/ }).click();
+  await page.goto(`${BASE}/stalls/stl_mock_lunch`);
+  await expect(page.getByRole('img', { name: '4,5 trên 5, 37 đánh giá' })).toBeVisible();
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await page.goto(`${BASE}/stalls/stl_mock_evening`);
+  await expect(page.getByRole('img', { name: 'Chưa có đánh giá' })).toBeVisible();
+});

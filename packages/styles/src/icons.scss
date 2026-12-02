@@ -22,7 +22,9 @@ $used: (
   "message-text-outline",
   // states and feedback
   "check", "check-circle-outline", "close-circle-outline", "alert-circle-outline", "alert-outline", "information-outline",
-  "refresh", "loading", "wifi-off"
+  "refresh", "loading", "wifi-off",
+  // ratings and reviews (J9)
+  "star", "star-half-full", "star-outline"
 );
 
 /// The codepoint of an MDI icon. Fails the build for a name that MDI does not have.

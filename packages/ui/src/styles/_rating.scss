@@ -1,0 +1,23 @@
+// Star ratings (src/components/Rating.jsx). Tokens only.
+.stars {
+  display: inline-flex;
+  color: var(--color-primary);
+}
+
+.stars__star {
+  font-size: 1.125em;
+}
+
+.rating-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.rating-summary__average {
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+}

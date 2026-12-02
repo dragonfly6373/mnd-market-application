@@ -12,12 +12,12 @@ export const orderPath = (orderId) => `/orders/${encodeURIComponent(orderId)}`;
 export const orderPaymentPath = (orderId) => `${orderPath(orderId)}/payment`;
 
 /** Asks the buyer to sign in, then come back to `returnTo`. */
-export function SignInRequired({ returnTo }) {
+export function SignInRequired({ returnTo, title = 'Đăng nhập để xem đơn hàng', description = 'Đơn hàng được lưu trong tài khoản của bạn.' }) {
   return (
     <EmptyState
       icon="account-circle-outline"
-      title="Đăng nhập để xem đơn hàng"
-      description="Đơn hàng được lưu trong tài khoản của bạn."
+      title={title}
+      description={description}
       action={
         <Link to={signInPath(returnTo)} className="button button--primary">
           Đăng nhập

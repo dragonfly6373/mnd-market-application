@@ -24,7 +24,7 @@
 - [ ] **E05-T02: Slot picker (ADR-017 D2–D4, D12). BLOCKED (ADR-018 D6): a user decision on booking discovery (R30 parked).** "Chọn giờ" on a bookable variant, day tabs, slot radios, quantity, region refusals, sign-in first, add-line with `slotId`.
 - [ ] **E05-T03: Booking line in the cart (ADR-017 D5; R31).** Slot and hold expiry on the line, quantity limits, "Chọn lại giờ".
 - [ ] **E05-T04: Checkout rules and refusals (ADR-017 D6, D9; R32).** Prepaid only, `bookingPrepaidOnly`, lapsed hold, slot-full refusal and refetch.
-- [ ] **E05-T05: My bookings (ADR-017 D8; R33).** `/bookings`, filters, statuses, links to orders.
+- [x] **E05-T05: My bookings (ADR-017 D8; R33).** **Approved (autopilot, 2026-12-02):** [brief](completed/E05-T05-my-bookings.md); `/bookings` in both apps with the chips "Sắp tới" and "Đã qua", statuses, links to orders, account-menu entry; e2e written, host run pending.
 - [ ] **E05-T06: Epic gate.** R30–R33 answered and aligned, host e2e confirmed, SAD rows updated, epic archived.
 
 ## Verification Gates
@@ -34,3 +34,4 @@ As Epic 03.
 - 2026-12-02: epic written (autopilot run 7). R30 is Blocking: with it unanswered, E05-T02..T05 stay on the provisional mock and the gate cannot close.
 - 2026-12-02: backend ADR-075: R31–R33 accepted, not built; R30 parked for a user decision (a stall selling slots, and the route that names a variant's resource). E05-T02 blocked.
 - 2026-12-02 (run 9): E05-T01 approved. The backend built E17-T12 (booking reasons) and E17-T13 (`title`, `storeId` on my bookings) the same day; E07-T25 (cart line booking facts) is still not built. E05-T05 can start without R30.
+- 2026-12-02 (run 10): E05-T05 approved (built `title`, `storeId`; no `orderDisplayId`). E05-T01's adapters already match E17-T12 and E17-T13.

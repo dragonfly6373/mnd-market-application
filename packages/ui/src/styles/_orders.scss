@@ -216,3 +216,10 @@
     margin: 0;
   }
 }
+
+// The filter chips of "Lịch đặt của tôi" (src/components/Bookings.jsx; E05-T05).
+.booking-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

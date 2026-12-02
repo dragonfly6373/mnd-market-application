@@ -15,7 +15,9 @@ test.beforeEach(async ({ page }, testInfo) => {
   testInfo.offOrigin = [];
   testInfo.api = [];
   testInfo.consoleErrors = [];
-  page.on('console', (message) => message.type() === 'error' && testInfo.consoleErrors.push(message.text()));
+  // A signed-in buyer with no active cart yet gets 404 from `GET /carts/current` (built contract, Cart SAD).
+  const noCartYet = (message) => / 404 /.test(message.text()) && /\/api\/carts\/current\?/.test(message.location().url);
+  page.on('console', (message) => message.type() === 'error' && !noCartYet(message) && testInfo.consoleErrors.push(message.text()));
   page.on('pageerror', (error) => testInfo.consoleErrors.push(String(error)));
   await page.addInitScript((cluster) => {
     if (!localStorage.getItem('mnd-market.cluster')) localStorage.setItem('mnd-market.cluster', JSON.stringify({ state: { cluster }, version: 2 }));

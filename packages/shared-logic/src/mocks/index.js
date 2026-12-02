@@ -12,7 +12,7 @@ import { createOrderBook, orderRoutes } from './orders.mock.js';
 import { notificationRoutes } from './notifications.mock.js';
 
 export { MOCK_CLUSTERS, MOCK_ZALO_LOCATIONS, clusterRoutes } from './clusters.mock.js';
-export { MOCK_TAKEN_PHONE_TOKEN, authRoutes } from './auth.mock.js';
+export { MOCK_LINKED_ZALO_PHONE_TOKEN, MOCK_LINK_CODE, MOCK_TAKEN_PHONE_TOKEN, authRoutes } from './auth.mock.js';
 export { MOCK_CATEGORIES, MOCK_STALLS, MOCK_VARIANTS, listingRoutes, fold } from './listings.mock.js';
 export { MOCK_PHOTO_ORIGIN, MOCK_STALL_PHOTOS, stallRoutes, toMockStallProfile } from './stalls.mock.js';
 export { cartRoutes } from './carts.mock.js';

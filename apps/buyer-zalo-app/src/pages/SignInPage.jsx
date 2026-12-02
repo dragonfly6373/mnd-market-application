@@ -1,8 +1,8 @@
 // Sign-in inside Zalo (Storefront SAD §4 J8; ADR-012). Reached from the account bar and, at checkout, from
 // `403 signInRequired`, with `?returnTo=<path>`. One tap: Zalo's access token, and the phone consent only when
-// this device has no trusted token (ADR-012 D2); then back to the path.
-import { SessionStatus, SignInProblem, loadCustomer, safeReturnPath, signInWithZalo, useApiClient, useSessionStore } from '@mnd-market/shared-logic';
-import { EmptyState, ErrorState, Icon } from '@mnd-market/ui';
+// this device has no trusted token (ADR-012 D2); then back to the path. A phone held by another account offers the identity link (ADR-014).
+import { SessionStatus, SignInProblem, completeIdentityLink, loadCustomer, requestIdentityLink, safeReturnPath, signInAfterLink, signInWithZalo, useApiClient, useSessionStore } from '@mnd-market/shared-logic';
+import { EmptyState, ErrorState, Icon, IdentityLink } from '@mnd-market/ui';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useZalo } from '../app/zalo.js';
@@ -72,14 +72,23 @@ export function SignInPage() {
   );
   let body;
   if (outcome?.ok) {
-    // Backend ADR-049 D3: the phone belongs to another account; the buyer stays signed in with Zalo.
+    // Backend ADR-049 D3, ADR-014: the phone belongs to another account. The buyer is signed in with Zalo and may link
+    // it (a code to that account's phone) or go on as they are.
+    const leave = () => navigate(returnTo, { replace: true });
     body = (
-      <EmptyState
-        icon="information-outline"
-        title="Số điện thoại đã gắn với tài khoản khác"
-        description="Bạn đã đăng nhập bằng Zalo. Số điện thoại này đang dùng cho một tài khoản MND Market khác; việc liên kết hai tài khoản sẽ có trong bản cập nhật sau."
-        action={continueLink}
-      />
+      <div className="sign-in__body">
+        <p className="sign-in__notice" role="status">
+          <Icon name="information-outline" />
+          <span>Bạn đã đăng nhập bằng Zalo.</span>
+        </p>
+        <IdentityLink
+          onRequestCode={() => requestIdentityLink(apiClient, zalo)}
+          onComplete={(input) => completeIdentityLink(apiClient, zalo, input)}
+          onSignInAgain={() => signInAfterLink(apiClient, zalo)}
+          onSkip={leave}
+          onDone={leave}
+        />
+      </div>
     );
   } else if (outcome && EXPLAINED[outcome.problem]) {
     const explained = EXPLAINED[outcome.problem];

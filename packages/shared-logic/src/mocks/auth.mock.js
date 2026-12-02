@@ -12,6 +12,14 @@
 // `pht_<9 digits>` for the fictional number +84<digits>; `pht_invalid` gives `400 VALIDATION_ERROR` with the message `invalidPhoneToken`, as the built route does.
 // `MOCK_TAKEN_PHONE_TOKEN` is the phone of another identity (the buyer's Google account), so it yields
 // `accountLinkAvailable`.
+//
+// - BUILT (backend E02-T26, IAM SAD §16, backend ADR-049 D4; flag on): `POST /auth/identity-link` `{accessToken,
+//   phoneToken}` (bearer = the Zalo-only session) → `{challengeId, maskedPhone, expiresAt}`; `POST
+//   /auth/identity-link/completion` `{challengeId, code}` → `{authIdentityId, signInAgain: true}`. The code is
+//   MOCK_LINK_CODE, valid 5 minutes, 3 wrong codes kill the challenge, a new request within 60 s is `429`. Refusals
+//   carry only the English message, as built (R24), except `invalidPhoneToken`. Sentinel Zalo users: `zat_linkoff`
+//   (`404`), `zat_otpdown` (`503`), `zat_role` (`409` role). `MOCK_LINKED_ZALO_PHONE_TOKEN` is a phone whose account
+//   already has a Zalo identity (`409`); a phone nobody holds is `409` "No account holds this phone".
 
 const envelope = (data) => ({ data, meta: null, errors: [] });
 const failure = (status, code, message) => ({ status, body: { data: null, meta: null, errors: [{ code, message }] } });
@@ -19,13 +27,23 @@ const isText = (value) => typeof value === 'string' && value.trim() !== '';
 const bearerOf = (headers) => /^Bearer (\S+)$/.exec(headers.get('Authorization') ?? '')?.[1] ?? null;
 
 export const MOCK_TAKEN_PHONE_TOKEN = 'pht_900000001';
+export const MOCK_LINKED_ZALO_PHONE_TOKEN = 'pht_900000002';
+export const MOCK_LINK_CODE = '123456';
+const CODE_TTL_MS = 5 * 60 * 1000;
+const RESEND_COOLDOWN_MS = 60 * 1000;
+const MAX_ATTEMPTS = 3;
 
 export function authRoutes() {
   let sequence = 0;
   const next = (prefix) => `${prefix}_${(sequence += 1)}_${Math.random().toString(36).slice(2, 10)}`;
   /** Zalo user → identity `{ id, phone, mfa }`; another identity (not Zalo) already holds the taken phone. */
   const identities = new Map();
-  const phoneOwners = new Map([[`+84${MOCK_TAKEN_PHONE_TOKEN.slice(4)}`, 'idn_google']]);
+  const phoneOwners = new Map([
+    [`+84${MOCK_TAKEN_PHONE_TOKEN.slice(4)}`, 'idn_google'],
+    [`+84${MOCK_LINKED_ZALO_PHONE_TOKEN.slice(4)}`, 'idn_other'],
+  ]);
+  /** challenge ID → `{ identityId, targetId, phone, createdAt, attempts, used }` */
+  const challenges = new Map();
   /** device token → `{ identityId, trusted }` */
   const devices = new Map();
   /** session token → identity ID */
@@ -37,6 +55,7 @@ export function authRoutes() {
     if (!identities.has(user)) identities.set(user, { id: `idn_${user}`, phone: null, mfa: user === 'mfa' });
     return identities.get(user);
   };
+  const userOf = (identityId) => [...identities.entries()].find(([, identity]) => identity.id === identityId)?.[0];
   const authenticated = (identity, extra) => {
     const sessionToken = next('ses_mock');
     sessions.set(sessionToken, identity.id);
@@ -94,6 +113,54 @@ export function authRoutes() {
       }
       if (ownDevice && devices.get(ownDevice).trusted) return authenticated(identity, {});
       return { body: envelope({ state: 'DEVICE_VERIFICATION_PENDING', challengeToken: next('dvp_mock'), phoneVerificationRequired: false, accountLinkAvailable }) };
+    },
+
+    'POST /auth/identity-link': ({ body, headers }) => {
+      const session = bearerOf(headers);
+      const identityId = session ? sessions.get(session) : null;
+      if (!identityId) return failure(401, 'UNAUTHORIZED', 'An authenticated IAM identity is required');
+      const user = userOf(identityId);
+      if (user === 'linkoff') return failure(404, 'NOT_FOUND', 'Not found');
+      if (!isText(body?.accessToken) || !isText(body?.phoneToken)) return failure(400, 'VALIDATION_ERROR', 'accessToken: must not be blank');
+      if (body.accessToken !== `zat_${user}`) return failure(401, 'UNAUTHORIZED', 'Invalid credentials');
+      const digits = /^pht_(\d{9})$/.exec(String(body.phoneToken))?.[1];
+      if (!digits) return { status: 400, body: { data: null, meta: null, errors: [{ code: 'VALIDATION_ERROR', message: 'invalidPhoneToken', reason: 'invalidPhoneToken' }] } };
+      const phone = `+84${digits}`;
+      const holder = phoneOwners.get(phone);
+      if (user === 'role') return failure(409, 'DOMAIN_CONFLICT', 'An identity with a role cannot be linked');
+      if (!holder || holder === identityId) return failure(409, 'DOMAIN_CONFLICT', 'No account holds this phone');
+      if (holder === 'idn_other') return failure(409, 'DOMAIN_CONFLICT', 'The account is already linked to a Zalo identity');
+      if (user === 'otpdown') return failure(503, 'SERVICE_UNAVAILABLE', 'OTP delivery is unavailable');
+      const now = Date.now();
+      if ([...challenges.values()].some((c) => c.identityId === identityId && now - c.createdAt < RESEND_COOLDOWN_MS)) {
+        return failure(429, 'TOO_MANY_REQUESTS', 'A code was sent recently. Wait before requesting another');
+      }
+      const challengeId = next('otp_mock');
+      challenges.set(challengeId, { identityId, targetId: holder, phone, createdAt: now, attempts: 0, used: false });
+      return { body: envelope({ challengeId, maskedPhone: `${phone.slice(0, 3)}${'*'.repeat(phone.length - 6)}${phone.slice(-3)}`, expiresAt: new Date(now + CODE_TTL_MS).toISOString() }) };
+    },
+
+    'POST /auth/identity-link/completion': ({ body, headers }) => {
+      const session = bearerOf(headers);
+      const identityId = session ? sessions.get(session) : null;
+      if (!identityId) return failure(401, 'UNAUTHORIZED', 'An authenticated IAM identity is required');
+      if (!isText(body?.challengeId) || !isText(body?.code)) return failure(400, 'VALIDATION_ERROR', 'code: must not be blank');
+      const challenge = challenges.get(body.challengeId);
+      if (!challenge || challenge.identityId !== identityId) return failure(400, 'VALIDATION_ERROR', 'Invalid code');
+      if (challenge.used) return failure(409, 'DOMAIN_CONFLICT', 'This code has already been used');
+      if (Date.now() >= challenge.createdAt + CODE_TTL_MS) return failure(410, 'GONE', 'This code has expired');
+      if (challenge.attempts >= MAX_ATTEMPTS) return failure(400, 'VALIDATION_ERROR', 'Invalid code');
+      if (body.code !== MOCK_LINK_CODE) {
+        challenge.attempts += 1;
+        return failure(400, 'VALIDATION_ERROR', 'Invalid code');
+      }
+      challenge.used = true;
+      // The Zalo provider identity moves to the existing identity; the Zalo-only identity and its sessions end.
+      const user = userOf(identityId);
+      for (const [token, owner] of sessions) if (owner === identityId) sessions.delete(token);
+      for (const [token, device] of devices) if (device.identityId === identityId) devices.delete(token);
+      identities.set(user, { id: challenge.targetId, phone: challenge.phone, mfa: false });
+      return { body: envelope({ authIdentityId: challenge.targetId, signInAgain: true }) };
     },
 
     'POST /me/customer': ({ headers }) => {

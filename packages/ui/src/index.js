@@ -16,3 +16,4 @@ export { QrCode, qrModules, qrPngBlob, CopyValue, VietQrPayment, CashPayment, Pa
 export { OrderStatus, OrderList, OrderDetail } from './components/Orders.jsx';
 export { ZALO_CONTACT_HINT, ZaloContactButton, ZaloContactHint } from './components/Contact.jsx';
 export { PushSettings } from './components/PushSettings.jsx';
+export { IdentityLink } from './components/IdentityLink.jsx';

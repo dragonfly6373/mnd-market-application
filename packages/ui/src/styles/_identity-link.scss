@@ -1,0 +1,53 @@
+// Linking a Zalo sign-in to an existing account (src/components/IdentityLink.jsx; ADR-014). Tokens only.
+.identity-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.identity-link__icon {
+  font-size: var(--font-size-xl);
+  color: var(--color-primary);
+}
+
+.identity-link__title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.identity-link__text {
+  margin: 0;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.identity-link .field {
+  width: 100%;
+  text-align: left;
+}
+
+.identity-link__code {
+  letter-spacing: 0.25em;
+  font-variant-numeric: tabular-nums;
+}
+
+.identity-link__error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.identity-link__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}

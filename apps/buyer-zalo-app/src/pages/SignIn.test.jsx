@@ -1,5 +1,5 @@
 import { SessionStatus, ZALO_DEVICE_KEY, createQueryClient, createStorefrontApiClient, toClusterSummary, useClusterStore, useSessionStore } from '@mnd-market/shared-logic';
-import { MOCK_CLUSTERS, MOCK_TAKEN_PHONE_TOKEN, createStorefrontMockFetch } from '@mnd-market/shared-logic/mocks';
+import { MOCK_CLUSTERS, MOCK_LINK_CODE, MOCK_TAKEN_PHONE_TOKEN, createStorefrontMockFetch } from '@mnd-market/shared-logic/mocks';
 import { axeViolations } from '@mnd-market/ui/testing';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -79,15 +79,87 @@ describe('buyer-zalo-app sign-in (ADR-012)', () => {
     await waitFor(() => expect(zalo.getPhoneToken).toHaveBeenCalledTimes(2));
   });
 
-  it('tells a buyer whose phone belongs to another account, and keeps them signed in', async () => {
+  it('offers the link when the phone belongs to another account; "Để sau" keeps the Zalo-only session', async () => {
     const user = userEvent.setup();
     const { container, router } = renderApp('/sign-in?returnTo=%2Fcart', zaloBinding({ phoneToken: MOCK_TAKEN_PHONE_TOKEN }));
     await user.click(await screen.findByRole('button', { name: 'Tiếp tục với Zalo' }));
-    expect(await screen.findByText('Số điện thoại đã gắn với tài khoản khác')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Liên kết với tài khoản MND Market của bạn' })).toBeTruthy();
+    expect(screen.getByText('Bạn đã đăng nhập bằng Zalo.')).toBeTruthy();
     expect(useSessionStore.getState().status).toBe(SessionStatus.SIGNED_IN);
     expect(await axeViolations(container)).toEqual([]);
-    await user.click(screen.getByRole('link', { name: 'Tiếp tục' }));
+    await user.click(screen.getByRole('button', { name: 'Để sau' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/zapps/42/cart'));
+    expect(useSessionStore.getState().status).toBe(SessionStatus.SIGNED_IN);
+    expect(useSessionStore.getState().customerId).toBe('cus_mock_1');
+  });
+
+  it('links: a fresh phone consent, the code to the account phone, then signed in again as the existing account', async () => {
+    const user = userEvent.setup();
+    const { container, router, zalo, fetchImpl } = renderApp('/sign-in?returnTo=%2Fcart', zaloBinding({ phoneToken: MOCK_TAKEN_PHONE_TOKEN }));
+    await user.click(await screen.findByRole('button', { name: 'Tiếp tục với Zalo' }));
+    const oldSession = useSessionStore.getState().accessToken;
+    await user.click(await screen.findByRole('button', { name: 'Gửi mã xác nhận' }));
+
+    expect(await screen.findByRole('heading', { name: 'Nhập mã xác nhận' })).toBeTruthy();
+    expect(zalo.getPhoneToken).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('+84******001')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Gửi lại mã sau \d+ giây$/ }).disabled).toBe(true);
+    expect(await axeViolations(container)).toEqual([]);
+
+    await user.type(screen.getByLabelText('Mã xác nhận'), MOCK_LINK_CODE);
+    await user.click(screen.getByRole('button', { name: 'Xác nhận' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/zapps/42/cart'));
+    expect(zalo.getPhoneToken).toHaveBeenCalledTimes(3);
+    expect(useSessionStore.getState()).toMatchObject({ status: SessionStatus.SIGNED_IN, customerId: 'cus_mock_2' });
+    expect(useSessionStore.getState().accessToken).not.toBe(oldSession);
+    const paths = fetchImpl.mock.calls.map(([url]) => new URL(String(url), 'http://x').pathname.replace(/^.*\/api/, ''));
+    expect(paths.filter((path) => path.startsWith('/auth/'))).toEqual(['/auth/zalo-mini-app', '/auth/identity-link', '/auth/identity-link/completion', '/auth/zalo-mini-app']);
+    // Nothing of the link is kept on the device but the new device token (ADR-012 D3).
+    expect(Object.keys(localStorage).filter((key) => key !== 'mnd-market.cluster')).toEqual([ZALO_DEVICE_KEY]);
+    expect(Object.values(localStorage).join()).not.toMatch(/zat_|pht_|otp_mock|123456|ses_mock/);
+  });
+
+  it('a wrong code keeps the field and the session; the third wrong code asks for a new one', async () => {
+    const user = userEvent.setup();
+    renderApp('/sign-in', zaloBinding({ phoneToken: MOCK_TAKEN_PHONE_TOKEN }));
+    await user.click(await screen.findByRole('button', { name: 'Tiếp tục với Zalo' }));
+    await user.click(await screen.findByRole('button', { name: 'Gửi mã xác nhận' }));
+    await screen.findByLabelText('Mã xác nhận');
+    for (const left of [2, 1]) {
+      await user.type(screen.getByLabelText('Mã xác nhận'), '000000');
+      await user.click(screen.getByRole('button', { name: 'Xác nhận' }));
+      expect(await screen.findByText(new RegExp(`Bạn còn ${left} lần thử`))).toBeTruthy();
+      expect(useSessionStore.getState().status).toBe(SessionStatus.SIGNED_IN);
+    }
+    await user.type(screen.getByLabelText('Mã xác nhận'), '000000');
+    await user.click(screen.getByRole('button', { name: 'Xác nhận' }));
+    expect(await screen.findByText(/Bạn đã nhập sai 3 lần. Vui lòng gửi mã mới./)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Xác nhận' })).toBeNull();
+    expect(screen.getByLabelText('Mã xác nhận').disabled).toBe(true);
+    expect(useSessionStore.getState().status).toBe(SessionStatus.SIGNED_IN);
+  });
+
+  it('a declined phone consent explains and keeps the offer and the session', async () => {
+    const user = userEvent.setup();
+    const zalo = { getAccessToken: vi.fn(async () => 'zat_lan'), getPhoneToken: vi.fn().mockResolvedValueOnce(MOCK_TAKEN_PHONE_TOKEN).mockResolvedValue(null) };
+    renderApp('/sign-in', zalo);
+    await user.click(await screen.findByRole('button', { name: 'Tiếp tục với Zalo' }));
+    await user.click(await screen.findByRole('button', { name: 'Gửi mã xác nhận' }));
+    expect(await screen.findByText(/Cần bạn đồng ý chia sẻ số điện thoại với Zalo để gửi mã/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Gửi mã xác nhận' })).toBeTruthy();
+    expect(useSessionStore.getState().status).toBe(SessionStatus.SIGNED_IN);
+  });
+
+  it('a refusal that retrying cannot fix says so, and only offers to continue as the Zalo user', async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp('/sign-in?returnTo=%2Fcart', zaloBinding({ user: 'role', phoneToken: MOCK_TAKEN_PHONE_TOKEN }));
+    await user.click(await screen.findByRole('button', { name: 'Tiếp tục với Zalo' }));
+    await user.click(await screen.findByRole('button', { name: 'Gửi mã xác nhận' }));
+    expect(await screen.findByText(/Tài khoản Zalo này đang dùng cho công việc quản lý nên không thể liên kết. Bạn vẫn đăng nhập bằng Zalo./)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Gửi mã xác nhận' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/zapps/42/cart'));
+    expect(useSessionStore.getState().status).toBe(SessionStatus.SIGNED_IN);
   });
 
   it('a refused phone token: try again, or continue without sharing the phone', async () => {

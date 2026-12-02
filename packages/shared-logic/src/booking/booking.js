@@ -1,0 +1,263 @@
+// Booking (slots) (Storefront SAD §4 J11, ADR-017 D3, D8, D9, D11; E05-T01). Built backend routes (Booking SAD §8; backend
+// E17-T04, T10, T12, T13; the built code is the contract):
+// - `GET /booking/resources/{resourceId}/availability?channelId&regionId&from&to` (a publishable key or a person):
+//   `[{slotId, startsAt, endsAt, remaining, minParticipants, price {amount, currencyCode, source, discountBp,
+//   nextChangeAt}}]`; `channelId` is required, `price` is set only when `regionId` is sent; `400 channelRequired`,
+//   `invalidWindow`, `unknownRegion`; `422 regionNotServed` (reasons, ADR-075 D1); `404`.
+// - `GET /booking/me/bookings?status&page&limit` (a person; limit at most 50): paginated `[{instanceId, orderId, slotId,
+//   resourceId, startsAt, endsAt, quantity, status, title, storeId}]`, newest slot first; `title` and `storeId` since
+//   backend E17-T13 (`title` is null when the resource no longer has a live variant); `400 invalidStatus`, `invalidPaging`.
+// - The hold is the cart add-line with `slotId` (ADR-005, E05-T02/T03): not called here.
+// Reasons of backend E17-T12 on booking refusals: `slotClosed`, `slotFull`, `slotNotFound`, `holdLapsed`, `channelRequired`,
+// `invalidWindow`; of the pricing module: `unknownRegion`, `regionNotServed`; of the cart (ADR-069): `bookingPrepaidOnly`,
+// `bookingLineNotMergeable`, `slotRequired`, `slotOnOrdinaryVariant`, `bookingStoreMismatch`. Messages are never matched.
+// PROVISIONAL shapes, no built route yet: `booking {resourceId, kind, durationMinutes}` on a listing variant (R30,
+// parked for a user decision) and `booking {slotId, resourceId, startsAt, endsAt, holdExpiresAt}` on a cart line (R31,
+// backend E07-T25 not built). The client never sends a price (ADR-001 D5) and stores no slot or hold (ADR-017 D11).
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { ErrorKind } from '@mnd-market/api-client';
+import { useApiClient } from '../api/storefront-api.js';
+import { createQueryKeys } from '../query/query-keys.js';
+import { SessionStatus, useSessionStore } from '../stores/session-store.js';
+import { MARKET_TIME_ZONE } from '../utils/time-slot.js';
+
+export const bookingKeys = createQueryKeys('booking');
+export const availabilityKey = ({ resourceId, channelId, regionId = null, from = null, to = null }) => [...bookingKeys.all, 'availability', resourceId, channelId, regionId, from, to];
+export const myBookingsKey = (status = null) => [...bookingKeys.all, 'mine', status];
+
+export const MY_BOOKINGS_PAGE_SIZE = 20;
+/** Slots change quickly: availability is fresh for 15 seconds (ADR-017 D11). */
+export const AVAILABILITY_STALE_MS = 15 * 1000;
+
+export const BookingStatus = Object.freeze({ CONFIRMED: 'CONFIRMED', CHECKED_IN: 'CHECKED_IN', COMPLETED: 'COMPLETED', NO_SHOW: 'NO_SHOW', CANCELED: 'CANCELED' });
+const STATUS_LABELS = new Map([
+  [BookingStatus.CONFIRMED, 'Đã xác nhận'],
+  [BookingStatus.CHECKED_IN, 'Đã check-in'],
+  [BookingStatus.COMPLETED, 'Hoàn thành'],
+  [BookingStatus.NO_SHOW, 'Vắng mặt'],
+  [BookingStatus.CANCELED, 'Đã hủy'],
+]);
+export const isKnownBookingStatus = (status) => STATUS_LABELS.has(status);
+/** The label of a status; an unknown status shows as it came (ADR-017 D8), and the screen warns once. */
+export const bookingStatusLabel = (status) => STATUS_LABELS.get(status) ?? String(status);
+
+const text = (value) => (typeof value === 'string' ? value.trim() : '');
+const optionalText = (value) => text(value) || null;
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+const instant = (value) => (typeof value === 'string' && ISO_INSTANT.test(value) && Number.isFinite(Date.parse(value)) ? value : null);
+const wholeCount = (value) => (Number.isInteger(value) && value >= 0 ? value : null);
+
+// --- read adapters ---------------------------------------------------------------------------------------------
+
+/** The informational price of a slot (`null` without a region); the hold locks the real price. */
+function toSlotPrice(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const amount = typeof raw.amount === 'string' ? Number(raw.amount) : raw.amount;
+  const currencyCode = text(raw.currencyCode);
+  if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0 || !currencyCode) return null;
+  return { amount, currencyCode, markdown: raw.source === 'MARKDOWN', discountBp: Number.isInteger(raw.discountBp) ? raw.discountBp : null };
+}
+
+/** The open slots, soonest first; a row without an ID or a usable time range is dropped. A full slot has `remaining: 0`. */
+export function toAvailableSlots(raw) {
+  const rows = Array.isArray(raw) ? raw : [];
+  return rows
+    .map((row) => {
+      const slotId = text(row?.slotId);
+      const startsAt = instant(row?.startsAt);
+      const endsAt = instant(row?.endsAt);
+      if (!slotId || !startsAt || !endsAt || Date.parse(endsAt) <= Date.parse(startsAt)) return null;
+      return { slotId, startsAt, endsAt, remaining: wholeCount(row.remaining) ?? 0, minParticipants: Number.isInteger(row.minParticipants) && row.minParticipants > 1 ? row.minParticipants : null, price: toSlotPrice(row.price) };
+    })
+    .filter(Boolean)
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+}
+
+/** One booking of the buyer; `title` and `storeId` are null until the backend sends them (E17-T13). */
+export function toMyBooking(row) {
+  const instanceId = text(row?.instanceId);
+  const startsAt = instant(row?.startsAt);
+  const endsAt = instant(row?.endsAt);
+  const status = text(row?.status);
+  if (!instanceId || !startsAt || !endsAt || !status) return null;
+  return {
+    instanceId,
+    orderId: optionalText(row.orderId),
+    slotId: optionalText(row.slotId),
+    resourceId: optionalText(row.resourceId),
+    startsAt,
+    endsAt,
+    quantity: Number.isInteger(row.quantity) && row.quantity > 0 ? row.quantity : 1,
+    status,
+    title: optionalText(row.title),
+    storeId: optionalText(row.storeId),
+  };
+}
+
+/** The booking facts of a listing variant (PROVISIONAL, R30: `booking {resourceId, kind, durationMinutes}`), or null: an ordinary variant. */
+export function toVariantBooking(raw) {
+  const resourceId = text(raw?.resourceId);
+  if (!resourceId) return null;
+  return { resourceId, kind: optionalText(raw.kind), durationMinutes: Number.isInteger(raw.durationMinutes) && raw.durationMinutes > 0 ? raw.durationMinutes : null };
+}
+
+/** The slot of a booking line in the cart (PROVISIONAL, R31, backend E07-T25), or null: an ordinary line. `holdExpiresAt` may be missing. */
+export function toLineBooking(raw) {
+  const slotId = text(raw?.slotId);
+  const startsAt = instant(raw?.startsAt);
+  const endsAt = instant(raw?.endsAt);
+  if (!slotId || !startsAt || !endsAt) return null;
+  return { slotId, resourceId: optionalText(raw.resourceId), startsAt, endsAt, holdExpiresAt: instant(raw.holdExpiresAt) };
+}
+
+// --- pure helpers ----------------------------------------------------------------------------------------------
+
+const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: MARKET_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
+/** The market day of an instant: `YYYY-MM-DD`. */
+export const marketDay = (iso) => dayFormat.format(new Date(iso));
+
+/** Slots grouped by market day, days ascending: `[{ day, slots }]` (the day tabs of ADR-017 D3). */
+export function groupSlotsByDay(slots) {
+  const byDay = new Map();
+  for (const slot of slots) {
+    const day = marketDay(slot.startsAt);
+    if (!byDay.has(day)) byDay.set(day, []);
+    byDay.get(day).push(slot);
+  }
+  return [...byDay.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([day, daySlots]) => ({ day, slots: daySlots }));
+}
+
+/** The largest quantity one slot takes: its `remaining`, and at least 0 (ADR-017 D4). */
+export const maxSlotQuantity = (slot) => Math.max(slot?.remaining ?? 0, 0);
+
+/** The availability window `{ from, to }` (ISO instants) for `days` days from `now`; the backend allows at most 31 (ADR-017 D3). */
+export function availabilityWindow(now, days = 7) {
+  const span = Math.min(Math.max(Math.trunc(days), 1), 31);
+  return { from: new Date(now).toISOString(), to: new Date(new Date(now).getTime() + span * 24 * 60 * 60 * 1000).toISOString() };
+}
+
+/** Whether a booking is upcoming at `now`: it has not ended and is not canceled, completed or a no-show (the filter "Sắp tới"). */
+export function isUpcomingBooking(booking, now) {
+  if (booking.status === BookingStatus.CANCELED || booking.status === BookingStatus.COMPLETED || booking.status === BookingStatus.NO_SHOW) return false;
+  return Date.parse(booking.endsAt) > new Date(now).getTime();
+}
+
+// --- refusals --------------------------------------------------------------------------------------------------
+
+export const BookingProblem = Object.freeze({
+  SIGN_IN: 'sign-in',
+  NOT_FOUND: 'not-found',
+  SLOT_FULL: 'slot-full',
+  SLOT_CLOSED: 'slot-closed',
+  HOLD_LAPSED: 'hold-lapsed',
+  REGION_NOT_SERVED: 'region-not-served',
+  PREPAID_ONLY: 'prepaid-only',
+  PROGRAMMING: 'programming',
+  OFFLINE: 'offline',
+  FAILED: 'failed',
+});
+
+const BY_REASON = new Map([
+  ['slotFull', BookingProblem.SLOT_FULL],
+  ['slotClosed', BookingProblem.SLOT_CLOSED],
+  ['slotNotFound', BookingProblem.NOT_FOUND],
+  ['holdLapsed', BookingProblem.HOLD_LAPSED],
+  ['unknownRegion', BookingProblem.REGION_NOT_SERVED],
+  ['regionNotServed', BookingProblem.REGION_NOT_SERVED],
+  ['bookingPrepaidOnly', BookingProblem.PREPAID_ONLY],
+  ['bookingLineNotMergeable', BookingProblem.SIGN_IN],
+  // The client sends none of these on purpose: a programming error, shown generically and warned (ADR-017 D9).
+  ['slotRequired', BookingProblem.PROGRAMMING],
+  ['slotOnOrdinaryVariant', BookingProblem.PROGRAMMING],
+  ['bookingStoreMismatch', BookingProblem.PROGRAMMING],
+  ['channelRequired', BookingProblem.PROGRAMMING],
+  ['invalidWindow', BookingProblem.PROGRAMMING],
+]);
+
+/** The problem a failed booking call is, for the screen to word: the `reason` first, then the status; messages are never matched. */
+export function bookingProblem(error) {
+  for (const entry of error?.errors ?? []) {
+    if (entry.reason && BY_REASON.has(entry.reason)) return BY_REASON.get(entry.reason);
+  }
+  switch (error?.kind) {
+    case ErrorKind.NETWORK: return BookingProblem.OFFLINE;
+    case ErrorKind.UNAUTHORIZED:
+    case ErrorKind.FORBIDDEN: return BookingProblem.SIGN_IN;
+    case ErrorKind.NOT_FOUND: return BookingProblem.NOT_FOUND;
+    // Without a reason, a `409` on add-line is a full or closed slot (ADR-017 D9) and a `422` a region the store does not serve.
+    case ErrorKind.CONFLICT: return BookingProblem.SLOT_FULL;
+    case ErrorKind.UNPROCESSABLE: return BookingProblem.REGION_NOT_SERVED;
+    default: return BookingProblem.FAILED;
+  }
+}
+
+/** The Vietnamese line for a problem (ADR-017 D3, D9). */
+export function bookingProblemText(problem) {
+  switch (problem) {
+    case BookingProblem.SIGN_IN: return 'Vui lòng đăng nhập để đặt giờ.';
+    case BookingProblem.NOT_FOUND: return 'Không tìm thấy lịch.';
+    case BookingProblem.SLOT_FULL:
+    case BookingProblem.SLOT_CLOSED: return 'Giờ này đã hết chỗ, vui lòng chọn giờ khác.';
+    case BookingProblem.HOLD_LAPSED: return 'Giữ chỗ đã hết hạn, vui lòng chọn lại giờ.';
+    case BookingProblem.REGION_NOT_SERVED: return 'Dịch vụ này chưa phục vụ khu vực của bạn.';
+    case BookingProblem.PREPAID_ONLY: return 'Đặt giờ chỉ thanh toán trước, không thanh toán khi nhận.';
+    case BookingProblem.OFFLINE: return 'Bạn đang ngoại tuyến. Vui lòng thử lại khi có mạng.';
+    default: return 'Chưa đặt được giờ. Vui lòng thử lại.';
+  }
+}
+
+// --- calls -----------------------------------------------------------------------------------------------------
+
+/**
+ * The open slots of one resource for a cluster: `channelId` is the cluster's `salesChannelId` and `regionId` its region
+ * (ADR-003 D3, ADR-017 D3); both are the cluster's, never guessed from the device. `from` and `to` are ISO instants.
+ */
+export async function fetchAvailability(apiClient, { resourceId, channelId, regionId = null, from = null, to = null, signal }) {
+  const query = { channelId };
+  if (regionId) query.regionId = regionId;
+  if (from) query.from = from;
+  if (to) query.to = to;
+  const { data } = await apiClient.get(`/booking/resources/${encodeURIComponent(resourceId)}/availability`, { query, signal });
+  return toAvailableSlots(data);
+}
+
+/** One page of the buyer's bookings: `{ bookings, page, hasMore }`; without a usable `meta`, a full page means there may be more. */
+export async function fetchMyBookingsPage(apiClient, { status = null, page = 0, limit = MY_BOOKINGS_PAGE_SIZE, signal } = {}) {
+  const query = { page, limit };
+  if (status) query.status = status;
+  const { data, meta } = await apiClient.get('/booking/me/bookings', { query, signal });
+  const raw = Array.isArray(data) ? data : [];
+  const hasMore = meta && Number.isFinite(meta.total) && Number.isFinite(meta.limit) ? (page + 1) * meta.limit < meta.total : raw.length >= limit;
+  return { bookings: raw.map(toMyBooking).filter(Boolean), page, hasMore };
+}
+
+// --- hooks -----------------------------------------------------------------------------------------------------
+
+/** The slots of a resource; never stale-by-focus beyond 15 s, refetched on focus (ADR-017 D11). Reads nothing without `enabled`. */
+export function useAvailability({ resourceId, channelId, regionId = null, from = null, to = null }, { enabled = true } = {}) {
+  const apiClient = useApiClient();
+  return useQuery({
+    queryKey: availabilityKey({ resourceId, channelId, regionId, from, to }),
+    queryFn: ({ signal }) => fetchAvailability(apiClient, { resourceId, channelId, regionId, from, to, signal }),
+    enabled: enabled && Boolean(resourceId) && Boolean(channelId),
+    staleTime: AVAILABILITY_STALE_MS,
+    refetchOnWindowFocus: true,
+    retry: 1,
+  });
+}
+
+/** The buyer's bookings, paged; waits for a session. A booking repeated on a later page is shown once. */
+export function useMyBookings({ status = null } = {}) {
+  const apiClient = useApiClient();
+  const signedIn = useSessionStore((s) => s.status) === SessionStatus.SIGNED_IN;
+  const query = useInfiniteQuery({
+    queryKey: myBookingsKey(status),
+    queryFn: ({ pageParam, signal }) => fetchMyBookingsPage(apiClient, { status, page: pageParam, signal }),
+    initialPageParam: 0,
+    getNextPageParam: (last) => (last.hasMore ? last.page + 1 : undefined),
+    enabled: signedIn,
+  });
+  const seen = new Set();
+  const bookings = (query.data?.pages ?? []).flatMap((p) => p.bookings).filter((b) => (seen.has(b.instanceId) ? false : seen.add(b.instanceId)));
+  return { ...query, bookings };
+}

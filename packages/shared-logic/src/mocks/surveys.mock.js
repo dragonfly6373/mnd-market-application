@@ -123,8 +123,8 @@ export function surveyRoutes() {
     'GET /me/feedback/surveys/answered': (request) => {
       const refused = needSession(request);
       if (refused) return refused;
-      const page = Number(request.query.page ?? 0);
-      const limit = Number(request.query.limit ?? 20);
+      const page = Number(request.query.get('page') ?? 0);
+      const limit = Number(request.query.get('limit') ?? 20);
       if (!Number.isInteger(page) || page < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100) return failure(400, 'VALIDATION_ERROR', 'Invalid paging', 'invalid');
       const rows = [...answered.values()].map((a) => ({ surveyId: a.surveyId, storeId: a.storeId, name: a.name, answeredOn: '2026-11-23', resultsAvailable: a.surveyId === 'sv_mock_csat', reply: a.surveyId === 'sv_mock_csat' ? 'Cảm ơn bạn đã góp ý!' : null, repliedAt: a.surveyId === 'sv_mock_csat' ? NOW : null }));
       return { body: envelope({ data: rows.slice(page * limit, page * limit + limit), total: rows.length, page, limit }) };

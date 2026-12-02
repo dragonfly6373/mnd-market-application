@@ -11,6 +11,7 @@ import { cartRoutes } from './carts.mock.js';
 import { createOrderBook, orderRoutes } from './orders.mock.js';
 import { notificationRoutes } from './notifications.mock.js';
 import { createReviewLedger, feedbackRoutes } from './feedback.mock.js';
+import { bookingRoutes } from './booking.mock.js';
 import { surveyRoutes } from './surveys.mock.js';
 
 export { MOCK_CLUSTERS, MOCK_ZALO_LOCATIONS, clusterRoutes } from './clusters.mock.js';
@@ -19,6 +20,7 @@ export { MOCK_CATEGORIES, MOCK_STALLS, MOCK_VARIANTS, listingRoutes, fold } from
 export { MOCK_PHOTO_ORIGIN, MOCK_STALL_PHOTOS, stallRoutes, toMockStallProfile } from './stalls.mock.js';
 export { cartRoutes } from './carts.mock.js';
 export { MOCK_REVIEWED_PRODUCT, MOCK_STORE_RATING_COUNTS, createReviewLedger, feedbackRoutes } from './feedback.mock.js';
+export { bookingRoutes } from './booking.mock.js';
 export { MOCK_RECEIPT_CODE, MOCK_SURVEYS, surveyRoutes } from './surveys.mock.js';
 export { MAX_MOCK_SUBSCRIPTIONS, MOCK_VAPID_PUBLIC_KEY, notificationRoutes } from './notifications.mock.js';
 export { MOCK_PAYEE, createOrderBook, crc16, orderRoutes, vietQrPayload } from './orders.mock.js';
@@ -31,5 +33,5 @@ export { MOCK_PAYEE, createOrderBook, crc16, orderRoutes, vietQrPayload } from '
 export function createStorefrontMockFetch({ baseUrl = '/api', clusters = MOCK_CLUSTERS, categories, now, paymentMethods, webPush = true } = {}) {
   const book = createOrderBook();
   const ledger = createReviewLedger();
-  return createMockFetch({ baseUrl, routes: { ...clusterRoutes({ clusters }), ...listingRoutes({ clusters, categories, now }), ...stallRoutes({ now }), ...cartRoutes({ now, orders: book, paymentMethods }), ...orderRoutes({ book }), ...feedbackRoutes({ book, ledger }), ...surveyRoutes(), ...authRoutes(), ...notificationRoutes({ enabled: webPush }) } });
+  return createMockFetch({ baseUrl, routes: { ...clusterRoutes({ clusters }), ...listingRoutes({ clusters, categories, now }), ...stallRoutes({ now }), ...cartRoutes({ now, orders: book, paymentMethods }), ...orderRoutes({ book }), ...feedbackRoutes({ book, ledger }), ...surveyRoutes(), ...bookingRoutes({ now }), ...authRoutes(), ...notificationRoutes({ enabled: webPush }) } });
 }

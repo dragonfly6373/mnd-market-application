@@ -1,0 +1,76 @@
+// Booking routes for development and tests (ADR-017, E05-T01). Fictional data only. They mirror the BUILT backend
+// (Booking SAD §8; backend E17-T04, T10, T12, T13), including its refusals with the additive `reason`:
+// - `GET /booking/resources/:resourceId/availability`: a key or a person; `channelId` required (`400 channelRequired`);
+//   the window is at most 31 days (`400 invalidWindow`); `regionId` adds a price per slot (`400 unknownRegion`,
+//   `422 regionNotServed` with the reason); an unknown resource is a plain `404`.
+//   Seeded resources: `res_mock_court` (hourly slots, one of them full, one with a markdown price, one needing
+//   two participants) and `res_mock_empty` (no slot).
+// - `GET /booking/me/bookings`: a person; newest slot first, `status` filter (`400 invalidStatus`), paging with
+//   `limit` at most 50 (`400 invalidPaging`); rows carry `title` and `storeId` (E17-T13).
+// Nothing here is provisional except what is NOT mocked: R30 (`booking` on listing variants) and R31/E07-T25
+// (`booking` on a cart line), which have no built route yet.
+const envelope = (data, meta = null) => ({ data, meta, errors: [] });
+const failure = (status, code, message, reason = null) => ({ status, body: { data: null, meta: null, errors: [{ code, message, ...(reason ? { reason } : {}) }] } });
+const bearer = (headers) => /^Bearer \S+$/.test(headers.get('Authorization') ?? '');
+const NOW = '2026-11-23T05:30:00Z';
+const STATUSES = ['CONFIRMED', 'CHECKED_IN', 'COMPLETED', 'NO_SHOW', 'CANCELED'];
+const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const SERVED_REGION = 'reg_mock_vn';
+const UNSERVED_REGION = 'reg_mock_far';
+
+const iso = (ms) => new Date(ms).toISOString().replace('.000Z', 'Z');
+
+/** The slots of `res_mock_court` from the next full hour of `now`: 17:00-22:00 market time is not modelled, hourly for 3 days. */
+function courtSlots(nowMs) {
+  const start = Math.ceil(nowMs / HOUR_MS) * HOUR_MS;
+  const slots = [];
+  for (let i = 0; i < 72; i += 1) {
+    const startsAt = start + i * HOUR_MS;
+    slots.push({ slotId: `slot_mock_${i}`, startsAt, endsAt: startsAt + HOUR_MS, remaining: i === 1 ? 0 : i === 0 ? 3 : 2, minParticipants: i === 2 ? 2 : null, markdown: i === 3 });
+  }
+  return slots;
+}
+
+const price = (slot) => ({ amount: slot.markdown ? 120000 : 150000, currencyCode: 'VND', source: slot.markdown ? 'MARKDOWN' : 'BASE', discountBp: slot.markdown ? 2000 : null, nextChangeAt: null });
+
+function bookings(nowMs) {
+  const rows = [];
+  for (let i = 0; i < 26; i += 1) {
+    const startsAt = nowMs + (13 - i) * DAY_MS;
+    const status = i < 13 ? 'CONFIRMED' : STATUSES[(i % 4) + 1];
+    rows.push({ instanceId: `bk_mock_${i}`, orderId: `order_mock_past_${(i % 6) + 1}`, slotId: `slot_old_${i}`, resourceId: 'res_mock_court', startsAt: iso(startsAt), endsAt: iso(startsAt + HOUR_MS), quantity: (i % 3) + 1, status, title: i === 5 ? null : 'Sân cầu lông 1 giờ', storeId: 'st_mock_lunch' });
+  }
+  return rows;
+}
+
+export function bookingRoutes({ now } = {}) {
+  const clock = () => (typeof now === 'function' ? now() : new Date(NOW)).getTime();
+  return {
+    'GET /booking/resources/:resourceId/availability': ({ params, query, headers }) => {
+      if (!bearer(headers) && !headers.get('X-API-Key')) return failure(401, 'UNAUTHORIZED', 'A key is required');
+      if (!query.get('channelId')) return failure(400, 'BAD_REQUEST', 'channelId is required', 'channelRequired');
+      const nowMs = clock();
+      const from = query.get('from') ? Date.parse(query.get('from')) : nowMs;
+      const to = query.get('to') ? Date.parse(query.get('to')) : Math.max(from, nowMs) + 7 * DAY_MS;
+      const start = Math.max(from, nowMs);
+      if (!Number.isFinite(from) || !Number.isFinite(to) || to <= start || to > start + 31 * DAY_MS) return failure(400, 'BAD_REQUEST', 'to must be after from, and the window at most 31 days', 'invalidWindow');
+      if (!['res_mock_court', 'res_mock_empty'].includes(params.resourceId)) return failure(404, 'NOT_FOUND', 'Resource not found');
+      if (query.get('regionId') && query.get('regionId') !== SERVED_REGION && query.get('regionId') !== UNSERVED_REGION) return failure(400, 'BAD_REQUEST', 'The region is not known', 'unknownRegion');
+      if (query.get('regionId') === UNSERVED_REGION) return failure(422, 'UNPROCESSABLE_ENTITY', 'The region is not served', 'regionNotServed');
+      const open = params.resourceId === 'res_mock_empty' ? [] : courtSlots(nowMs).filter((s) => s.startsAt >= start && s.startsAt < to);
+      return {
+        body: envelope(open.map((s) => ({ slotId: s.slotId, startsAt: iso(s.startsAt), endsAt: iso(s.endsAt), remaining: s.remaining, minParticipants: s.minParticipants, price: query.get('regionId') ? price(s) : null }))),
+      };
+    },
+    'GET /booking/me/bookings': ({ query, headers }) => {
+      if (!bearer(headers)) return failure(headers.get('X-API-Key') ? 403 : 401, 'FORBIDDEN', 'A signed-in buyer is required');
+      const page = query.get('page') === null ? 0 : Number(query.get('page'));
+      const limit = query.get('limit') === null ? 20 : Number(query.get('limit'));
+      if (!Number.isInteger(page) || page < 0 || !Number.isInteger(limit) || limit < 1 || limit > 50) return failure(400, 'BAD_REQUEST', 'page must be 0 or more and limit between 1 and 50', 'invalidPaging');
+      if (query.get('status') && !STATUSES.includes(query.get('status'))) return failure(400, 'BAD_REQUEST', 'Unknown status', 'invalidStatus');
+      const all = bookings(clock()).filter((b) => !query.get('status') || b.status === query.get('status')).sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt));
+      return { body: envelope(all.slice(page * limit, page * limit + limit), { total: all.length, page, limit, cursor: null }) };
+    },
+  };
+}

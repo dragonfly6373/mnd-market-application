@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest';
+import { ErrorKind, createStorefrontApiClient } from '../api/storefront-api.js';
+import { createStorefrontMockFetch } from '../mocks/index.js';
+import { useSessionStore } from '../stores/session-store.js';
+import {
+  BookingProblem,
+  availabilityWindow,
+  bookingProblem,
+  bookingProblemText,
+  bookingStatusLabel,
+  fetchAvailability,
+  fetchMyBookingsPage,
+  groupSlotsByDay,
+  isKnownBookingStatus,
+  isUpcomingBooking,
+  marketDay,
+  maxSlotQuantity,
+  toAvailableSlots,
+  toLineBooking,
+  toMyBooking,
+  toVariantBooking,
+} from './booking.js';
+
+// ADR-017 against the booking mock (the built E17-T04, T10, T12, T13 routes).
+const NOW = new Date('2026-11-23T05:30:00Z');
+function client({ signedIn = true } = {}) {
+  useSessionStore.setState(useSessionStore.getInitialState(), true);
+  if (signedIn) useSessionStore.getState().signIn('id-token-1');
+  return createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl: createStorefrontMockFetch({ now: () => NOW }) });
+}
+const failureOf = async (promise) => promise.then(() => { throw new Error('expected a failure'); }, (error) => error);
+
+describe('adapters', () => {
+  it('keeps usable slots soonest first, drops the rest, and reads the informational price', () => {
+    const slots = toAvailableSlots([
+      { slotId: 's2', startsAt: '2026-11-24T10:00:00Z', endsAt: '2026-11-24T11:00:00Z', remaining: 0, minParticipants: 1, price: null },
+      { slotId: 's1', startsAt: '2026-11-24T09:00:00Z', endsAt: '2026-11-24T10:00:00Z', remaining: 3, minParticipants: 2, price: { amount: '120000', currencyCode: 'VND', source: 'MARKDOWN', discountBp: 2000, nextChangeAt: null } },
+      { slotId: '', startsAt: '2026-11-24T09:00:00Z', endsAt: '2026-11-24T10:00:00Z', remaining: 1 },
+      { slotId: 'bad', startsAt: '2026-11-24T11:00:00Z', endsAt: '2026-11-24T10:00:00Z', remaining: 1 },
+      { slotId: 'nodate', remaining: 1 },
+    ]);
+    expect(slots.map((s) => s.slotId)).toEqual(['s1', 's2']);
+    expect(slots[0]).toMatchObject({ remaining: 3, minParticipants: 2, price: { amount: 120000, currencyCode: 'VND', markdown: true, discountBp: 2000 } });
+    expect(slots[1]).toMatchObject({ remaining: 0, minParticipants: null, price: null });
+    expect(toAvailableSlots(null)).toEqual([]);
+  });
+
+  it('reads a booking row, with title and storeId when the backend sends them', () => {
+    const row = { instanceId: 'bk1', orderId: 'o1', slotId: 's1', resourceId: 'r1', startsAt: '2026-11-24T09:00:00+07:00', endsAt: '2026-11-24T10:00:00+07:00', quantity: 2, status: 'CONFIRMED', title: ' Sân 1 ', storeId: 'st1' };
+    expect(toMyBooking(row)).toMatchObject({ instanceId: 'bk1', orderId: 'o1', quantity: 2, title: 'Sân 1', storeId: 'st1' });
+    expect(toMyBooking({ ...row, title: null, storeId: undefined, quantity: 0 })).toMatchObject({ title: null, storeId: null, quantity: 1 });
+    expect(toMyBooking({ ...row, status: '' })).toBeNull();
+    expect(toMyBooking({ ...row, startsAt: 'tomorrow' })).toBeNull();
+  });
+
+  it('reads the provisional variant and cart-line facts, and ignores an ordinary one', () => {
+    expect(toVariantBooking({ resourceId: 'r1', kind: 'court', durationMinutes: 60 })).toEqual({ resourceId: 'r1', kind: 'court', durationMinutes: 60 });
+    expect(toVariantBooking(null)).toBeNull();
+    expect(toLineBooking({ slotId: 's1', resourceId: 'r1', startsAt: '2026-11-24T09:00:00Z', endsAt: '2026-11-24T10:00:00Z', holdExpiresAt: '2026-11-23T05:45:00Z' })).toMatchObject({ slotId: 's1', holdExpiresAt: '2026-11-23T05:45:00Z' });
+    expect(toLineBooking({ slotId: 's1', startsAt: '2026-11-24T09:00:00Z', endsAt: '2026-11-24T10:00:00Z' }).holdExpiresAt).toBeNull();
+    expect(toLineBooking(undefined)).toBeNull();
+  });
+});
+
+describe('helpers', () => {
+  it('groups slots by the market day, not the UTC day', () => {
+    // 18:00 UTC on the 23rd is 01:00 on the 24th in Ho Chi Minh City.
+    expect(marketDay('2026-11-23T18:00:00Z')).toBe('2026-11-24');
+    const slots = toAvailableSlots([
+      { slotId: 'a', startsAt: '2026-11-23T18:00:00Z', endsAt: '2026-11-23T19:00:00Z', remaining: 1 },
+      { slotId: 'b', startsAt: '2026-11-23T03:00:00Z', endsAt: '2026-11-23T04:00:00Z', remaining: 1 },
+      { slotId: 'c', startsAt: '2026-11-23T17:00:00Z', endsAt: '2026-11-23T18:00:00Z', remaining: 1 },
+    ]);
+    expect(groupSlotsByDay(slots).map((g) => [g.day, g.slots.map((s) => s.slotId)])).toEqual([['2026-11-23', ['b']], ['2026-11-24', ['c', 'a']]]);
+  });
+
+  it('caps the quantity at the places left, and the window at 31 days', () => {
+    expect(maxSlotQuantity({ remaining: 3 })).toBe(3);
+    expect(maxSlotQuantity({ remaining: 0 })).toBe(0);
+    expect(maxSlotQuantity(null)).toBe(0);
+    const { from, to } = availabilityWindow(NOW, 90);
+    expect(Date.parse(to) - Date.parse(from)).toBe(31 * 24 * 60 * 60 * 1000);
+    expect(availabilityWindow(NOW).from).toBe('2026-11-23T05:30:00.000Z');
+  });
+
+  it('tells upcoming bookings from the rest', () => {
+    const booking = (status, endsAt) => ({ status, endsAt });
+    expect(isUpcomingBooking(booking('CONFIRMED', '2026-11-24T10:00:00Z'), NOW)).toBe(true);
+    expect(isUpcomingBooking(booking('CONFIRMED', '2026-11-22T10:00:00Z'), NOW)).toBe(false);
+    expect(isUpcomingBooking(booking('CANCELED', '2026-11-24T10:00:00Z'), NOW)).toBe(false);
+    expect(isUpcomingBooking(booking('CHECKED_IN', '2026-11-24T10:00:00Z'), NOW)).toBe(true);
+  });
+
+  it('labels the known statuses and shows an unknown one as it came', () => {
+    expect(bookingStatusLabel('NO_SHOW')).toBe('Vắng mặt');
+    expect(isKnownBookingStatus('PAID')).toBe(false);
+    expect(bookingStatusLabel('PAID')).toBe('PAID');
+  });
+});
+
+describe('bookingProblem', () => {
+  const error = (kind, reason) => ({ kind, errors: reason ? [{ code: 'X', message: 'm', reason }] : [] });
+  it('reads the reason first, then the status; messages are never matched', () => {
+    expect(bookingProblem(error(ErrorKind.CONFLICT, 'holdLapsed'))).toBe(BookingProblem.HOLD_LAPSED);
+    expect(bookingProblem(error(ErrorKind.CONFLICT, 'slotFull'))).toBe(BookingProblem.SLOT_FULL);
+    expect(bookingProblem(error(ErrorKind.CONFLICT))).toBe(BookingProblem.SLOT_FULL);
+    expect(bookingProblem(error(ErrorKind.VALIDATION, 'unknownRegion'))).toBe(BookingProblem.REGION_NOT_SERVED);
+    expect(bookingProblem(error(ErrorKind.UNPROCESSABLE, 'regionNotServed'))).toBe(BookingProblem.REGION_NOT_SERVED);
+    expect(bookingProblem(error(ErrorKind.UNPROCESSABLE, 'bookingPrepaidOnly'))).toBe(BookingProblem.PREPAID_ONLY);
+    expect(bookingProblem(error(ErrorKind.VALIDATION, 'slotRequired'))).toBe(BookingProblem.PROGRAMMING);
+    expect(bookingProblem(error(ErrorKind.FORBIDDEN, 'bookingLineNotMergeable'))).toBe(BookingProblem.SIGN_IN);
+    expect(bookingProblem(error(ErrorKind.NETWORK))).toBe(BookingProblem.OFFLINE);
+    expect(bookingProblem(error(ErrorKind.NOT_FOUND))).toBe(BookingProblem.NOT_FOUND);
+    expect(bookingProblem({ kind: 'server', errors: [{ message: 'Giờ này đã hết chỗ' }] })).toBe(BookingProblem.FAILED);
+    expect(bookingProblemText(BookingProblem.REGION_NOT_SERVED)).toBe('Dịch vụ này chưa phục vụ khu vực của bạn.');
+  });
+});
+
+describe('the built booking routes (mock)', () => {
+  it('lists the open slots with the cluster channel, and prices them only when a region is sent', async () => {
+    const api = client({ signedIn: false });
+    const plain = await fetchAvailability(api, { resourceId: 'res_mock_court', channelId: 'sc_mock_ehome3' });
+    expect(plain.length).toBeGreaterThan(10);
+    expect(plain.every((s) => s.price === null)).toBe(true);
+    expect(plain.find((s) => s.remaining === 0)).toBeTruthy();
+    const priced = await fetchAvailability(api, { resourceId: 'res_mock_court', channelId: 'sc_mock_ehome3', regionId: 'reg_mock_vn' });
+    expect(priced[0].price).toMatchObject({ amount: 150000, currencyCode: 'VND', markdown: false });
+    expect(priced.find((s) => s.price.markdown)).toBeTruthy();
+    expect(priced.find((s) => s.minParticipants === 2)).toBeTruthy();
+  });
+
+  it('narrows to the window and refuses what the backend refuses, with the reason', async () => {
+    const api = client({ signedIn: false });
+    const day = await fetchAvailability(api, { resourceId: 'res_mock_court', channelId: 'c', ...availabilityWindow(NOW, 1) });
+    expect(day.length).toBeLessThanOrEqual(24);
+    expect(await fetchAvailability(api, { resourceId: 'res_mock_empty', channelId: 'c' })).toEqual([]);
+    const noChannel = await failureOf(fetchAvailability(api, { resourceId: 'res_mock_court', channelId: '' }));
+    expect(bookingProblem(noChannel)).toBe(BookingProblem.PROGRAMMING);
+    const unknown = await failureOf(fetchAvailability(api, { resourceId: 'res_mock_court', channelId: 'c', regionId: 'reg_nowhere' }));
+    expect([unknown.kind, unknown.errors[0].reason]).toEqual([ErrorKind.VALIDATION, 'unknownRegion']);
+    const unserved = await failureOf(fetchAvailability(api, { resourceId: 'res_mock_court', channelId: 'c', regionId: 'reg_mock_far' }));
+    expect([unserved.kind, bookingProblem(unserved)]).toEqual([ErrorKind.UNPROCESSABLE, BookingProblem.REGION_NOT_SERVED]);
+    const window = availabilityWindow(NOW, 31);
+    const tooLong = await failureOf(fetchAvailability(api, { resourceId: 'res_mock_court', channelId: 'c', from: window.from, to: new Date(Date.parse(window.to) + 1000).toISOString() }));
+    expect(tooLong.errors[0].reason).toBe('invalidWindow');
+    expect((await failureOf(fetchAvailability(api, { resourceId: 'res_nope', channelId: 'c' }))).kind).toBe(ErrorKind.NOT_FOUND);
+  });
+
+  it('lists my bookings newest first with title and storeId, pages, filters, and refuses a bad status', async () => {
+    const api = client();
+    const first = await fetchMyBookingsPage(api, { page: 0, limit: 20 });
+    expect(first.bookings).toHaveLength(20);
+    expect(first.hasMore).toBe(true);
+    expect(first.bookings[0]).toMatchObject({ storeId: 'st_mock_lunch', title: 'Sân cầu lông 1 giờ' });
+    const starts = first.bookings.map((b) => Date.parse(b.startsAt));
+    expect([...starts].sort((a, b) => b - a)).toEqual(starts);
+    const second = await fetchMyBookingsPage(api, { page: 1, limit: 20 });
+    expect(second.hasMore).toBe(false);
+    expect(second.bookings).toHaveLength(6);
+    const confirmed = await fetchMyBookingsPage(api, { status: 'CONFIRMED', limit: 50 });
+    expect(confirmed.bookings.every((b) => b.status === 'CONFIRMED')).toBe(true);
+    expect((await failureOf(fetchMyBookingsPage(api, { status: 'PAID' }))).errors[0].reason).toBe('invalidStatus');
+    expect((await failureOf(fetchMyBookingsPage(api, { limit: 51 }))).errors[0].reason).toBe('invalidPaging');
+  });
+
+  it('needs a person for my bookings', async () => {
+    const error = await failureOf(fetchMyBookingsPage(client({ signedIn: false })));
+    expect([ErrorKind.UNAUTHORIZED, ErrorKind.FORBIDDEN]).toContain(error.kind);
+  });
+});

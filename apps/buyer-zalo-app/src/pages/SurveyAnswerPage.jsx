@@ -7,7 +7,6 @@ import { useLeaveGuard } from '../app/use-leave-guard.js';
 
 
 export function SurveyAnswerPage() {
-  
   const { surveyId } = useParams();
   const [search] = useSearchParams();
   const invitationId = search.get('invitation');

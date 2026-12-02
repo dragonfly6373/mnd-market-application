@@ -20,7 +20,7 @@
 
 ## Tasks
 
-- [ ] **E04-T01: Survey adapters and mocks (ADR-016 D4–D7, D12, D13).** `shared-logic/src/surveys/`: pending, dismissal, survey read, submit, answered, results, receipt read; the `showIf` evaluator and answer validation (pure, tested); `surveys.mock.js`; query keys.
+- [x] **E04-T01: Survey adapters and mocks (ADR-016 D4–D7, D12, D13).** **Approved (autopilot, 2026-12-02):** [brief](completed/E04-T01-survey-adapters.md); 17 tests. `shared-logic/src/surveys/`: pending, dismissal, survey read, submit, answered, results, receipt read; the `showIf` evaluator and answer validation (pure, tested); `surveys.mock.js`; query keys.
 - [ ] **E04-T02: Pending list and dismissal (ADR-016 D2, D3, D8).** `/surveys` in both apps, account-menu and order-page entries, stall lookup by `storeId`, dismissal behind `ConfirmDialog`.
 - [ ] **E04-T03: Answering form (ADR-016 D4–D7, D12).** `/surveys/:surveyId`: pages, required questions, every question type, conditions, collection notice, profile fields, refusals.
 - [ ] **E04-T04: Result screen, history and shared results (ADR-016 D6, D10, D11).** One-time receipt code, answered history, results page, "my answers by receipt".

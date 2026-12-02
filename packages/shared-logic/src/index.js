@@ -218,6 +218,7 @@ export {
   toSubmissionReceipt,
   toWireAnswers,
   useAnsweredSurveys,
+  usePendingSurveyList,
   usePendingSurveys,
   useSurvey,
   useSurveyMutations,

@@ -55,6 +55,10 @@ function AccountEntry() {
             <Icon name="receipt-text-outline" />
             Đơn hàng của tôi
           </Link>
+          <Link to="/surveys" className="app-account__item" onClick={closeMenu}>
+            <Icon name="clipboard-text-outline" />
+            Khảo sát
+          </Link>
           <button type="button" className="button button--secondary" onClick={signOut}>
             Đăng xuất
           </button>

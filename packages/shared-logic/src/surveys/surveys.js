@@ -16,11 +16,12 @@
 // never logged, stored, or put in a URL (ADR-016 D13). The backend re-checks everything; the client's checks only
 // save a round trip. The refusal `reason`s of backend E16-T25 are not built: refusals are mapped by status now and by
 // `reason` first when the backend sends one (ADR-016 D12).
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ErrorKind } from '@mnd-market/api-client';
 import { useApiClient } from '../api/storefront-api.js';
 import { createQueryKeys } from '../query/query-keys.js';
 import { SessionStatus, useSessionStore } from '../stores/session-store.js';
+import { fetchStallByStore, stallByStoreKey } from '../stalls/stalls.js';
 
 export const surveyKeys = createQueryKeys('surveys');
 export const pendingSurveysKey = [...surveyKeys.all, 'pending'];
@@ -480,5 +481,38 @@ export function useSurveyMutations() {
   return {
     dismiss: useMutation({ mutationFn: (invitationId) => dismissInvitation(apiClient, invitationId), onSettled: refresh }),
     submit: useMutation({ mutationFn: ({ surveyId, body, idempotencyKey }) => submitSurvey(apiClient, surveyId, body, { idempotencyKey }), onSettled: refresh }),
+  };
+}
+
+/**
+ * The pending-surveys screen (ADR-016 D2, D3, D8): the invitations soonest-expiry first (server order, kept), each
+ * with its stall's name once known (`null` while loading, or when the store is not a stall), `complete`, and
+ * `dismiss(item)`, which resolves `{ ok, problem }`; a refused dismissal (`409` answered, `422` expired) refreshes
+ * the list either way. Returns props for `SurveyList` from `@mnd-market/ui`, minus the link renderer.
+ */
+export function usePendingSurveyList() {
+  const apiClient = useApiClient();
+  const query = usePendingSurveys();
+  const { dismiss } = useSurveyMutations();
+  const items = query.data?.items ?? [];
+  const storeIds = [...new Set(items.map((item) => item.storeId).filter(Boolean))];
+  const stalls = useQueries({ queries: storeIds.map((storeId) => ({ queryKey: stallByStoreKey(storeId), queryFn: ({ signal }) => fetchStallByStore(apiClient, storeId, { signal }), staleTime: 5 * 60 * 1000 })) });
+  const names = new Map(storeIds.map((storeId, i) => [storeId, stalls[i]?.data?.name ?? null]));
+  return {
+    items: query.data ? items.map((item) => ({ ...item, stallName: names.get(item.storeId) ?? null })) : undefined,
+    complete: query.data?.complete ?? true,
+    isLoading: query.isPending,
+    error: query.error,
+    onRetry: () => query.refetch(),
+    dismissingId: dismiss.isPending ? dismiss.variables : null,
+    dismiss: async (item) => {
+      if (!item.invitationId) return { ok: false, problem: SurveyProblem.NOT_FOUND };
+      try {
+        await dismiss.mutateAsync(item.invitationId);
+        return { ok: true, problem: null };
+      } catch (error) {
+        return { ok: false, problem: surveyProblem(error) };
+      }
+    },
   };
 }

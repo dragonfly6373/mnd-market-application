@@ -17,6 +17,7 @@ export const routes = [
       { path: 'stalls/:stallId', lazy: page(() => import('../pages/StallPage.jsx'), 'StallPage') },
       { path: 'cart', lazy: page(() => import('../pages/CartPage.jsx'), 'CartPage') },
       { path: 'checkout', lazy: page(() => import('../pages/CheckoutPage.jsx'), 'CheckoutPage') },
+      { path: 'surveys', lazy: page(() => import('../pages/SurveysPage.jsx'), 'SurveysPage') },
       { path: 'orders', lazy: page(() => import('../pages/OrdersPage.jsx'), 'OrdersPage') },
       { path: 'orders/:orderId', lazy: page(() => import('../pages/OrderDetailPage.jsx'), 'OrderDetailPage') },
       { path: 'orders/:orderId/payment', lazy: page(() => import('../pages/OrderPaymentPage.jsx'), 'OrderPaymentPage') },

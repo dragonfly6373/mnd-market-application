@@ -11,6 +11,7 @@ export { TimeSlotHeading, SearchBox, CategoryChips, FulfillmentFilter, ListingCa
 export { RatingSummary, Stars, formatAverage, ratingLabel } from './components/Rating.jsx';
 export { LineReview } from './components/LineReview.jsx';
 export { ProductReviews, ReviewsPanel } from './components/ProductReviews.jsx';
+export { SurveyList } from './components/SurveyList.jsx';
 export { RatingInput, SellerRating } from './components/SellerRating.jsx';
 export { StallHeader } from './components/Stall.jsx';
 export { StallPhotos, PhotoViewer } from './components/StallPhotos.jsx';

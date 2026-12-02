@@ -98,6 +98,10 @@ function AccountEntry() {
             <Icon name="receipt-text-outline" />
             Đơn hàng của tôi
           </Link>
+          <Link to="/surveys" className="app-account__item" onClick={closeMenu}>
+            <Icon name="clipboard-text-outline" />
+            Khảo sát
+          </Link>
           <Link to="/notifications" className="app-account__item" onClick={closeMenu}>
             <Icon name="bell-outline" />
             Thông báo đơn hàng

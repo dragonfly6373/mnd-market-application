@@ -5,7 +5,7 @@
 **Scope:** The two questions that [ADR-018](018-backend-answers-2026-12-02.md) D3 and D6 left with the user (backend ADR-075 D10(a), D11 for R26; D8, D10(a)+(c) for R30), and what they change in [ADR-015](015-reviews-and-seller-rating-client.md) D10 and [ADR-017](017-booking-client.md) D2. It supersedes in part ADR-015 D10, ADR-017 D2 and ADR-018 D3, D6. The old bodies stay unchanged.
 **Backend records relied on:** [backend ADR-075](../backend-api/adr/075-market-storefront-requests-2026-12-02.md) D8, D10, D11; backend ADR-047 (the local market; unchanged); backend ADR-069 (`reason` on refusals).
 **Backend requests:** R35 booking-owned variant → resource lookup (`MARKET-REQ-2026-12-02-booking-variant-resource-lookup.md`, in `/contracts/backend-requests/`).
-**Tasks:** [Epic 03](../tasks/03-reviews-and-seller-rating.md) (E03-T06 deferred), [Epic 05](../tasks/05-booking.md) (E05-T02 unblocked on a provisional mock)
+**Tasks:** [Epic 03](../tasks/completed/03-reviews-and-seller-rating.md) (E03-T06 deferred), [Epic 05](../tasks/05-booking.md) (E05-T02 unblocked on a provisional mock)
 
 ---
 

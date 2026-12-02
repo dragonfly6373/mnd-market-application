@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned and autopilot (`sandbox-autopilot`)
 - **Branch:** `sandbox/main`
-- **Parent Epic:** [03-reviews-and-seller-rating.md](../03-reviews-and-seller-rating.md); master index [README](../README.md)
+- **Parent Epic:** [03-reviews-and-seller-rating.md](03-reviews-and-seller-rating.md); master index [README](../README.md)
 - **Specs & ADRs:** [ADR-015](../../adr/015-reviews-and-seller-rating-client.md) D5, D6, D9, D11; [ADR-018](../../adr/018-backend-answers-2026-12-02.md) D2, D4; [Storefront SAD](../../specs/02-1_SAD_Storefront.md) §4 J9
 - **Backend Contracts:** built `POST/PATCH/DELETE /reviews`, `GET /me/reviews?orderId=` (backend E16-T26), `items[].id` (backend E08-T20), refusal `reason`s (backend E16-T24); [backend ADR-075](../../backend-api/adr/075-market-storefront-requests-2026-12-02.md) D2, D4, D9
 - **Prerequisites:** E03-T01..T03 (approved); backend E08-T20, E16-T24, E16-T26 built (approved 2026-12-02)

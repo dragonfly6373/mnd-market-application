@@ -7,7 +7,7 @@
 **Related ADRs:** ADR-001 D5, D12; ADR-003 D2; ADR-012
 **Backend records relied on:** [Feedback SAD](../backend-api/specs/02-11_SAD_Feedback_Management.md) §4–§6, §11.6; backend ADR-034 D9, ADR-035; the built `ReviewController`, `SellerRatingController`, `ProductReviewController`, `ReviewReportController`, `HelpfulVoteController` (backend E16-T03, T04, T07, T09). Where the SAD and the code differ, the code wins.
 **Backend requests:** R25 order lines need an ID and the review state (`MARKET-REQ-2026-12-02-order-detail-review-hooks.md`, moved to `/contracts/backend-requests/processed/`), R26 rating on listings (`MARKET-REQ-2026-12-02-stall-rating-on-listings.md`, moved to `/contracts/backend-requests/processed/`), R27 refusal reasons (`MARKET-REQ-2026-12-02-feedback-review-refusal-reasons.md`, moved to `/contracts/backend-requests/processed/`)
-**Tasks:** [Epic 03](../tasks/03-reviews-and-seller-rating.md)
+**Tasks:** [Epic 03](../tasks/completed/03-reviews-and-seller-rating.md)
 
 ---
 
@@ -38,4 +38,4 @@ The backend built reviews (per purchased order line) and seller ratings (per ord
 
 ## 4. Tasks Authorized
 
-[Epic 03](../tasks/03-reviews-and-seller-rating.md): E03-T01..T07.
+[Epic 03](../tasks/completed/03-reviews-and-seller-rating.md): E03-T01..T07.

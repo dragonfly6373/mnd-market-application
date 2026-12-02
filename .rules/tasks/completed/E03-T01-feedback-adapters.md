@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned and autopilot (`sandbox-autopilot`)
 - **Branch:** `sandbox/main`
-- **Parent Epic:** [03-reviews-and-seller-rating.md](../03-reviews-and-seller-rating.md); master index [README](../README.md)
+- **Parent Epic:** [03-reviews-and-seller-rating.md](03-reviews-and-seller-rating.md); master index [README](../README.md)
 - **Specs & ADRs:** [ADR-015](../../adr/015-reviews-and-seller-rating-client.md) D2, D3, D4, D5, D7, D8, D9, D11; [Storefront SAD](../../specs/02-1_SAD_Storefront.md) §4 J9, §9; [plan](../../plans/buyer-feedback-booking-plan.md) §3
 - **Backend Contracts:** [Feedback SAD](../../backend-api/specs/02-11_SAD_Feedback_Management.md) §6, §11.6; built `ReviewController`, `SellerRatingController`, `ProductReviewController`, `ReviewReportController`, `HelpfulVoteController`; open R25, R26, R27 (`/contracts/backend-requests/`)
 - **Prerequisites:** Epic 02 order and session code (approved)
@@ -15,7 +15,7 @@ Data layer for scope A in `packages/shared-logic`: adapters, validation, query k
 ## Acceptance Criteria
 - [x] Store and product summaries, seller rating read/write/edit/withdraw, product reviews, review write/edit/withdraw, helpful vote and report call the built routes with the built keys (`feedback.test.js`, 16 tests).
 - [x] Error, empty and refusal states: a `404` seller rating is `null`; refusals map to `FeedbackProblem` by status and by the additive `reason` of R27 when present, never by message text.
-- [ ] Platform coverage: not applicable (no screen); e2e specs arrive with the screens (E03-T02..T05).
+- [x] Platform coverage: not applicable (no screen); e2e specs arrive with the screens (E03-T02..T05).
 - [x] Gates: `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2` (58 files, 578 tests), `yarn build`, `npx playwright test --list` (web 66, Zalo 26) pass.
 - [x] No secrets or personal data: review text and notes are not logged or stored; a public review has no reviewer key (a test feeds `customerId` and `reviewer` and sees them dropped).
 

@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned and autopilot (`sandbox-autopilot`)
 - **Branch:** `sandbox/main`
-- **Parent Epic:** [03-reviews-and-seller-rating.md](../03-reviews-and-seller-rating.md); master index [README](../README.md)
+- **Parent Epic:** [03-reviews-and-seller-rating.md](03-reviews-and-seller-rating.md); master index [README](../README.md)
 - **Specs & ADRs:** [ADR-015](../../adr/015-reviews-and-seller-rating-client.md) D4, D6, D9, D11; [Storefront SAD](../../specs/02-1_SAD_Storefront.md) §4 J9
 - **Backend Contracts:** built `SellerRatingController` routes (plan §3); open R27 (refusal reasons)
 - **Prerequisites:** E03-T01, E03-T02 (approved)

@@ -1,0 +1,32 @@
+# Epic 04: Post-Delivery Surveys
+
+**Status:** APPROVED (autopilot, 2026-12-02); user decision 2026-12-02 (scope B).
+**Goal:** buyers answer the survey invitations the backend creates after delivery, dismiss them, and see their answered history and shared results.
+**Ownership:** `packages/ui`, `packages/shared-logic`, `apps/buyer-web`, `apps/buyer-zalo-app`; `packages/api-client` only if a task proves it needs a change.
+
+## Reading List
+- [ADR-016](../adr/016-post-delivery-surveys-client.md)
+- [Plan](../plans/buyer-feedback-booking-plan.md) §4
+- [Storefront SAD](../specs/02-1_SAD_Storefront.md) §4 J10, §9
+- Backend: [Feedback SAD §11, §12](040)
+- Requests: 041
+
+## Prerequisites and Boundaries
+- Prerequisite: Epic 02 phase B tasks approved (sign-in, orders, cart, checkout).
+- A task uses a provisional `*.mock.js` adapter shaped like the built contract (plan §4). It reaches `approved` with the dependency recorded; the epic gate waits for the answered requests.
+- Every e2e spec runs on the host only (browsers cannot run in the sandbox); its criterion stays unticked until the orchestrator confirms it.
+- Buyer-facing text is Vietnamese; routes, keys, code and documents are English.
+
+## Tasks
+
+- [ ] **E04-T01: Survey adapters and mocks (ADR-016 D4–D7, D12, D13).** `shared-logic/src/surveys/`: pending, dismissal, survey read, submit, answered, results, receipt read; the `showIf` evaluator and answer validation (pure, tested); `surveys.mock.js`; query keys.
+- [ ] **E04-T02: Pending list and dismissal (ADR-016 D2, D3, D8).** `/surveys` in both apps, account-menu and order-page entries, stall lookup by `storeId`, dismissal behind `ConfirmDialog`.
+- [ ] **E04-T03: Answering form (ADR-016 D4–D7, D12).** `/surveys/:surveyId`: pages, required questions, every question type, conditions, collection notice, profile fields, refusals.
+- [ ] **E04-T04: Result screen, history and shared results (ADR-016 D6, D10, D11).** One-time receipt code, answered history, results page, "my answers by receipt".
+- [ ] **E04-T05: Epic gate.** R28, R29 answered and aligned, host e2e confirmed, SAD rows updated, epic archived.
+
+## Verification Gates
+As Epic 03.
+
+## Notes
+- 2026-12-02: epic written (autopilot run 7).

@@ -1,0 +1,34 @@
+# Epic 03: Reviews and Seller Rating
+
+**Status:** APPROVED (autopilot, 2026-12-02); user decision 2026-12-02 (scope A).
+**Goal:** a buyer rates the seller of a completed order and reviews its lines; the stall page and the listing show the stall's rating.
+**Ownership:** `packages/ui`, `packages/shared-logic`, `apps/buyer-web`, `apps/buyer-zalo-app`; `packages/api-client` only if a task proves it needs a change.
+
+## Reading List
+- [ADR-015](../adr/015-reviews-and-seller-rating-client.md)
+- [Plan](../plans/buyer-feedback-booking-plan.md) §3
+- [Storefront SAD](../specs/02-1_SAD_Storefront.md) §4 J9, §9
+- Backend: [Feedback SAD §5, §6, §11.6](030)
+- Requests: 031
+
+## Prerequisites and Boundaries
+- Prerequisite: Epic 02 phase B tasks approved (sign-in, orders, cart, checkout).
+- A task uses a provisional `*.mock.js` adapter shaped like the built contract (plan §3). It reaches `approved` with the dependency recorded; the epic gate waits for the answered requests.
+- Every e2e spec runs on the host only (browsers cannot run in the sandbox); its criterion stays unticked until the orchestrator confirms it.
+- Buyer-facing text is Vietnamese; routes, keys, code and documents are English.
+
+## Tasks
+
+- [ ] **E03-T01: Feedback adapters and mocks (ADR-015 D2, D9, D11).** `shared-logic/src/feedback/`: store and product rating summaries, seller rating read/write/edit/withdraw, product reviews, review write/edit/withdraw, helpful vote, report; defensive adapters (numbers, nulls, `reason` reading); query keys; `feedback.mock.js` on the plan §3 keys; unit tests.
+- [ ] **E03-T02: Stall rating (ADR-015 D3).** `Rating` stars and `RatingSummary` in `packages/ui`; the stall page of both apps reads `GET /stores/{storeId}/rating-summary`; empty and failure states; unit and e2e tests.
+- [ ] **E03-T03: Seller rating on the order (ADR-015 D4, D6, D9).** "Đánh giá quán" on a completed order's detail in both apps: create, edit, withdraw, hidden state, refusals; unit and e2e tests.
+- [ ] **E03-T04: Line reviews (ADR-015 D5, D6, D9; provisional until R25).** "Viết đánh giá" on each line of a completed order: form, edit, withdraw, counters; mock carries `items[].id` and `items[].review`; unit and e2e tests.
+- [ ] **E03-T05: Public reviews, helpful vote and report (ADR-015 D7, D8).** "Xem đánh giá" panel on stall product cards; sort, "Xem thêm", store reply, helpful, report dialog.
+- [ ] **E03-T06: Listing rating (ADR-015 D10; provisional until R26).** `★` on listing cards when `stall.rating` is present; adapter and mock accept it.
+- [ ] **E03-T07: Epic gate.** Answered requests aligned (adapters read the built shapes), host e2e confirmed, SAD §9 rows updated, epic archived.
+
+## Verification Gates
+`yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2`, `yarn build`, `npx playwright test --list` in both apps; host `yarn test:e2e`.
+
+## Notes
+- 2026-12-02: epic written (autopilot run 7).

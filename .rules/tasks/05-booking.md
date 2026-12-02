@@ -1,0 +1,33 @@
+# Epic 05: Booking
+
+**Status:** APPROVED (autopilot, 2026-12-02); user decision 2026-12-02 (scope C).
+**Goal:** buyers pick a slot of a bookable product, hold it in the cart, pay, and see their bookings.
+**Ownership:** `packages/ui`, `packages/shared-logic`, `apps/buyer-web`, `apps/buyer-zalo-app`; `packages/api-client` only if a task proves it needs a change.
+
+## Reading List
+- [ADR-017](../adr/017-booking-client.md)
+- [Plan](../plans/buyer-feedback-booking-plan.md) §5
+- [Storefront SAD](../specs/02-1_SAD_Storefront.md) §4 J11, §9
+- Backend: [Booking SAD §8, §14](050)
+- Requests: 051
+
+## Prerequisites and Boundaries
+- Prerequisite: Epic 02 phase B tasks approved (sign-in, orders, cart, checkout).
+- A task uses a provisional `*.mock.js` adapter shaped like the built contract (plan §5). It reaches `approved` with the dependency recorded; the epic gate waits for the answered requests.
+- Every e2e spec runs on the host only (browsers cannot run in the sandbox); its criterion stays unticked until the orchestrator confirms it.
+- Buyer-facing text is Vietnamese; routes, keys, code and documents are English.
+
+## Tasks
+
+- [ ] **E05-T01: Booking adapters and mocks (ADR-017 D3, D11).** `shared-logic/src/booking/`: availability (with `channelId`, `regionId`, window), my bookings, booking facts on listing variants and cart lines; `booking.mock.js`; query keys; unit tests.
+- [ ] **E05-T02: Slot picker (ADR-017 D2–D4, D12; provisional until R30).** "Chọn giờ" on a bookable variant, day tabs, slot radios, quantity, region refusals, sign-in first, add-line with `slotId`.
+- [ ] **E05-T03: Booking line in the cart (ADR-017 D5; R31).** Slot and hold expiry on the line, quantity limits, "Chọn lại giờ".
+- [ ] **E05-T04: Checkout rules and refusals (ADR-017 D6, D9; R32).** Prepaid only, `bookingPrepaidOnly`, lapsed hold, slot-full refusal and refetch.
+- [ ] **E05-T05: My bookings (ADR-017 D8; R33).** `/bookings`, filters, statuses, links to orders.
+- [ ] **E05-T06: Epic gate.** R30–R33 answered and aligned, host e2e confirmed, SAD rows updated, epic archived.
+
+## Verification Gates
+As Epic 03.
+
+## Notes
+- 2026-12-02: epic written (autopilot run 7). R30 is Blocking: with it unanswered, E05-T02..T05 stay on the provisional mock and the gate cannot close.

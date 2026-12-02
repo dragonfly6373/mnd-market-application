@@ -20,7 +20,7 @@
 ## Tasks
 
 - [ ] **E05-T01: Booking adapters and mocks (ADR-017 D3, D11).** `shared-logic/src/booking/`: availability (with `channelId`, `regionId`, window), my bookings, booking facts on listing variants and cart lines; `booking.mock.js`; query keys; unit tests.
-- [ ] **E05-T02: Slot picker (ADR-017 D2–D4, D12; provisional until R30).** "Chọn giờ" on a bookable variant, day tabs, slot radios, quantity, region refusals, sign-in first, add-line with `slotId`.
+- [ ] **E05-T02: Slot picker (ADR-017 D2–D4, D12). BLOCKED (ADR-018 D6): a user decision on booking discovery (R30 parked).** "Chọn giờ" on a bookable variant, day tabs, slot radios, quantity, region refusals, sign-in first, add-line with `slotId`.
 - [ ] **E05-T03: Booking line in the cart (ADR-017 D5; R31).** Slot and hold expiry on the line, quantity limits, "Chọn lại giờ".
 - [ ] **E05-T04: Checkout rules and refusals (ADR-017 D6, D9; R32).** Prepaid only, `bookingPrepaidOnly`, lapsed hold, slot-full refusal and refetch.
 - [ ] **E05-T05: My bookings (ADR-017 D8; R33).** `/bookings`, filters, statuses, links to orders.
@@ -31,3 +31,4 @@ As Epic 03.
 
 ## Notes
 - 2026-12-02: epic written (autopilot run 7). R30 is Blocking: with it unanswered, E05-T02..T05 stay on the provisional mock and the gate cannot close.
+- 2026-12-02: backend ADR-075: R31–R33 accepted, not built; R30 parked for a user decision (a stall selling slots, and the route that names a variant's resource). E05-T02 blocked.

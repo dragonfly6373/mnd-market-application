@@ -30,14 +30,28 @@ const zero = () => ({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 });
 const isScore = (v) => Number.isInteger(v) && v >= 1 && v <= 5;
 
 /**
- * @param {{ book: { orders: Map<string, object> } }} options the order book, for ownership and delivery
+ * The reviews of one mock instance, shared by the feedback routes and the order detail (R25: the order lines carry
+ * `id` and `review`, provisional). `reviewOf(orderItemId)` is the caller's active review of a line, or null.
  */
-export function feedbackRoutes({ book }) {
+export function createReviewLedger() {
+  const reviews = new Map();
+  const reviewOf = (orderItemId) => {
+    const found = [...reviews.values()].find((r) => r.orderItemId === orderItemId && r.status !== 'withdrawn' && r.authorIsCaller);
+    return found ? { id: found.id, rating: found.rating, title: found.title ?? null, body: found.body, version: found.version, status: found.status } : null;
+  };
+  return { reviews, reviewOf };
+}
+
+/**
+ * @param {{ book: { orders: Map<string, object> }, ledger?: ReturnType<typeof createReviewLedger> }} options the order
+ *   book, for ownership and delivery, and the review ledger the order detail reads
+ */
+export function feedbackRoutes({ book, ledger = createReviewLedger() }) {
   let sequence = 0;
   const nextId = (prefix) => `${prefix}_mock_${++sequence}`;
   const storeCounts = new Map(Object.entries(MOCK_STORE_RATING_COUNTS).map(([k, v]) => [k, { ...v }]));
   const sellerRatings = new Map(); // by order id
-  const reviews = new Map(); // by review id; `authorIsCaller` marks the caller's own
+  const { reviews } = ledger; // by review id; `authorIsCaller` marks the caller's own
   const productCounts = new Map();
   const votes = new Set();
   const reports = new Set();

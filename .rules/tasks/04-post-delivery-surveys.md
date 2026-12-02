@@ -30,3 +30,4 @@ As Epic 03.
 
 ## Notes
 - 2026-12-02: epic written (autopilot run 7).
+- 2026-12-02: backend ADR-075: survey reasons (E16-T25) and the own response by account (E16-T27) are authorized, not built.

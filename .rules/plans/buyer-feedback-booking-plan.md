@@ -99,4 +99,5 @@ Question types and their answers: `nps` value 0–10, `csat` 1–5, `ces` 1–7,
 - **Exit Criteria (per epic):** `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2`, `yarn build`, `npx playwright test --list` in both apps pass; e2e specs exist for each new screen in both apps and **run on the host** (`yarn test:e2e`, orchestrator); a phone-width browser check and a Zalo check are host-only; no secret or personal data in code, bundles, logs or storage.
 
 ## 9. Decisions & Progress
+- 2026-12-02: the backend answered R25–R33 (backend ADR-075; [ADR-018](../adr/018-backend-answers-2026-12-02.md)): line reviews are built on `items[].id` and `GET /me/reviews?orderId=` (the §3 "R25 blocks" line is superseded); E03-T06 and E05-T02 are blocked on user decisions; survey and booking additions are authorized, not built.
 - 2026-12-02: plan, ADR-015..017, Epics 03–05, R25–R33 written (autopilot run 7). Progress is recorded in the epics, not here.

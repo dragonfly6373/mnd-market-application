@@ -24,7 +24,7 @@
 - [x] **E03-T02: Stall rating (ADR-015 D3).** **Approved (autopilot, 2026-12-02); host e2e open:** [brief](completed/E03-T02-stall-rating.md); `Rating` stars and `RatingSummary` in `packages/ui`; the stall page of both apps reads `GET /stores/{storeId}/rating-summary`; empty and failure states; unit and e2e tests.
 - [x] **E03-T03: Seller rating on the order (ADR-015 D4, D6, D9).** **Approved (autopilot, 2026-12-02); host e2e open:** [brief](completed/E03-T03-seller-rating-on-order.md); "Đánh giá quán" on a completed order's detail in both apps: create, edit, withdraw, hidden state, refusals; unit and e2e tests.
 - [x] **E03-T04: Line reviews (ADR-015 D5, D6, D9; ADR-018 D2).** **Approved (autopilot, 2026-12-02); host e2e open:** [brief](completed/E03-T04-line-reviews.md); "Viết đánh giá" on each line of a completed order: form, edit, withdraw, counters; reads `items[].id` and `GET /me/reviews?orderId=` (both built); unit and e2e tests.
-- [ ] **E03-T05: Public reviews, helpful vote and report (ADR-015 D7, D8).** "Xem đánh giá" panel on stall product cards; sort, "Xem thêm", store reply, helpful, report dialog.
+- [x] **E03-T05: Public reviews, helpful vote and report (ADR-015 D7, D8).** **Approved (autopilot, 2026-12-02); host e2e open:** [brief](completed/E03-T05-public-reviews.md); "Xem đánh giá" panel on stall product cards; sort, "Xem thêm", store reply, helpful, report dialog.
 - [ ] **E03-T06: Listing rating (ADR-015 D10). BLOCKED (ADR-018 D3): the backend parked R26 for a user decision.** `★` on listing cards when `stall.rating` is present; adapter and mock accept it.
 - [ ] **E03-T07: Epic gate.** Answered requests aligned (adapters read the built shapes), host e2e confirmed, SAD §9 rows updated, epic archived.
 

@@ -1,4 +1,4 @@
-import { createQueryClient, createStorefrontApiClient, toClusterSummary, useClusterStore } from '@mnd-market/shared-logic';
+import { createQueryClient, createStorefrontApiClient, toClusterSummary, useClusterStore, useSessionStore } from '@mnd-market/shared-logic';
 import { MOCK_CLUSTERS, MOCK_STALLS, createStorefrontMockFetch } from '@mnd-market/shared-logic/mocks';
 import { axeViolations } from '@mnd-market/ui/testing';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -115,5 +115,64 @@ describe('stall rating (E03-T02; ADR-015 D3)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Cơm Nhà Lan' })).toBeTruthy();
     await waitFor(() => expect(fetchImpl.mock.calls.some(([url]) => String(url).includes('/rating-summary'))).toBe(true));
     expect(screen.queryByRole('img', { name: /đánh giá/ })).toBeNull();
+  });
+});
+
+// E03-T05 (ADR-015 D7, D8): public reviews under a product card, helpful vote and report.
+describe('product reviews on the stall page (E03-T05)', () => {
+  beforeEach(() => useSessionStore.setState(useSessionStore.getInitialState(), true));
+  const OPEN = { name: 'Xem đánh giá Cơm gà xối mỡ' };
+
+  it('reads nothing until the panel is opened, then lists the review with its store reply; a signed-out buyer is asked to sign in', async () => {
+    const user = userEvent.setup();
+    const { container, calls } = renderAt('/stalls/stl_mock_lunch');
+    await user.click(await screen.findByRole('button', OPEN));
+    const list = await screen.findByRole('list', { name: 'Đánh giá Cơm gà xối mỡ' });
+    expect(within(list).getByText('Món nóng, vừa miệng, giao nhanh. Sẽ ủng hộ tiếp.')).toBeTruthy();
+    expect(within(list).getByText('Đã mua hàng')).toBeTruthy();
+    expect(within(list).getByText('Cảm ơn bạn đã ủng hộ!')).toBeTruthy();
+    expect(calls('/products/p_mock_07/reviews')).toHaveLength(1);
+    expect(calls('/products/p_mock_07/rating-summary')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /Báo cáo/ })).toBeNull();
+    expect(screen.getByText(/để chọn hữu ích/).querySelector('a').getAttribute('href')).toBe('/zapps/42/sign-in?returnTo=%2Fstalls%2Fstl_mock_lunch');
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('does not read any review before a panel is opened', async () => {
+    const { calls } = renderAt('/stalls/stl_mock_lunch');
+    await screen.findByRole('button', OPEN);
+    expect(calls('/reviews')).toHaveLength(0);
+    expect(calls('/rating-summary').filter((u) => u.pathname.includes('/products/'))).toHaveLength(0);
+  });
+
+  it('re-reads the list in the chosen sort order', async () => {
+    const user = userEvent.setup();
+    const { calls } = renderAt('/stalls/stl_mock_lunch');
+    await user.click(await screen.findByRole('button', OPEN));
+    await screen.findByRole('list', { name: 'Đánh giá Cơm gà xối mỡ' });
+    await user.selectOptions(screen.getByLabelText('Sắp xếp'), 'highest');
+    await waitFor(() => expect(calls('/products/p_mock_07/reviews').map((u) => u.searchParams.get('sort'))).toEqual(['newest', 'highest']));
+  });
+
+  it('signed in: marks a review helpful and takes it back; reports it with a reason', async () => {
+    const user = userEvent.setup();
+    useSessionStore.getState().signIn('id-token-1');
+    renderAt('/stalls/stl_mock_lunch');
+    await user.click(await screen.findByRole('button', OPEN));
+    const vote = await screen.findByRole('button', { name: 'Hữu ích (3)' });
+    await user.click(vote);
+    expect(await screen.findByRole('button', { name: 'Hữu ích (4)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Hữu ích (4)' }).getAttribute('aria-pressed')).toBe('true');
+    await user.click(screen.getByRole('button', { name: 'Hữu ích (4)' }));
+    expect(await screen.findByRole('button', { name: 'Hữu ích (3)' })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Báo cáo' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Báo cáo đánh giá' });
+    await user.click(within(dialog).getByRole('button', { name: 'Gửi báo cáo' }));
+    expect(within(dialog).getByRole('alert').textContent).toBe('Vui lòng chọn lý do.');
+    await user.click(within(dialog).getByRole('radio', { name: 'Spam hoặc quảng cáo' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Gửi báo cáo' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText('Đã báo cáo')).toBeTruthy();
   });
 });

@@ -16,8 +16,8 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useState } from 'react';
 import { useApiClient } from '../api/storefront-api.js';
 import { SessionStatus, useSessionStore } from '../stores/session-store.js';
-import { feedbackKeys, productRatingKey } from './ratings.js';
-import { feedbackProblem } from './refusals.js';
+import { feedbackKeys, productRatingKey, useProductRating } from './ratings.js';
+import { FeedbackProblem, feedbackProblem } from './refusals.js';
 
 export const productReviewsKey = (productId, sort) => [...feedbackKeys.all, 'product-reviews', productId, sort];
 
@@ -237,5 +237,65 @@ export function useReviewActions() {
   return {
     vote: useMutation({ mutationFn: ({ reviewId, voted }) => setHelpfulVote(apiClient, reviewId, voted) }),
     report: useMutation({ mutationFn: ({ reviewId, ...input }) => reportReview(apiClient, reviewId, input) }),
+  };
+}
+
+/**
+ * The public review panel of one product (ADR-015 D7, D8): the summary, the sorted and paged reviews, the buyer's
+ * helpful votes of this session and the last refusal per review. Reads nothing until `enabled`. A vote answers
+ * `{ helpfulCount, voted }`, which replaces what the list said for that review; the list is not refetched.
+ * Problems are `FeedbackProblem`s keyed by review ID. Report notes are passed through and never kept.
+ */
+export function useProductReviewsPanel(productId, { enabled = true } = {}) {
+  const [sort, setSort] = useState('newest');
+  const summary = useProductRating(productId, { enabled });
+  const list = useProductReviews(productId, { sort, enabled });
+  const { vote, report } = useReviewActions();
+  const [votes, setVotes] = useState({});
+  const [problems, setProblems] = useState({});
+  const [reported, setReported] = useState({});
+  const settle = (reviewId, problem) => setProblems((current) => ({ ...current, [reviewId]: problem }));
+
+  const reviews = (list.data?.pages ?? []).flatMap((page) => page.reviews).map((review) => {
+    const own = votes[review.id];
+    return own ? { ...review, helpfulCount: own.helpfulCount, voted: own.voted } : { ...review, voted: false };
+  });
+  return {
+    sort,
+    setSort,
+    summary: summary.data ?? null,
+    reviews,
+    isLoading: list.isPending,
+    error: list.error ?? null,
+    retry: () => list.refetch(),
+    hasMore: Boolean(list.hasNextPage),
+    isLoadingMore: list.isFetchingNextPage,
+    loadMore: () => list.fetchNextPage(),
+    problems,
+    reported,
+    busyId: vote.isPending ? vote.variables?.reviewId ?? null : report.isPending ? report.variables?.reviewId ?? null : null,
+    toggleVote: async (review) => {
+      settle(review.id, null);
+      try {
+        const result = await vote.mutateAsync({ reviewId: review.id, voted: !review.voted });
+        setVotes((current) => ({ ...current, [review.id]: result }));
+        return true;
+      } catch (error) {
+        settle(review.id, feedbackProblem(error, { operation: 'vote' }));
+        return false;
+      }
+    },
+    report: async (reviewId, input) => {
+      settle(reviewId, null);
+      try {
+        await report.mutateAsync({ reviewId, ...input });
+        setReported((current) => ({ ...current, [reviewId]: true }));
+        return { ok: true, problem: null };
+      } catch (error) {
+        const problem = feedbackProblem(error, { operation: 'report' });
+        if (problem === FeedbackProblem.ALREADY_DONE) setReported((current) => ({ ...current, [reviewId]: true }));
+        return { ok: false, problem };
+      }
+    },
   };
 }

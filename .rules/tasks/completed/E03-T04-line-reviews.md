@@ -32,3 +32,6 @@
 - **Changes:** `shared-logic` feedback (`reviews.js`, mocks, orders adapter and mock), `ui` `LineReview.jsx`, `Orders.jsx`, styles, both `OrderDetailPage.jsx`, tests and e2e. The order adapter now keeps `productId` (not personal data; the old test that forbade it was updated).
 - **Blockers/Decisions:** ASSUMPTION (backend's own, ADR-018 D2): `GET /me/reviews` returns a plain array. A review of a withdrawn line can be written again (backend rule, SAD §9 Q1).
 - **Next:** E03-T05 public reviews, helpful vote and report (not started in this run: the run's limit of four implementation tasks was reached).
+
+### 2026-12-02 (Session 2, autopilot run 8): host e2e fix
+- The Mini App line-review spec failed for the same reason (reload after sign-in); it now signs in with the order as `returnTo` (`f20fef5`). The orchestrator re-runs the host gate; the e2e criterion stays open.

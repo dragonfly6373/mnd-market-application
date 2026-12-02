@@ -30,7 +30,7 @@ const NOW = '2026-11-23T05:30:00Z';
 /** The seeded rating counts per store: only the lunch stall has ratings, as the quoted stall in the demo. */
 export const MOCK_STORE_RATING_COUNTS = Object.freeze({ st_mock_lunch: Object.freeze({ 1: 0, 2: 1, 3: 3, 4: 11, 5: 22 }) });
 /** The product that has one seeded review by another buyer. */
-export const MOCK_REVIEWED_PRODUCT = 'prod_mock_07';
+export const MOCK_REVIEWED_PRODUCT = 'p_mock_07';
 
 const average = (counts) => {
   const total = Object.values(counts).reduce((a, b) => a + b, 0);

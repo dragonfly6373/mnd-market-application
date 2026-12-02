@@ -158,3 +158,85 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
+
+// Public reviews of a product (src/components/ProductReviews.jsx).
+.product-reviews {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.product-reviews__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.product-reviews__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.product-reviews__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.product-review {
+  padding-bottom: var(--space-3);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.product-review__head,
+.product-review__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.product-review__meta {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.product-review__body {
+  margin: var(--space-2) 0;
+
+  // Buyer-written text: a long unbroken word wraps instead of scrolling the page sideways.
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.product-review__reply {
+  margin: var(--space-2) 0;
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--color-border);
+  overflow-wrap: anywhere;
+
+  p {
+    margin: 0;
+  }
+}
+
+.product-review__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.review-report__reason {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+}

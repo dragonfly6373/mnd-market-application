@@ -115,6 +115,7 @@ export {
   editSellerRating,
   withdrawSellerRating,
   useStoreRating,
+  useProductRating,
   useSellerRating,
   useSellerRatingMutations,
   useSellerRatingFlow,
@@ -145,6 +146,7 @@ export {
   useProductReviews,
   useReviewMutations,
   useReviewActions,
+  useProductReviewsPanel,
 } from './feedback/reviews.js';
 export { FeedbackProblem, feedbackProblem, feedbackProblemText } from './feedback/refusals.js';
 export {

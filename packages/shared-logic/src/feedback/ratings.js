@@ -194,3 +194,14 @@ export function useSellerRatingFlow({ orderId, storeId, completed }) {
     withdraw: run(withdraw, 'withdraw'),
   };
 }
+
+/** A product's review summary, read only when `enabled` (the buyer opened its review panel; ADR-015 D7). */
+export function useProductRating(productId, { enabled = true } = {}) {
+  const apiClient = useApiClient();
+  return useQuery({
+    queryKey: productRatingKey(productId),
+    queryFn: ({ signal }) => fetchProductRatingSummary(apiClient, productId, { signal }),
+    enabled: enabled && Boolean(productId),
+    retry: 1,
+  });
+}

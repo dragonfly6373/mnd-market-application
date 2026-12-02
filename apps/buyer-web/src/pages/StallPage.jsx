@@ -1,7 +1,7 @@
 // Stall detail (Storefront SAD §4 J3, E02-T03): the public profile, then the stall's products. Ordering
 // starts in E02-T04 and Contact via Zalo in E02-T11; no phone is ever shown (ADR-001 D9).
-import { useAddToCart, useClusterStore, useStallDetail, useStoreRating } from '@mnd-market/shared-logic';
-import { AddToCart, EmptyState, ErrorState, ListingResults, LoadingState, RatingSummary, StallHeader, StallPhotos, ZaloContactHint, cartErrorCopy, stallSwitchConfirmOptions, useConfirm } from '@mnd-market/ui';
+import { SessionStatus, signInPath, useAddToCart, useClusterStore, useProductReviewsPanel, useSessionStore, useStallDetail, useStoreRating } from '@mnd-market/shared-logic';
+import { AddToCart, EmptyState, ErrorState, ListingResults, LoadingState, ProductReviews, RatingSummary, StallHeader, StallPhotos, ZaloContactHint, cartErrorCopy, stallSwitchConfirmOptions, useConfirm } from '@mnd-market/ui';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { usePageTitle } from '../app/use-page-title.js';
@@ -59,6 +59,7 @@ function useStallOrdering({ stall, cluster }) {
   const [confirm, dialog] = useConfirm();
   const { add, pendingVariantId, error } = useAddToCart({ confirmSwitch: (names) => confirm(stallSwitchConfirmOptions(names)) });
   const [added, setAdded] = useState(null);
+  const signedIn = useSessionStore((s) => s.status) === SessionStatus.SIGNED_IN;
   const otherCluster = Boolean(stall?.clusterId && cluster && stall.clusterId !== cluster.id);
   const canOrder = Boolean(stall?.operatingNow && cluster && stall.storeId && !otherCluster);
 
@@ -70,8 +71,18 @@ function useStallOrdering({ stall, cluster }) {
   const failure = error ? cartErrorCopy(error) : null;
   return {
     dialog,
+    // ADR-015 D7, D8: the review panel opens on tap under each card; a signed-out buyer is asked to sign in to vote or report.
     renderAction: (listing) => (
-      <AddToCart listing={listing} disabled={!canOrder} pending={listing.variants.some((v) => v.id === pendingVariantId)} onAdd={(variantId) => onAdd(listing, variantId)} />
+      <>
+        <AddToCart listing={listing} disabled={!canOrder} pending={listing.variants.some((v) => v.id === pendingVariantId)} onAdd={(variantId) => onAdd(listing, variantId)} />
+        <ProductReviews
+          productId={listing.id}
+          usePanel={useProductReviewsPanel}
+          dish={listing.title}
+          signedIn={signedIn}
+          signIn={<p className="order-detail__muted"><Link to={signInPath(`/stalls/${encodeURIComponent(stall?.id ?? "")}`)}>Đăng nhập</Link> để chọn hữu ích hoặc báo cáo đánh giá.</p>}
+        />
+      </>
     ),
     notice: (
       <>

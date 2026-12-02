@@ -32,3 +32,6 @@
 - **Changes:** `shared-logic/src/feedback/ratings.js` (`useSellerRatingFlow`), `ui` `SellerRating.jsx`, `use-online.js`, styles, `Orders.jsx` slot, both `OrderDetailPage.jsx`, tests and e2e.
 - **Blockers/Decisions:** the order has no `deliverySpeed` rule on the backend, so the client offers it only for `DELIVERY` (ADR-015 D4). The built `404` for "no rating" shows in the browser console; the specs whitelist it. Worth asking the backend for a `200` with `null` (add to R25 when it is next written; not blocking).
 - **Next:** E03-T04 line reviews (provisional until R25).
+
+### 2026-12-02 (Session 2, autopilot run 8): host e2e fix
+- The host gate failed the seller-rating specs: the session lives in memory, so `page.goto` after signing in dropped it. Fixed in the specs only (`f20fef5`): Mini App signs in with the order as `returnTo`; the web spec reaches the open order through the account menu, never by reload. The orchestrator re-runs the host gate; the e2e criterion stays open.

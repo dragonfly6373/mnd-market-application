@@ -5,7 +5,7 @@
 **Scope:** The `buyer-zalo-app` flow that links a Zalo sign-in to the existing account that holds the buyer's phone. It supersedes in part [ADR-012](012-zalo-mini-app-sign-in.md) D5 (the `accountLinkAvailable=true` notice "linking comes later") and its deferred bullet "The identity link and phone change" (the link only; the phone change stays deferred).
 **Related Spec:** [Storefront SAD](../specs/02-1_SAD_Storefront.md) §4 J8
 **Related ADRs:** ADR-012 D2–D5; [ADR-003](003-backend-storefront-contracts.md) D4
-**Backend records relied on:** [IAM SAD](../backend-api/specs/02-1_SAD_IAM_Management.md) §16 "Identity link"; [backend ADR-049](../backend-api/adr/049-buyer-self-registration-zalo-mini-app-sign-in.md) D4; [backend ADR-068](../backend-api/adr/068-zalo-mini-app-session-bearer.md); backend E02-T26 (built, not deployed to mnd-dev). Request: `MARKET-REQ-2026-12-02-identity-link-refusal-reasons.md` (R24, written under `/contracts/backend-requests/`).
+**Backend records relied on:** [IAM SAD](../backend-api/specs/02-1_SAD_IAM_Management.md) §16 "Identity link"; [backend ADR-049](../backend-api/adr/049-buyer-self-registration-zalo-mini-app-sign-in.md) D4; [backend ADR-068](../backend-api/adr/068-zalo-mini-app-session-bearer.md); backend E02-T26 (built, not deployed to mnd-dev). Request: `MARKET-REQ-2026-12-02-identity-link-refusal-reasons.md` (R24, answered by backend ADR-071).
 **Task:** [E02-T36](../tasks/completed/E02-T36-identity-link-ui.md)
 
 ---
@@ -26,7 +26,7 @@ When a Zalo buyer shares a phone that another account already holds, `POST /auth
 | D6 | Resend | "Gửi lại mã" is disabled for 60 seconds after each request (the backend's cooldown) and runs the D4 path again, with a new consent. `429` is shown as "wait a moment". **ASSUMPTION (needs user confirmation):** no automatic resend and no limit counter beyond the backend's. |
 | D7 | After success | The old session is dead (`signInAgain: true`). The client signs the session out locally, forgets the kept device token (the backend revoked its devices), and signs in again through the ADR-012 flow with a fresh phone consent, because the existing account has a verified phone and a new device needs the phone proof. If that second sign-in fails, the buyer sees that the accounts are linked and a "Đăng nhập lại" button. The guest cart claim happens in the normal sign-in path. |
 | D8 | Refusals | Each gets its own Vietnamese message and a safe next step (see the brief). The buyer stays signed in as the Zalo-only identity after every failure except a `401` (session ended; the silent renewal of ADR-012 D4 applies). |
-| D9 | Reading refusals | The built `409`s differ only by the English message. The client reads `reason` first (R24) and, **provisionally**, falls back to the exact current messages; an unknown refusal gets the generic text. Mocks follow the built contract; only this fallback is provisional. |
+| D9 | Reading refusals | The client reads the built `reason` (backend ADR-071; R24 answered, E02-T38) and nothing else: no English-message matching. An unknown or missing reason gets the generic text. Mocks follow the built contract. (Originally a provisional message fallback until R24; removed by E02-T38.) |
 
 ## 3. Deferred and Rejected
 

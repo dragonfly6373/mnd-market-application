@@ -7,9 +7,10 @@
 //    between requests).
 // 2. `POST /auth/identity-link/completion` `{challengeId, code}` → `{authIdentityId, signInAgain: true}`; the Zalo
 //    session and its devices are dead, so the client signs in again through signInWithZalo() (ADR-014 D7).
-// Refusals: `404` flag off; `401` the session or the access token; `400` `invalidPhoneToken` (by `reason`) or a wrong
-// code; `409` several cases, told apart only by the English message today (R24 asks for `reason`); `410` expired;
-// `429` too many codes; `503` OTP delivery or Zalo down.
+// Refusals, each told apart by `reason` (backend ADR-071, IAM SAD §16; R24): `404` flag off; `401` the session or the
+// access token; `400` `invalidPhoneToken` or `invalidCode`; `409` `holdsRole`, `notAZaloOnlyIdentity`, `noPhoneHolder`,
+// `targetHasZalo`, `phoneHolderChanged`, `targetUnavailable`, `codeAlreadyUsed`; `410` `codeExpired`; `429` too many
+// codes; `503` OTP delivery or Zalo down.
 //
 // Nothing here is kept or logged: the Zalo tokens and the code are sent once. Any failure leaves the Zalo-only
 // session untouched (ADR-014 D8); only a completed link ends it.
@@ -42,17 +43,17 @@ export const IdentityLinkProblem = Object.freeze({
   TOO_MANY: 'too-many',
   /** `503`: the code could not be sent, or Zalo did not answer. */
   SERVICE_UNAVAILABLE: 'service-unavailable',
-  /** `400` on completion: a wrong code (the backend also answers so after 3 wrong ones). */
+  /** `400` `invalidCode` on completion: a wrong code (the backend answers so after 3 wrong ones too). */
   CODE_WRONG: 'code-wrong',
-  /** `410`. */
+  /** `410` `codeExpired`. */
   CODE_EXPIRED: 'code-expired',
   FAILED: 'failed',
 });
 const P = IdentityLinkProblem;
 
-// R24 (pending): the `reason` names we ask for, and PROVISIONAL the exact English messages the built backend sends
-// today. A message not listed here is a plain `conflict`, so a reworded backend cannot break the flow.
-const REASONS = new Map([
+// Backend ADR-071 D2 (R24 answered): the built `reason` values, read from the error entry. A reason this client does not
+// know is a plain `conflict` (409) or a failure (400, 410), so a value added later cannot break the flow.
+const CONFLICT_REASONS = new Map([
   ['holdsRole', P.HOLDS_ROLE],
   ['notAZaloOnlyIdentity', P.NOT_ZALO_ONLY],
   ['noPhoneHolder', P.NO_HOLDER],
@@ -61,22 +62,10 @@ const REASONS = new Map([
   ['targetUnavailable', P.TARGET_UNAVAILABLE],
   ['codeAlreadyUsed', P.CODE_USED],
 ]);
-const PROVISIONAL_MESSAGES = new Map([
-  ['An identity with a role cannot be linked', P.HOLDS_ROLE],
-  ['Only a Zalo sign-in can be linked', P.NOT_ZALO_ONLY],
-  ['No account holds this phone', P.NO_HOLDER],
-  ['The account is already linked to a Zalo identity', P.TARGET_LINKED],
-  ['The account phone has changed', P.PHONE_CHANGED],
-  ['The account is no longer available', P.TARGET_UNAVAILABLE],
-  ['This code has already been used', P.CODE_USED],
-]);
 
 function conflictProblem(error) {
   for (const entry of error.errors ?? []) {
-    if (REASONS.has(entry.reason)) return REASONS.get(entry.reason);
-  }
-  for (const entry of error.errors ?? []) {
-    if (PROVISIONAL_MESSAGES.has(entry.message)) return PROVISIONAL_MESSAGES.get(entry.message);
+    if (CONFLICT_REASONS.has(entry.reason)) return CONFLICT_REASONS.get(entry.reason);
   }
   return P.CONFLICT;
 }
@@ -87,7 +76,8 @@ function refusal(error, step) {
   switch (error?.status) {
     case 400:
       if (error.hasReason?.('invalidPhoneToken')) return failed(P.PHONE_INVALID);
-      return failed(step === 'completion' ? P.CODE_WRONG : P.FAILED);
+      // `invalidCode` covers a wrong code, exhausted attempts and an unknown challenge alike (backend ADR-071 D3).
+      return failed(step === 'completion' && error.hasReason?.('invalidCode') ? P.CODE_WRONG : P.FAILED);
     case 401:
       return failed(P.SESSION_ENDED);
     case 404:
@@ -95,7 +85,7 @@ function refusal(error, step) {
     case 409:
       return failed(conflictProblem(error));
     case 410:
-      return failed(P.CODE_EXPIRED);
+      return failed(error.hasReason?.('codeExpired') ? P.CODE_EXPIRED : P.FAILED);
     case 429:
       return failed(P.TOO_MANY);
     case 503:

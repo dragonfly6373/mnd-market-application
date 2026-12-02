@@ -17,7 +17,8 @@
 //   phoneToken}` (bearer = the Zalo-only session) → `{challengeId, maskedPhone, expiresAt}`; `POST
 //   /auth/identity-link/completion` `{challengeId, code}` → `{authIdentityId, signInAgain: true}`. The code is
 //   MOCK_LINK_CODE, valid 5 minutes, 3 wrong codes kill the challenge, a new request within 60 s is `429`. Refusals
-//   carry only the English message, as built (R24), except `invalidPhoneToken`. Sentinel Zalo users: `zat_linkoff`
+//   carry the built `reason` (backend ADR-070, ADR-071): `holdsRole`, `noPhoneHolder`, `targetHasZalo`,
+//   `codeAlreadyUsed`, `codeExpired` and `invalidCode`. Sentinel Zalo users: `zat_linkoff`
 //   (`404`), `zat_otpdown` (`503`), `zat_role` (`409` role). `MOCK_LINKED_ZALO_PHONE_TOKEN` is a phone whose account
 //   already has a Zalo identity (`409`); a phone nobody holds is `409` "No account holds this phone".
 
@@ -127,9 +128,9 @@ export function authRoutes() {
       if (!digits) return { status: 400, body: { data: null, meta: null, errors: [{ code: 'VALIDATION_ERROR', message: 'invalidPhoneToken', reason: 'invalidPhoneToken' }] } };
       const phone = `+84${digits}`;
       const holder = phoneOwners.get(phone);
-      if (user === 'role') return failure(409, 'DOMAIN_CONFLICT', 'An identity with a role cannot be linked');
-      if (!holder || holder === identityId) return failure(409, 'DOMAIN_CONFLICT', 'No account holds this phone');
-      if (holder === 'idn_other') return failure(409, 'DOMAIN_CONFLICT', 'The account is already linked to a Zalo identity');
+      if (user === 'role') return failure(409, 'DOMAIN_CONFLICT', 'An identity with a role cannot be linked', 'holdsRole');
+      if (!holder || holder === identityId) return failure(409, 'DOMAIN_CONFLICT', 'No account holds this phone', 'noPhoneHolder');
+      if (holder === 'idn_other') return failure(409, 'DOMAIN_CONFLICT', 'The account is already linked to a Zalo identity', 'targetHasZalo');
       if (user === 'otpdown') return failure(503, 'SERVICE_UNAVAILABLE', 'OTP delivery is unavailable');
       const now = Date.now();
       if ([...challenges.values()].some((c) => c.identityId === identityId && now - c.createdAt < RESEND_COOLDOWN_MS)) {
@@ -146,13 +147,13 @@ export function authRoutes() {
       if (!identityId) return failure(401, 'UNAUTHORIZED', 'An authenticated IAM identity is required');
       if (!isText(body?.challengeId) || !isText(body?.code)) return failure(400, 'VALIDATION_ERROR', 'code: must not be blank');
       const challenge = challenges.get(body.challengeId);
-      if (!challenge || challenge.identityId !== identityId) return failure(400, 'VALIDATION_ERROR', 'Invalid code');
-      if (challenge.used) return failure(409, 'DOMAIN_CONFLICT', 'This code has already been used');
-      if (Date.now() >= challenge.createdAt + CODE_TTL_MS) return failure(410, 'GONE', 'This code has expired');
-      if (challenge.attempts >= MAX_ATTEMPTS) return failure(400, 'VALIDATION_ERROR', 'Invalid code');
+      if (!challenge || challenge.identityId !== identityId) return failure(400, 'VALIDATION_ERROR', 'Invalid code', 'invalidCode');
+      if (challenge.used) return failure(409, 'DOMAIN_CONFLICT', 'This code has already been used', 'codeAlreadyUsed');
+      if (Date.now() >= challenge.createdAt + CODE_TTL_MS) return failure(410, 'GONE', 'This code has expired', 'codeExpired');
+      if (challenge.attempts >= MAX_ATTEMPTS) return failure(400, 'VALIDATION_ERROR', 'Invalid code', 'invalidCode');
       if (body.code !== MOCK_LINK_CODE) {
         challenge.attempts += 1;
-        return failure(400, 'VALIDATION_ERROR', 'Invalid code');
+        return failure(400, 'VALIDATION_ERROR', 'Invalid code', 'invalidCode');
       }
       challenge.used = true;
       // The Zalo provider identity moves to the existing identity; the Zalo-only identity and its sessions end.

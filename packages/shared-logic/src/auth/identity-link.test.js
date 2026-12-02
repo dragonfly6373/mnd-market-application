@@ -168,12 +168,32 @@ describe('completeIdentityLink', () => {
     expect(useSessionStore.getState().status).toBe(SessionStatus.SIGNED_IN);
   });
 
+  const refused = (status, errors, hasReason = () => false) => Object.assign(new Error('x'), { status, errors, hasReason });
+  const completeWith = (error) => completeIdentityLink({ post: vi.fn().mockRejectedValue(error) }, zalo(), { challengeId: 'c', code: '123456' });
+
   it.each([
-    ['reason first (R24)', [{ code: 'DOMAIN_CONFLICT', message: 'whatever', reason: 'phoneHolderChanged' }], P.PHONE_CHANGED],
-    ['the provisional message', [{ code: 'DOMAIN_CONFLICT', message: 'This code has already been used' }], P.CODE_USED],
-    ['an unknown message', [{ code: 'DOMAIN_CONFLICT', message: 'Something new' }], P.CONFLICT],
-  ])('a 409 told apart by %s', async (_name, errors, problem) => {
-    const apiClient = { post: vi.fn().mockRejectedValue(Object.assign(new Error('x'), { status: 409, errors, hasReason: () => false })) };
-    expect(await completeIdentityLink(apiClient, zalo(), { challengeId: 'c', code: '123456' })).toEqual({ ok: false, problem });
+    ['holdsRole', P.HOLDS_ROLE],
+    ['notAZaloOnlyIdentity', P.NOT_ZALO_ONLY],
+    ['noPhoneHolder', P.NO_HOLDER],
+    ['targetHasZalo', P.TARGET_LINKED],
+    ['phoneHolderChanged', P.PHONE_CHANGED],
+    ['targetUnavailable', P.TARGET_UNAVAILABLE],
+    ['codeAlreadyUsed', P.CODE_USED],
+  ])('a 409 with reason %s is %s', async (reason, problem) => {
+    expect(await completeWith(refused(409, [{ code: 'DOMAIN_CONFLICT', message: 'x', reason }]))).toEqual({ ok: false, problem });
+  });
+
+  it('a 409 with an unknown reason, or the old message only, is a plain conflict (no message fallback)', async () => {
+    for (const entry of [{ code: 'DOMAIN_CONFLICT', message: 'x', reason: 'somethingNew' }, { code: 'DOMAIN_CONFLICT', message: 'This code has already been used' }]) {
+      expect(await completeWith(refused(409, [entry]))).toEqual({ ok: false, problem: P.CONFLICT });
+    }
+  });
+
+  it('a 400 is a wrong code only with reason invalidCode; a 410 is expired only with reason codeExpired', async () => {
+    const only = (wanted) => (name) => name === wanted;
+    expect(await completeWith(refused(400, [], only('invalidCode')))).toEqual({ ok: false, problem: P.CODE_WRONG });
+    expect((await completeWith(refused(400, []))).problem).toBe(P.FAILED);
+    expect(await completeWith(refused(410, [], only('codeExpired')))).toEqual({ ok: false, problem: P.CODE_EXPIRED });
+    expect((await completeWith(refused(410, []))).problem).toBe(P.FAILED);
   });
 });

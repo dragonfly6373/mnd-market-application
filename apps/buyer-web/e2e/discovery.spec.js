@@ -33,7 +33,7 @@ test('lunch: the slot heading and default chip, one request, then filters in the
   await expect(page.getByRole('heading', { level: 2, name: 'Bữa trưa' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Cơm', pressed: true })).toBeVisible();
   await expect.poll(() => titles(page)).toHaveLength(4);
-  expect(listings(testInfo).map((p) => [p.get('categoryId'), p.get('at')])).toEqual([['cat_mock_rice', '12:30']]);
+  await expect.poll(() => listings(testInfo).map((p) => [p.get('categoryId'), p.get('at')])).toEqual([['cat_mock_rice', '12:30']]);
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   expect(await axeViolations(page)).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('home-lunch.png'), fullPage: true });
@@ -44,7 +44,8 @@ test('lunch: the slot heading and default chip, one request, then filters in the
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\?category=cat_mock_noodles&q=pho$/);
   await expect.poll(() => titles(page)).toEqual(['Phở bò tái']);
-  expect(listings(testInfo).map((p) => p.get('q'))).toEqual([null, null, 'pho']);
+  // The search request is debounced: wait for it to be recorded instead of reading the log at once.
+  await expect.poll(() => listings(testInfo).map((p) => p.get('q'))).toEqual([null, null, 'pho']);
 
   // The URL is the state: a reload shows the same list.
   await page.reload();

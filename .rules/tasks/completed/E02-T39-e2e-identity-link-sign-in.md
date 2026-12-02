@@ -32,3 +32,6 @@ The host gate `yarn test:e2e` failed at `656b46f`: `buyer-zalo-app/e2e/sign-in.s
 - **Changes:** `apps/buyer-zalo-app/e2e/sign-in.spec.js` only.
 - **Blockers/Decisions:** no production bug found by reading. ASSUMPTION: the new code-step test passes on the host. The 60 s resend cooldown does not matter (one request per test, each test has a fresh mock).
 - **Next:** orchestrator host run.
+
+### 2026-12-02 (maintenance, run 11): flaky `discovery.spec.js:47`
+- **Cause:** the search request is debounced; the spec read `testInfo.api` right after the UI change. Fix: `expect.poll` on the request log in `buyer-web/e2e/discovery.spec.js` (two reads), `buyer-web/e2e/stall.spec.js` (stall listings, rating summary), `buyer-zalo-app/e2e/clusters-nearby.spec.js` (nearby call); `buyer-zalo-app/e2e/discovery.spec.js` reads the log after its poll. Other reads follow a visible UI result of the same request or assert absence. Verified: `yarn lint`, `playwright test --list` web 90, Zalo 37; host re-run pending.

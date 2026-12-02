@@ -38,8 +38,8 @@ test('from a listing to the stall page: profile and menu, without sideways scrol
   await expect(page.getByText(/Có chỗ ngồi tại quầy/)).toHaveCount(0);
   await expect.poll(() => titles(page)).toHaveLength(5);
   await expect(page).toHaveTitle('Cơm Nhà Lan · MND Market');
-  const stallListings = testInfo.api.filter((c) => c.path.includes('stallId=')).map((c) => new URL(c.path, 'http://x').searchParams);
-  expect(stallListings.map((p) => [p.get('stallId'), p.get('at')])).toEqual([['stl_mock_lunch', '12:30']]);
+  const stallListings = () => testInfo.api.filter((c) => c.path.includes('stallId=')).map((c) => new URL(c.path, 'http://x').searchParams);
+  await expect.poll(() => stallListings().map((p) => [p.get('stallId'), p.get('at')])).toEqual([['stl_mock_lunch', '12:30']]);
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   expect(await axeViolations(page)).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('stall-open.png'), fullPage: true });
@@ -174,7 +174,7 @@ test('contact via Zalo: a hint for an opted-in stall, with no button, link, or I
 test('stall rating: the lunch stall shows its average and count; a stall nobody rated says so', async ({ page }, testInfo) => {
   await page.goto('/stalls/stl_mock_lunch');
   await expect(page.getByRole('img', { name: '4,5 trên 5, 37 đánh giá' })).toBeVisible();
-  expect(testInfo.api.filter((c) => c.path.includes('rating-summary')).map((c) => c.path)).toEqual(['/api/stores/st_mock_lunch/rating-summary']);
+  await expect.poll(() => testInfo.api.filter((c) => c.path.includes('rating-summary')).map((c) => c.path)).toEqual(['/api/stores/st_mock_lunch/rating-summary']);
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   expect(await axeViolations(page)).toEqual([]);
   await page.goto('/stalls/stl_mock_morning');

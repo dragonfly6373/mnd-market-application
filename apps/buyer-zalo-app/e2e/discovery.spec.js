@@ -36,8 +36,8 @@ test('morning: default chip, listings, a filter in the URL under the basename, a
 
   await page.getByRole('button', { name: 'Tự đến lấy' }).click();
   await expect(page).toHaveURL(`${BASE}?fulfillment=pickup`);
-  const params = testInfo.api.filter((c) => c.path.includes('/listings')).map((c) => new URL(c.path, 'http://x').searchParams);
   await expect.poll(() => testInfo.api.filter((c) => c.path.includes('/listings')).length).toBe(2);
+  const params = testInfo.api.filter((c) => c.path.includes('/listings')).map((c) => new URL(c.path, 'http://x').searchParams);
   expect(params[0].get('at')).toBe('07:45');
 });
 

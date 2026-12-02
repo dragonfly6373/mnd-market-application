@@ -49,7 +49,7 @@ test('nearest first after the tap, then all clusters by name again; nothing stor
   await page.getByRole('button', { name: 'Dùng vị trí của tôi' }).click();
   await expect.poll(() => clusterNames(page)).toEqual(['Ehome 3']);
   await expect(page.getByText('Các chợ phục vụ vị trí của bạn, gần nhất trước.')).toBeVisible();
-  expect(nearbyCalls(testInfo)).toEqual([{ method: 'POST', path: '/api/local-market/clusters/nearby', apiKey: 'pk_e2e_placeholder' }]);
+  await expect.poll(() => nearbyCalls(testInfo)).toEqual([{ method: 'POST', path: '/api/local-market/clusters/nearby', apiKey: 'pk_e2e_placeholder' }]);
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   expect(await axeViolations(page)).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('nearby.png'), fullPage: true });

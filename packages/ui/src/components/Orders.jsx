@@ -85,8 +85,9 @@ const addressText = ({ block, unit }) => [block, unit].filter(Boolean).join(', '
  * @param {{ name: string, locationLabel: string } | null} [props.stall] left out when the lookup failed
  * @param {import('react').ReactNode} [props.paymentAction] e.g. the link to the VietQR instructions
  * @param {import('react').ReactNode} [props.contact] the stall's Zalo contact, shown with the stall (ADR-003 D6)
+ * @param {import('react').ReactNode} [props.feedback] ratings and reviews of the order, after how it is received (ADR-015)
  */
-export function OrderDetail({ order, stall = null, paymentAction, contact = null }) {
+export function OrderDetail({ order, stall = null, paymentAction, contact = null, feedback = null }) {
   const id = useId();
   const placedAt = formatMarketDateTime(order.createdAt);
   const address = order.deliveryAddress ? addressText(order.deliveryAddress) : '';
@@ -163,6 +164,8 @@ export function OrderDetail({ order, stall = null, paymentAction, contact = null
           )}
         </section>
       )}
+
+      {feedback}
 
       {!ENDED.includes(order.buyerStatus) && (
         <p className="order-detail__note">

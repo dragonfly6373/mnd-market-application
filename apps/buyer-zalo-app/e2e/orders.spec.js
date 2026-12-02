@@ -9,7 +9,8 @@ import { APP_ID, ORIGIN, serveMiniApp } from './zalo-host.js';
 const BASE = `${ORIGIN}/zapps/${APP_ID}`;
 const EHOME3 = { id: 'cl_mock_ehome3', name: 'Ehome 3', salesChannelId: 'sc_mock_ehome3', regionId: 'reg_mock_vn' };
 // Matched by the failing request's URL: here Chromium's message names only the status.
-const EXPECTED_404 = (message) => / 404 /.test(message.text()) && /\/api\/local-market\/stalls\?storeId=st_mock_closed$/.test(message.location().url);
+// An order with no seller rating yet answers 404, by the built contract (E03-T03).
+const EXPECTED_404 = (message) => / 404 /.test(message.text()) && /\/api\/(local-market\/stalls\?storeId=st_mock_closed|orders\/[^/]+\/seller-rating)$/.test(message.location().url);
 
 test.beforeEach(async ({ page }, testInfo) => {
   testInfo.offOrigin = [];
@@ -86,4 +87,26 @@ test('contact via Zalo: the stall screen opens a chat with no message, the order
   await expect(page.getByRole('alert')).toHaveText('Không mở được Zalo. Vui lòng thử lại.');
   expect(await page.content()).not.toContain('zl_mock_');
   await page.screenshot({ path: testInfo.outputPath('order-contact.png'), fullPage: true });
+});
+
+// E03-T03 (ADR-015 D4): rate the seller of a completed delivery at 360 px, edit it, withdraw it.
+test('seller rating: a completed order can be rated, edited and withdrawn', async ({ page }, testInfo) => {
+  await page.goto(`${BASE}/sign-in?returnTo=%2F`);
+  await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
+  await page.goto(`${BASE}/orders/order_mock_past_1`);
+  const block = page.getByRole('region', { name: 'Đánh giá quán' });
+  await expect(block.getByText('Tốc độ giao hàng')).toBeVisible();
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await block.getByRole('radio', { name: '5 sao' }).first().check();
+  await block.getByRole('button', { name: 'Gửi đánh giá' }).click();
+  await expect(block.getByRole('button', { name: 'Sửa' })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('seller-rating.png'), fullPage: true });
+  await block.getByRole('button', { name: 'Sửa' }).click();
+  await block.getByRole('radio', { name: '3 sao' }).first().check();
+  await block.getByRole('button', { name: 'Lưu thay đổi' }).click();
+  await expect(block.getByText('3 trên 5')).toBeVisible();
+  await block.getByRole('button', { name: 'Xóa đánh giá' }).click();
+  await page.getByRole('dialog', { name: 'Xóa đánh giá quán?' }).getByRole('button', { name: 'Xóa đánh giá' }).click();
+  await expect(block.getByRole('button', { name: 'Gửi đánh giá' })).toBeVisible();
 });

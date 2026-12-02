@@ -6,7 +6,8 @@ import { serveOidcIssuer } from './oidc-issuer.js';
 // and the stand-in issuer → the list, the next page, and one order's detail. The mock serves 24 orders.
 const LUNCH = new Date('2026-11-23T12:30:00+07:00');
 // The mock's `st_mock_closed` is not a stall: its lookup is an expected 404, which the browser reports.
-const EXPECTED_404 = /^Failed to load resource: .* 404 .*\/api\/local-market\/stalls\?storeId=st_mock_closed$/;
+// An order with no seller rating yet answers 404, by the built contract (E03-T03).
+const EXPECTED_404 = /^Failed to load resource: .* 404 .*\/api\/(local-market\/stalls\?storeId=st_mock_closed|orders\/[^/]+\/seller-rating)$/;
 
 test.beforeEach(async ({ page }, testInfo) => {
   testInfo.api = [];
@@ -87,4 +88,34 @@ test('the account menu opens my orders, and closes after the choice', async ({ p
   await expect(page).toHaveURL(/\/orders$/);
   await expect(page.getByRole('list', { name: 'Đơn hàng' }).getByRole('link')).toHaveCount(20);
   await expect(entry).toBeHidden();
+});
+
+// E03-T03 (ADR-015 D4): rate the seller of a completed delivery, edit it, withdraw it; no block on an open order.
+test('seller rating: a completed order can be rated, edited and withdrawn; an open one cannot', async ({ page }, testInfo) => {
+  await page.goto('/orders/order_mock_past_1');
+  await page.getByRole('region', { name: 'Chi tiết đơn hàng' }).getByRole('link', { name: 'Đăng nhập' }).click();
+  await page.getByRole('button', { name: 'Tiếp tục với Google' }).click();
+  const block = page.getByRole('region', { name: 'Đánh giá quán' });
+  await expect(block.getByText('Tốc độ giao hàng')).toBeVisible();
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await block.getByRole('button', { name: 'Gửi đánh giá' }).click();
+  await expect(block.getByRole('alert')).toHaveText('Vui lòng chọn số sao.');
+  await block.getByRole('radio', { name: '5 sao' }).first().check();
+  await block.getByRole('radio', { name: '4 sao' }).nth(1).check();
+  await block.getByRole('button', { name: 'Gửi đánh giá' }).click();
+  await expect(block.getByRole('button', { name: 'Sửa' })).toBeVisible();
+  await expect(block.getByText('5 trên 5')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('seller-rating.png'), fullPage: true });
+  await block.getByRole('button', { name: 'Sửa' }).click();
+  await block.getByRole('radio', { name: '2 sao' }).first().check();
+  await block.getByRole('button', { name: 'Lưu thay đổi' }).click();
+  await expect(block.getByText('2 trên 5')).toBeVisible();
+  await block.getByRole('button', { name: 'Xóa đánh giá' }).click();
+  await page.getByRole('dialog', { name: 'Xóa đánh giá quán?' }).getByRole('button', { name: 'Xóa đánh giá' }).click();
+  await expect(block.getByRole('button', { name: 'Gửi đánh giá' })).toBeVisible();
+
+  await page.goto('/orders/order_mock_paid');
+  await expect(page.getByRole('heading', { level: 1, name: 'Đơn hàng #1001' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Đánh giá quán' })).toHaveCount(0);
 });

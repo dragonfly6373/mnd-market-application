@@ -20,7 +20,7 @@ function renderAt(path, { overrides = {} } = {}) {
     const parsed = new URL(String(url), 'http://x');
     calls.push(`${parsed.pathname}${parsed.search}`);
     const override = overrides[parsed.pathname];
-    return override ? override(parsed) : mock(url, init);
+    return override ? override(parsed, init) : mock(url, init);
   });
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const queryClient = createQueryClient({ queries: { retryDelay: 0 } });
@@ -197,5 +197,51 @@ describe('buyer-web order detail (E02-T10)', () => {
     const page = await screen.findByRole('region', { name: 'Chi tiết đơn hàng' });
     expect(within(page).getByRole('link', { name: 'Đăng nhập' }).getAttribute('href')).toBe('/sign-in?returnTo=%2Forders%2Forder_mock_paid');
     expect(second.calls.some((c) => c.includes('/me/orders'))).toBe(false);
+  });
+});
+
+describe('seller rating on the order (E03-T03; ADR-015 D4)', () => {
+  it('rates a completed delivery, then edits and withdraws it', async () => {
+    const user = userEvent.setup();
+    const { calls, container } = renderAt('/orders/order_mock_past_1');
+    expect(await screen.findByRole('heading', { level: 2, name: 'Đánh giá quán' })).toBeTruthy();
+    expect(await screen.findByText('Tốc độ giao hàng')).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Gửi đánh giá' }));
+    expect(screen.getByRole('alert').textContent).toBe('Vui lòng chọn số sao.');
+    await user.click(screen.getAllByRole('radio', { name: '5 sao' })[0]);
+    await user.click(screen.getByRole('button', { name: 'Gửi đánh giá' }));
+    expect(await screen.findByRole('button', { name: 'Sửa' })).toBeTruthy();
+    expect(screen.getByText('5 trên 5')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Sửa' }));
+    await user.click(screen.getAllByRole('radio', { name: '3 sao' })[0]);
+    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    expect(await screen.findByText('3 trên 5')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Xóa đánh giá' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Xóa đánh giá quán?' })).getByRole('button', { name: 'Xóa đánh giá' }));
+    expect(await screen.findByRole('button', { name: 'Gửi đánh giá' })).toBeTruthy();
+    expect(calls.filter((c) => c.includes('/seller-rating') || c.includes('/seller-ratings')).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('shows no rating block, and reads no rating, for an order that is not completed', async () => {
+    const { calls } = renderAt('/orders/order_mock_paid');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Đơn hàng #1001' })).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('Đang chuẩn bị')).toBeTruthy());
+    expect(screen.queryByRole('heading', { name: 'Đánh giá quán' })).toBeNull();
+    expect(calls.some((c) => c.includes('seller-rating'))).toBe(false);
+  });
+
+  it('keeps the form and says the order was not delivered when the backend refuses (422)', async () => {
+    const user = userEvent.setup();
+    renderAt('/orders/order_mock_past_1', {
+      overrides: { '/api/orders/order_mock_past_1/seller-rating': (_url, init) => json(null, init?.method === 'POST' ? 422 : 404) },
+    });
+    expect(await screen.findByRole('heading', { level: 2, name: 'Đánh giá quán' })).toBeTruthy();
+    await user.click((await screen.findAllByRole('radio', { name: '4 sao' }))[0]);
+    await user.click(screen.getByRole('button', { name: 'Gửi đánh giá' }));
+    expect(await screen.findByText('Chỉ món đã giao mới đánh giá được.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Gửi đánh giá' })).toBeTruthy();
   });
 });

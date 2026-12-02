@@ -9,11 +9,13 @@
 //   the rating is `{id, storeId, orderId, overall, deliverySpeed, packaging, status, version, createdAt, updatedAt}`.
 // The backend computes every aggregate; the client never does (ADR-015 §3). Scores are whole numbers 1 to 5.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { ErrorKind } from '@mnd-market/api-client';
 import { useApiClient } from '../api/storefront-api.js';
 import { createQueryKeys } from '../query/query-keys.js';
 import { SessionStatus, useSessionStore } from '../stores/session-store.js';
 import { orderKeys } from '../orders/orders.js';
+import { feedbackProblem } from './refusals.js';
 
 export const feedbackKeys = createQueryKeys('feedback');
 export const storeRatingKey = (storeId) => [...feedbackKeys.all, 'store-rating', storeId];
@@ -155,5 +157,40 @@ export function useSellerRatingMutations(orderId, storeId) {
     edit: useMutation({ mutationFn: ({ current, scores }) => editSellerRating(apiClient, current, scores), ...options }),
     withdraw: useMutation({ mutationFn: (ratingId) => withdrawSellerRating(apiClient, ratingId), ...options }),
     signedIn,
+  };
+}
+
+/**
+ * The buyer's seller rating of one order, ready for a screen (ADR-015 D4, D9): the stored rating (null = none),
+ * the actions, and the last refusal as a `FeedbackProblem`. Reads only when the order is completed; the backend
+ * refuses the write for any other order (`422`).
+ * @param {{ orderId: string, storeId: string|null, completed: boolean }} order
+ */
+export function useSellerRatingFlow({ orderId, storeId, completed }) {
+  const query = useSellerRating(orderId, { enabled: completed });
+  const { submit, edit, withdraw } = useSellerRatingMutations(orderId, storeId);
+  const [problem, setProblem] = useState(null);
+  const run = (mutation, operation) => async (input) => {
+    setProblem(null);
+    try {
+      await mutation.mutateAsync(input);
+      return true;
+    } catch (error) {
+      setProblem(feedbackProblem(error, { operation }));
+      return false;
+    }
+  };
+  return {
+    completed,
+    rating: query.data ?? null,
+    isLoading: completed && query.isPending && query.fetchStatus !== 'idle',
+    loadFailed: query.isError,
+    reload: () => query.refetch(),
+    busy: submit.isPending || edit.isPending || withdraw.isPending,
+    problem,
+    clearProblem: () => setProblem(null),
+    submit: run(submit, 'submit'),
+    edit: run(edit, 'edit'),
+    withdraw: run(withdraw, 'withdraw'),
   };
 }

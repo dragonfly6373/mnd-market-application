@@ -21,3 +21,90 @@
   color: var(--color-text);
   font-weight: var(--font-weight-medium);
 }
+
+.rating-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
+.rating-input__legend {
+  width: 100%;
+  padding: 0;
+  font-weight: var(--font-weight-medium);
+}
+
+.rating-input__optional {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-regular);
+}
+
+.rating-input__stars {
+  display: inline-flex;
+}
+
+.rating-input__star {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  color: var(--color-text-muted);
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+.rating-input__star--on {
+  color: var(--color-primary);
+}
+
+// The radio is the real control; it sits under the star, invisible, so the focus ring is drawn on the star.
+.rating-input__radio {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.rating-input__star:focus-within {
+  outline: var(--focus-ring-width, 2px) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.rating-input__error {
+  width: 100%;
+  margin: 0;
+  color: var(--color-danger);
+}
+
+.seller-rating__scores {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.seller-rating__score {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.seller-rating__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.seller-rating__problem {
+  margin: var(--space-3) 0 0;
+  color: var(--color-danger);
+}

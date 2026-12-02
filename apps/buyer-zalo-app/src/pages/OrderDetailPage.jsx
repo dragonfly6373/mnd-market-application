@@ -3,8 +3,8 @@
 // payment links to its instructions (ADR-007). There is no cancel button. Needs the buyer's session.
 // "Liên hệ qua Zalo" opens a chat with the stall when it has a Zalo contact, pre-filled with the order number
 // only (ADR-003 D6; E02-T11).
-import { SessionStatus, needsPaymentInstructions, useOrderDetail, useSessionStore, zaloContactMessage } from '@mnd-market/shared-logic';
-import { ErrorState, Icon, LoadingState, OrderDetail, ZaloContactButton } from '@mnd-market/ui';
+import { SessionStatus, needsPaymentInstructions, useOrderDetail, useSellerRatingFlow, useSessionStore, zaloContactMessage } from '@mnd-market/shared-logic';
+import { ErrorState, Icon, LoadingState, OrderDetail, SellerRating, ZaloContactButton } from '@mnd-market/ui';
 import { Link, useParams } from 'react-router';
 import { useZalo } from '../app/zalo.js';
 import { useUnknownStatusWarning } from '../app/use-unknown-status-warning.js';
@@ -16,6 +16,8 @@ export function OrderDetailPage() {
   const { order, stall, notFound } = useOrderDetail(orderId);
   const zalo = useZalo();
   useUnknownStatusWarning(order.data ? [order.data.buyerStatus] : []);
+  // ADR-015 D4: only a completed order can be rated; the hook reads nothing for any other.
+  const ratingFlow = useSellerRatingFlow({ orderId, storeId: order.data?.storeId ?? null, completed: order.data?.buyerStatus === 'completed' });
 
   let body;
   if (status !== SessionStatus.SIGNED_IN || needsSignIn(order.error)) body = <SignInRequired returnTo={orderPath(orderId)} />;
@@ -31,7 +33,7 @@ export function OrderDetailPage() {
     ) : null;
     const zaloUserId = stall?.contact?.zaloUserId;
     const contact = zaloUserId ? <ZaloContactButton onOpen={() => zalo.openChat(zaloUserId, zaloContactMessage(order.data.displayId))} /> : null;
-    body = <OrderDetail order={order.data} stall={stall} paymentAction={payment} contact={contact} />;
+    body = <OrderDetail order={order.data} stall={stall} paymentAction={payment} contact={contact} feedback={<SellerRating flow={ratingFlow} delivery={order.data.fulfillmentMode === 'DELIVERY'} />} />;
   }
 
   return (

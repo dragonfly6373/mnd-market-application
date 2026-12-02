@@ -1,8 +1,8 @@
 // One of the buyer's orders (Storefront SAD §4 J7; E02-T10; ADR-003 D5): status, stall (by store), lines,
 // total, how it is received, and when it was placed. A VietQR order awaiting payment links to its
 // instructions (ADR-007). There is no cancel button. Needs the buyer's session.
-import { SessionStatus, needsPaymentInstructions, useOrderDetail, useSessionStore } from '@mnd-market/shared-logic';
-import { ErrorState, Icon, LoadingState, OrderDetail, ZaloContactHint } from '@mnd-market/ui';
+import { SessionStatus, needsPaymentInstructions, useOrderDetail, useSellerRatingFlow, useSessionStore } from '@mnd-market/shared-logic';
+import { ErrorState, Icon, LoadingState, OrderDetail, SellerRating, ZaloContactHint } from '@mnd-market/ui';
 import { Link, useParams } from 'react-router';
 import { usePageTitle } from '../app/use-page-title.js';
 import { useUnknownStatusWarning } from '../app/use-unknown-status-warning.js';
@@ -14,6 +14,8 @@ export function OrderDetailPage() {
   const status = useSessionStore((s) => s.status);
   const { order, stall, notFound } = useOrderDetail(orderId);
   useUnknownStatusWarning(order.data ? [order.data.buyerStatus] : []);
+  // ADR-015 D4: only a completed order can be rated; the hook reads nothing for any other.
+  const ratingFlow = useSellerRatingFlow({ orderId, storeId: order.data?.storeId ?? null, completed: order.data?.buyerStatus === 'completed' });
 
   let body;
   if (status !== SessionStatus.SIGNED_IN || needsSignIn(order.error)) body = <SignInRequired returnTo={orderPath(orderId)} />;
@@ -28,7 +30,7 @@ export function OrderDetailPage() {
       </Link>
     ) : null;
     // The web cannot open a Zalo chat: a hint only, no button or link (ADR-003 D6; E02-T11).
-    body = <OrderDetail order={order.data} stall={stall} paymentAction={payment} contact={stall?.contact ? <ZaloContactHint /> : null} />;
+    body = <OrderDetail order={order.data} stall={stall} paymentAction={payment} contact={stall?.contact ? <ZaloContactHint /> : null} feedback={<SellerRating flow={ratingFlow} delivery={order.data.fulfillmentMode === 'DELIVERY'} />} />;
   }
 
   return (

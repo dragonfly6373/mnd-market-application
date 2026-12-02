@@ -38,3 +38,13 @@
   background: var(--color-danger);
   color: var(--color-on-primary);
 }
+
+// A text-style action inside a sentence or a form ("Thử lại", "Bỏ chọn").
+.button--link {
+  min-height: var(--touch-target);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--color-primary-strong);
+  text-decoration: underline;
+}

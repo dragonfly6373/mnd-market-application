@@ -79,7 +79,8 @@ test('signed in: choose a slot and a quantity, hold it, and find it in the cart'
   await expect(page.getByText(/Đã thêm Sân cầu lông vào giỏ/)).toBeVisible();
   await expect.poll(() => testInfo.api.filter((c) => c.method === 'POST' && /\/carts\/[^/]+\/line-items$/.test(c.path)).length).toBe(1);
 
-  await page.getByRole('link', { name: 'Giỏ hàng 1 món' }).click();
+  // The cart count is the sum of line quantities (ADR-005 D8): one court line held for 2 people reads "2 món".
+  await page.getByRole('link', { name: 'Giỏ hàng 2 món' }).click();
   const court = page.getByRole('list', { name: 'Món trong giỏ' }).getByRole('listitem').filter({ hasText: 'Sân cầu lông' });
   await expect(court).toContainText('13:00–14:00');
   await expect(court).toContainText('Giữ chỗ đến 12:45');

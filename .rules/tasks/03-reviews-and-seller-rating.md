@@ -26,7 +26,7 @@
 - [x] **E03-T04: Line reviews (ADR-015 D5, D6, D9; ADR-018 D2).** **Approved (autopilot, 2026-12-02); host e2e open:** [brief](completed/E03-T04-line-reviews.md); "Viết đánh giá" on each line of a completed order: form, edit, withdraw, counters; reads `items[].id` and `GET /me/reviews?orderId=` (both built); unit and e2e tests.
 - [x] **E03-T05: Public reviews, helpful vote and report (ADR-015 D7, D8).** **Approved (autopilot, 2026-12-02); host e2e open:** [brief](completed/E03-T05-public-reviews.md); "Xem đánh giá" panel on stall product cards; sort, "Xem thêm", store reply, helpful, report dialog.
 - [ ] **E03-T06: Listing rating (ADR-015 D10). BLOCKED (ADR-018 D3): the backend parked R26 for a user decision.** `★` on listing cards when `stall.rating` is present; adapter and mock accept it.
-- [ ] **E03-T07: Epic gate.** Answered requests aligned (adapters read the built shapes), host e2e confirmed, SAD §9 rows updated, epic archived.
+- [x] **E03-T07: Epic gate (partial, autopilot 2026-12-02).** Adapters compared with the built `PublicReviewResponse`, `HelpfulVoteResponse`, `ReviewReportRequest`, `MyReviewResponse` (match); SAD §9 and INDEX updated. **The epic stays open and is not archived:** E03-T06 is blocked (R26 parked) and the host e2e of E03-T02..T05 is unconfirmed. Archive when both close.
 
 ## Verification Gates
 `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2`, `yarn build`, `npx playwright test --list` in both apps; host `yarn test:e2e`.
@@ -34,3 +34,4 @@
 ## Notes
 - 2026-12-02: epic written (autopilot run 7).
 - 2026-12-02: backend ADR-075 answered R25–R27: line reviews use `items[].id` and `GET /me/reviews?orderId=` (built); E03-T06 blocked (R26 parked).
+- 2026-12-02 (run 8): E03-T05 and the partial gate E03-T07 approved; host e2e fix `f20fef5` for the run-7 specs (reload after sign-in dropped the in-memory session).

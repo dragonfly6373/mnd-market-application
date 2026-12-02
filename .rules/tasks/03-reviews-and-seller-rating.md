@@ -25,7 +25,7 @@
 - [x] **E03-T03: Seller rating on the order (ADR-015 D4, D6, D9).** **Approved (autopilot, 2026-12-02); host e2e passed at d82311a:** [brief](completed/E03-T03-seller-rating-on-order.md); "Đánh giá quán" on a completed order's detail in both apps: create, edit, withdraw, hidden state, refusals; unit and e2e tests.
 - [x] **E03-T04: Line reviews (ADR-015 D5, D6, D9; ADR-018 D2).** **Approved (autopilot, 2026-12-02); host e2e passed at d82311a:** [brief](completed/E03-T04-line-reviews.md); "Viết đánh giá" on each line of a completed order: form, edit, withdraw, counters; reads `items[].id` and `GET /me/reviews?orderId=` (both built); unit and e2e tests.
 - [x] **E03-T05: Public reviews, helpful vote and report (ADR-015 D7, D8).** **Approved (autopilot, 2026-12-02); host e2e passed at d82311a:** [brief](completed/E03-T05-public-reviews.md); "Xem đánh giá" panel on stall product cards; sort, "Xem thêm", store reply, helpful, report dialog.
-- [ ] **E03-T06: Listing rating (ADR-015 D10). BLOCKED (ADR-018 D3): the backend parked R26 for a user decision.** `★` on listing cards when `stall.rating` is present; adapter and mock accept it.
+- [ ] **E03-T06: Listing rating (ADR-015 D10). Deferred: phase 2 (user decision 2026-12-02, ADR-019 D2: no stall rating on listing cards in phase 1).** `★` on listing cards when `stall.rating` is present; adapter and mock accept it.
 - [x] **E03-T07: Epic gate (partial, autopilot 2026-12-02).** Adapters compared with the built `PublicReviewResponse`, `HelpfulVoteResponse`, `ReviewReportRequest`, `MyReviewResponse` (match); SAD §9 and INDEX updated. **The epic stays open and is not archived:** E03-T06 is blocked (R26 parked) and the host e2e of E03-T02..T05 is unconfirmed. Archive when both close.
 
 ## Verification Gates
@@ -35,3 +35,4 @@
 - 2026-12-02: epic written (autopilot run 7).
 - 2026-12-02: backend ADR-075 answered R25–R27: line reviews use `items[].id` and `GET /me/reviews?orderId=` (built); E03-T06 blocked (R26 parked).
 - 2026-12-02 (run 8): E03-T05 and the partial gate E03-T07 approved; host e2e fix `f20fef5` for the run-7 specs (reload after sign-in dropped the in-memory session).
+- 2026-12-02 (run 13): user decision 2026-12-02 (R26 option C): no listing rating in phase 1; E03-T06 deferred ([ADR-019](../adr/019-user-decisions-r26-r30.md) D2).

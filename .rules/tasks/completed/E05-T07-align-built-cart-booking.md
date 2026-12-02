@@ -18,7 +18,7 @@ Replace the provisional R31/R34 assumptions in both apps with the built shapes: 
 - [x] `isHoldLapsed(booking, now)` compares the stored `holdExpiresAt` with the clock; the cart line shows "Giữ chỗ đã hết hạn" (danger colour) instead of "Giữ chỗ đến HH:mm" when lapsed, keeps the slot and "Chọn lại giờ"; no `status` key is read.
 - [x] "Provisional" markers removed where they no longer apply (R30's variant `booking` stays provisional).
 - [x] Unit tests: shared-logic (`booking`, `carts`, `checkout`: mixed cart, `booking: null`, `isHoldLapsed`), `ui` Cart (live and lapsed hold), page tests in both apps updated.
-- [x] e2e specs `cart-booking.spec.js` in both apps reviewed: their expectations (hold "12:45", no cash radio, VietQR places the order) already match the built shapes; only comments changed. **Host run pending** (orchestrator).
+- [x] e2e specs `cart-booking.spec.js` in both apps reviewed: their expectations (hold "12:45", no cash radio, VietQR places the order) already match the built shapes; only comments changed. **PASSED on host e2e at 71bf950 (orchestrator 2026-12-02): buyer-web 90/90, buyer-zalo-app 37/37.**
 - [x] Gates: `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2` (77 files, 782 tests), `yarn build` all pass; `npx playwright test --list` (run per app: web 90, Zalo 37).
 - [x] No secrets or personal data; no slot or hold stored on the client.
 
@@ -33,3 +33,7 @@ Replace the provisional R31/R34 assumptions in both apps with the built shapes: 
 - **Changes:** `shared-logic`: `mocks/carts.mock.js`, `booking/booking.js` (`isHoldLapsed`), `checkout/checkout.js`, `carts/carts.js`, `mocks/booking.mock.js`, `index.js`, tests; `ui`: `Cart.jsx` (`now` prop for tests), `_cart.scss`; both apps' page tests and e2e comments; records (README R31, R34, INDEX correction note, SAD J11, epic).
 - **Blockers/Decisions:** no new ADR (no client decision changed). ASSUMPTION (needs user confirmation): the cart page re-renders on refetch only, so a hold that lapses while the page stays open shows "Giữ chỗ đến" until the next render; checkout refuses with `holdLapsed` anyway. The lapsed-hold wording is unit-tested, not e2e (the browser clock is fixed in the specs).
 - **Next:** the other unblocked tasks, if any (E03-T06, E05-T02, E02-T08, E02-T19 are blocked or deferred).
+
+### 2026-12-02 (Session 2, autopilot run 13)
+- **Verified:** PASSED on host e2e at 71bf950 (orchestrator 2026-12-02): buyer-web 90/90, buyer-zalo-app 37/37 (includes both `cart-booking.spec.js`). Run 12 merged to `main` with user consent.
+- **Next:** none for this task; E05-T02 is unblocked by user decision 2026-12-02 ([ADR-019](../../adr/019-user-decisions-r26-r30.md)).

@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned, and Claude Code
 - **Branch:** sandbox/main
-- **Parent Epic:** [05-booking.md](../05-booking.md); master index [README](../README.md)
+- **Parent Epic:** [05-booking.md](05-booking.md); master index [README](../README.md)
 - **Specs & ADRs:** [ADR-017](../../adr/017-booking-client.md), [ADR-018](../../adr/018-backend-answers-2026-12-02.md), [ADR-019](../../adr/019-user-decisions-r26-r30.md)
 - **Backend Contracts:** R31, R32, R33, R34 built; **R35 sent, unanswered**
 - **Prerequisites:** E05-T01..T05, T07 approved; E05-T02 approved

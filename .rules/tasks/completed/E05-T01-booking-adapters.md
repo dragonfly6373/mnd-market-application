@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned and autopilot (`sandbox-autopilot`)
 - **Branch:** `sandbox/main`
-- **Parent Epic:** [05-booking.md](../05-booking.md); master index [README](../README.md)
+- **Parent Epic:** [05-booking.md](05-booking.md); master index [README](../README.md)
 - **Specs & ADRs:** [ADR-017](../../adr/017-booking-client.md) D3, D8, D9, D11; [ADR-018](../../adr/018-backend-answers-2026-12-02.md) D5; [Storefront SAD](../../specs/02-1_SAD_Storefront.md) §4 J11
 - **Backend Contracts:** built `GET /booking/resources/{id}/availability`, `GET /booking/me/bookings` (backend E17-T04, T10), booking refusal `reason`s (E17-T12, approved in the backend); `title` and `storeId` on my bookings (E17-T13: present in the built `MyBooking` DTO, task record not yet in the backend's `completed/`); **not built:** R30 variant `booking {…}` (parked for a user decision), R31 cart line `booking {…}` (E07-T25)
 - **Prerequisites:** Epic 02 phase B (approved)

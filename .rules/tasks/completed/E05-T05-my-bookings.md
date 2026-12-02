@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned and autopilot (`sandbox-autopilot`)
 - **Branch:** `sandbox/main`
-- **Parent Epic:** [05-booking.md](../05-booking.md); master index [README](../README.md)
+- **Parent Epic:** [05-booking.md](05-booking.md); master index [README](../README.md)
 - **Specs & ADRs:** [ADR-017](../../adr/017-booking-client.md) D8, D10, D12; [ADR-018](../../adr/018-backend-answers-2026-12-02.md) D5; [Storefront SAD](../../specs/02-1_SAD_Storefront.md) §4 J11
 - **Backend Contracts:** built `GET /booking/me/bookings` (backend E17-T10, E17-T13: `title`, `storeId`; `title` may be null); `orderDisplayId` NOT built (deferred by backend ADR-075 D7)
 - **Prerequisites:** E05-T01 (approved)

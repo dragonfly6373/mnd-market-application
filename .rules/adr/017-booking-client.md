@@ -7,7 +7,7 @@
 **Related ADRs:** ADR-001 D5, D6; ADR-005 (cart contract); ADR-006 (checkout); ADR-011 (offered payment methods only)
 **Backend records relied on:** [Booking SAD](../backend-api/specs/02-12_SAD_Booking_Management.md) §8, §14; backend ADR-043 (D12 prepaid only; D5, D7 deferrals), ADR-046 D4, D7, ADR-072; the built `BookingStorefrontController`, `AddCartLineItemRequest.slotId`, `CartBookingRules`.
 **Backend requests:** R30 bookable variant discovery (`MARKET-REQ-2026-12-02-bookable-variant-discovery.md`, moved to `/contracts/backend-requests/processed/`) (Blocking), R31 cart booking line fields (`MARKET-REQ-2026-12-02-cart-booking-line-fields.md`, moved to `/contracts/backend-requests/processed/`), R32 booking refusal reasons (`MARKET-REQ-2026-12-02-booking-refusal-reasons.md`, moved to `/contracts/backend-requests/processed/`), R33 my bookings display fields (`MARKET-REQ-2026-12-02-my-bookings-display-fields.md`, moved to `/contracts/backend-requests/processed/`)
-**Tasks:** [Epic 05](../tasks/05-booking.md)
+**Tasks:** [Epic 05](../tasks/completed/05-booking.md)
 
 ---
 
@@ -39,4 +39,4 @@ The backend sells bookable variants (a court, a session): `GET /booking/resource
 
 ## 4. Tasks Authorized
 
-[Epic 05](../tasks/05-booking.md): E05-T01..T06.
+[Epic 05](../tasks/completed/05-booking.md): E05-T01..T06.

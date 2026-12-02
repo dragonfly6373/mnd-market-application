@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../app/App.jsx';
 import { routes } from '../app/routes.jsx';
 
-// Slot picker on the stall page (E05-T02; ADR-017 D2–D4, D9, D12; ADR-019) against the PROVISIONAL mock of the R35 lookup, at 12:30 market time
+// Slot picker on the stall page (E05-T02; ADR-017 D2–D4, D9, D12; ADR-019) against the mock of the built R35 lookup, at 12:30 market time
 // (the lunch stall is selling). The cart mock holds the slot (backend E07-T25 shape).
 const LUNCH = new Date('2026-11-23T12:30:00+07:00');
 const failure = (status, reason, code = 'DOMAIN_CONFLICT') => new Response(JSON.stringify({ data: null, meta: null, errors: [{ code, message: 'x', reason }] }), { status, headers: { 'Content-Type': 'application/json' } });

@@ -3,7 +3,7 @@ import { axeViolations, horizontalOverflow, serveMockApi } from './checks.js';
 import { BUILDS } from './builds.js';
 import { APP_ID, ORIGIN, serveMiniApp } from './zalo-host.js';
 
-// The slot picker in the Mini App at 360 px (E05-T02, ADR-017 D2–D4, D12; ADR-019) on the PROVISIONAL mock of the R35 lookup: "Chọn giờ" on the bookable variant
+// The slot picker in the Mini App at 360 px (E05-T02, ADR-017 D2–D4, D12; ADR-019) on the mock of the built R35 lookup: "Chọn giờ" on the bookable variant
 // only, the cluster's availability, radios by role, sign-in first, and the hold (the cart add-line with the slotId). Navigation stays
 // inside the app after sign-in (a reload drops the in-memory session). The request log is polled after each UI change.
 const BASE = `${ORIGIN}/zapps/${APP_ID}`;

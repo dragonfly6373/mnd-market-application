@@ -14,9 +14,10 @@
 // Built (backend E07-T25, ADR-075 D6): `booking {slotId, resourceId, startsAt, endsAt, holdExpiresAt}` on a cart line,
 // `booking: null` on any other; `holdExpiresAt` is the stored expiry, so a released or lapsed hold still returns its facts
 // and there is no `status` key (compare it with the clock: isHoldLapsed).
-// PROVISIONAL, no built route yet (R35, user decision 2026-12-02, ADR-019 D1, D3, D4): the booking-owned batch lookup
+// Built (R35, backend E17-T14, backend ADR-075 §5; user decision 2026-12-02, ADR-019 D1, D3, D4): the booking-owned batch lookup
 // `GET /booking/variants/resources?variantIds=a,b&channelId=` → `data: [{variantId, resourceId, kind, durationMinutes}]`, a
-// non-bookable variant ABSENT; a publishable key, no sign-in. The backend owns the final route and may answer differently. The client never sends a price (ADR-001 D5) and stores no slot or hold (ADR-017 D11).
+// non-bookable variant ABSENT; a publishable key or a person, `max-age=60`; `400 invalidVariantIds` for a blank list or over 50 IDs;
+// a channel the key cannot reach is `200 []`; `kind` is `FACILITY`, `PRACTITIONER` or `SESSION`. The client never sends a price (ADR-001 D5) and stores no slot or hold (ADR-017 D11).
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { ErrorKind } from '@mnd-market/api-client';
@@ -28,13 +29,13 @@ import { MARKET_TIME_ZONE } from '../utils/time-slot.js';
 export const bookingKeys = createQueryKeys('booking');
 export const availabilityKey = ({ resourceId, channelId, regionId = null, from = null, to = null }) => [...bookingKeys.all, 'availability', resourceId, channelId, regionId, from, to];
 export const myBookingsKey = (status = null) => [...bookingKeys.all, 'mine', status];
-/** PROVISIONAL (R35): the lookup is keyed by the sorted variant IDs and the channel (ADR-019 D4). */
+/** The lookup is keyed by the sorted variant IDs and the channel (ADR-019 D4). */
 export const variantResourcesKey = (variantIds, channelId = null) => [...bookingKeys.all, 'variant-resources', channelId, [...variantIds].sort()];
 
 export const MY_BOOKINGS_PAGE_SIZE = 20;
-/** PROVISIONAL (R35): the link between a variant and its resource changes rarely: fresh for a minute (the proposed `max-age`). */
+/** The link between a variant and its resource changes rarely: fresh for a minute (the backend's `max-age=60`). */
 export const VARIANT_RESOURCES_STALE_MS = 60 * 1000;
-/** The proposed batch limit of the lookup (R35): at most 50 variant IDs per call. */
+/** The built batch limit of the lookup (R35): at most 50 variant IDs per call; a longer menu is split. */
 export const VARIANT_LOOKUP_LIMIT = 50;
 /** The default and the longest availability window in days (ADR-017 D3; the backend allows at most 31). */
 export const DEFAULT_WINDOW_DAYS = 7;
@@ -107,11 +108,17 @@ export function toMyBooking(row) {
   };
 }
 
-/** The booking facts of one lookup entry (PROVISIONAL, R35: `{resourceId, kind, durationMinutes}`), or null: an ordinary variant. */
+/** The kinds of bookable resource the backend stores (R35: `kind` as stored); anything else is `other`. */
+export const ResourceKind = Object.freeze({ FACILITY: 'FACILITY', PRACTITIONER: 'PRACTITIONER', SESSION: 'SESSION', OTHER: 'other' });
+const RESOURCE_KINDS = new Set([ResourceKind.FACILITY, ResourceKind.PRACTITIONER, ResourceKind.SESSION]);
+/** `kind` as the backend stores it, or `other` for a value this client does not know (a new kind never hides a bookable variant). */
+export const toResourceKind = (raw) => (RESOURCE_KINDS.has(raw) ? raw : ResourceKind.OTHER);
+
+/** The booking facts of one lookup entry (R35: `{resourceId, kind, durationMinutes}`), or null: an ordinary variant. */
 export function toVariantBooking(raw) {
   const resourceId = text(raw?.resourceId);
   if (!resourceId) return null;
-  return { resourceId, kind: optionalText(raw.kind), durationMinutes: Number.isInteger(raw.durationMinutes) && raw.durationMinutes > 0 ? raw.durationMinutes : null };
+  return { resourceId, kind: toResourceKind(raw.kind), durationMinutes: Number.isInteger(raw.durationMinutes) && raw.durationMinutes > 0 ? raw.durationMinutes : null };
 }
 
 /** The slot of a booking line in the cart (backend E07-T25), or null: an ordinary line (`booking: null`). `holdExpiresAt` is null only if the backend omits it. */
@@ -288,7 +295,7 @@ export function useMyBookings({ status = null } = {}) {
   return { ...query, bookings };
 }
 
-// --- variant → resource lookup (PROVISIONAL, R35; ADR-019 D1, D3, D4) ------------------------------------------
+// --- variant → resource lookup (R35, built; ADR-019 D1, D3, D4) ------------------------------------------
 
 /**
  * The lookup answer as `Map<variantId, { resourceId, kind, durationMinutes }>`. A variant absent from the answer is
@@ -306,26 +313,30 @@ export function toVariantResources(raw) {
 }
 
 /**
- * Which of `variantIds` are bookable (PROVISIONAL, R35): one call for the variants on screen (at most 50, blanks and
- * repeats dropped), with the cluster's `channelId` when known. Resolves to the map of `toVariantResources`.
+ * Which of `variantIds` are bookable (R35): the variants on screen (blanks and repeats dropped), in batches of at most
+ * 50 IDs (one call for a usual menu), with the cluster's `channelId` when known. Resolves to the merged map of
+ * `toVariantResources`. A failed batch fails the whole lookup (the page then shows every variant as ordinary).
  */
 export async function fetchVariantResources(apiClient, { variantIds, channelId = null, signal }) {
-  const ids = [...new Set(variantIds.map(text).filter(Boolean))].slice(0, VARIANT_LOOKUP_LIMIT);
-  if (ids.length === 0) return new Map();
-  const query = { variantIds: ids.join(',') };
-  if (channelId) query.channelId = channelId;
-  const { data } = await apiClient.get('/booking/variants/resources', { query, signal });
-  return toVariantResources(data);
+  const ids = [...new Set(variantIds.map(text).filter(Boolean))];
+  const resources = new Map();
+  for (let start = 0; start < ids.length; start += VARIANT_LOOKUP_LIMIT) {
+    const query = { variantIds: ids.slice(start, start + VARIANT_LOOKUP_LIMIT).join(',') };
+    if (channelId) query.channelId = channelId;
+    const { data } = await apiClient.get('/booking/variants/resources', { query, signal });
+    for (const [variantId, booking] of toVariantResources(data)) if (!resources.has(variantId)) resources.set(variantId, booking);
+  }
+  return resources;
 }
 
 /**
- * The bookable variants among `variantIds` (PROVISIONAL, R35): `{ resources, ... }` where `resources` is the map of
+ * The bookable variants among `variantIds` (R35): `{ resources, ... }` where `resources` is the map of
  * `toVariantResources`, empty while loading and after a failure. A failed lookup never blocks the menu (ADR-019 D4):
  * every variant stays ordinary and `error` is set for the page to warn once.
  */
 export function useVariantResources({ variantIds, channelId = null }) {
   const apiClient = useApiClient();
-  const ids = [...new Set(variantIds.map(text).filter(Boolean))].slice(0, VARIANT_LOOKUP_LIMIT);
+  const ids = [...new Set(variantIds.map(text).filter(Boolean))];
   const query = useQuery({
     queryKey: variantResourcesKey(ids, channelId),
     queryFn: ({ signal }) => fetchVariantResources(apiClient, { variantIds: ids, channelId, signal }),

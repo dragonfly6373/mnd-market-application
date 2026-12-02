@@ -23,7 +23,7 @@ const bearer = (headers) => /^Bearer \S+$/.test(headers.get('Authorization') ?? 
 const isId = (value) => typeof value === 'string' && value.trim() !== '';
 const fieldFailure = (fields) => ({ status: 400, body: { data: null, meta: null, errors: Object.entries(fields).map(([field, message]) => ({ code: 'VALIDATION', message, field })) } });
 const PAYMENT_METHODS = ['cod', 'vietqr_direct'];
-// The bookable variant of booking.mock.js (PROVISIONAL while R30 is parked), held with a `slotId` of `res_mock_court`.
+// The bookable variant of booking.mock.js (its lookup is R35, built), held with a `slotId` of `res_mock_court`.
 // The read carries the BUILT `booking {slotId, resourceId, startsAt, endsAt, holdExpiresAt}` on its line, `null` on the
 // others (backend E07-T25, ADR-075 D6). The hold lasts 15 minutes from the add (backend ADR-075 D6).
 export const BOOKING_HOLD_MS = 15 * 60 * 1000;

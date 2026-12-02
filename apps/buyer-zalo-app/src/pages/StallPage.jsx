@@ -56,7 +56,7 @@ export function StallPage() {
  * Add to cart from this stall (ADR-005 D1, D4, D6, D8): disabled while the stall is not operating (the header
  * says why) or when it belongs to another cluster than the one selected; the stall-switch dialog first when
  * the current cart has another stall's lines; then a status line or the refusal. A bookable variant (known from the
- * booking lookup, PROVISIONAL R35, ADR-019 D1, D4) shows "Chọn giờ" and opens the slot picker instead (E05-T02).
+ * booking lookup, R35 built, ADR-019 D1, D4) shows "Chọn giờ" and opens the slot picker instead (E05-T02).
  */
 function useStallOrdering({ stall, cluster, listings }) {
   const [confirm, dialog] = useConfirm();

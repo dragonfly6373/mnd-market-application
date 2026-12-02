@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned and autopilot (`sandbox-autopilot`)
 - **Branch:** `sandbox/main`
-- **Parent Epic:** [05-booking.md](../05-booking.md); master index [README](../README.md)
+- **Parent Epic:** [05-booking.md](05-booking.md); master index [README](../README.md)
 - **Specs & ADRs:** [ADR-017](../../adr/017-booking-client.md) D4, D5, D9, D11; [ADR-018](../../adr/018-backend-answers-2026-12-02.md) D5; [Storefront SAD](../../specs/02-1_SAD_Storefront.md) §4 J11
 - **Backend Contracts:** built: add-line with `slotId` (`AddCartLineItemRequest`), booking `reason`s (E17-T12; cart reasons of backend ADR-069); **NOT built:** R31 / backend E07-T25 (`booking {slotId, resourceId, startsAt, endsAt, holdExpiresAt}` on a cart line): provisional mock only
 - **Prerequisites:** E05-T01 (approved); E05-T02 (picker) is blocked, so no UI adds a booking line yet

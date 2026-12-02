@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned and autopilot (`sandbox-autopilot`)
 - **Branch:** `sandbox/main`
-- **Parent Epic:** [05-booking.md](../05-booking.md); master index [README](../README.md)
+- **Parent Epic:** [05-booking.md](05-booking.md); master index [README](../README.md)
 - **Specs & ADRs:** [ADR-017](../../adr/017-booking-client.md), [ADR-018](../../adr/018-backend-answers-2026-12-02.md) D5, D6; [Storefront SAD](../../specs/02-1_SAD_Storefront.md) §4 J11, §10
 - **Backend Contracts:** R32, R33 built and read; R30 parked for a user decision; R31 (E07-T25) authorized, not built; R34 sent
 - **Prerequisites:** E05-T01, T03, T04, T05 approved

@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned, and Claude Code
 - **Branch:** sandbox/main
-- **Parent Epic:** [05-booking.md](../05-booking.md); master index [README](../README.md)
+- **Parent Epic:** [05-booking.md](05-booking.md); master index [README](../README.md)
 - **Specs & ADRs:** [ADR-017](../../adr/017-booking-client.md) D2–D4, D9, D11, D12; [ADR-019](../../adr/019-user-decisions-r26-r30.md) D1, D3, D4; [ADR-018](../../adr/018-backend-answers-2026-12-02.md) D5; [SAD](../../specs/02-1_SAD_Storefront.md) §4 J11
 - **Backend Contracts:** built: availability `GET /booking/resources/{resourceId}/availability` (E17-T04, E17-T12 reasons), the cart add-line with `slotId` (E07-T15/T17, E07-T25). **Provisional: R35** (`MARKET-REQ-2026-12-02-booking-variant-resource-lookup.md`, sent, unanswered): `GET /booking/variants/resources?variantIds=&channelId=`
 - **Prerequisites:** E05-T01, E05-T03, E05-T04, E05-T07 (approved); user decision 2026-12-02 (R30 option B, ADR-019 D1)

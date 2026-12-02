@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned and autopilot (`sandbox-autopilot`)
 - **Branch:** `sandbox/main`
-- **Parent Epic:** [05-booking.md](../05-booking.md); master index [README](../README.md)
+- **Parent Epic:** [05-booking.md](05-booking.md); master index [README](../README.md)
 - **Specs & ADRs:** [ADR-017](../../adr/017-booking-client.md) D5, D6, D9, D11; [ADR-011](../../adr/011-offered-payment-methods-only.md) D1; [ADR-018](../../adr/018-backend-answers-2026-12-02.md) D5; INDEX correction note of 2026-12-02 (run 12)
 - **Backend Contracts:** built: backend ADR-075 D6 / E07-T25 (`booking {slotId, resourceId, startsAt, endsAt, holdExpiresAt}` on a booking line, `booking: null` on the others; read from `CartLineBookingResponse`, `CartDetailItemResponse`); backend ADR-077 / E07-T26 (`paymentMethods` omits `cod` for any cart with a booking line; checkout refuses cash first, `422` `bookingPrepaidOnly`). Both verified by the backend worker, not merged.
 - **Prerequisites:** E05-T03, E05-T04 (approved)

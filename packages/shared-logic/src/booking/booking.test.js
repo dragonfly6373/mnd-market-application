@@ -55,8 +55,8 @@ describe('adapters', () => {
     expect(toMyBooking({ ...row, startsAt: 'tomorrow' })).toBeNull();
   });
 
-  it('reads the provisional variant facts and the built cart-line facts, and ignores an ordinary line (`booking: null`)', () => {
-    expect(toVariantBooking({ resourceId: 'r1', kind: 'court', durationMinutes: 60 })).toEqual({ resourceId: 'r1', kind: 'court', durationMinutes: 60 });
+  it('reads the built variant facts and the built cart-line facts, and ignores an ordinary line (`booking: null`)', () => {
+    expect(toVariantBooking({ resourceId: 'r1', kind: 'FACILITY', durationMinutes: 60 })).toEqual({ resourceId: 'r1', kind: 'FACILITY', durationMinutes: 60 });
     expect(toVariantBooking(null)).toBeNull();
     expect(toLineBooking({ slotId: 's1', resourceId: 'r1', startsAt: '2026-11-24T09:00:00Z', endsAt: '2026-11-24T10:00:00Z', holdExpiresAt: '2026-11-23T05:45:00Z' })).toMatchObject({ slotId: 's1', holdExpiresAt: '2026-11-23T05:45:00Z' });
     expect(toLineBooking({ slotId: 's1', startsAt: '2026-11-24T09:00:00Z', endsAt: '2026-11-24T10:00:00Z' }).holdExpiresAt).toBeNull();
@@ -191,22 +191,22 @@ describe('bookingReasonProblem (E05-T03)', () => {
   });
 });
 
-// R35 (PROVISIONAL, ADR-019): the booking-owned lookup from variants to resources, against its mock.
-import { fetchVariantResources, toVariantResources, variantResourcesKey } from './booking.js';
+// R35 (built, backend E17-T14; ADR-019): the booking-owned lookup from variants to resources, against its mock.
+import { fetchVariantResources, toResourceKind, toVariantResources, variantResourcesKey } from './booking.js';
 
-describe('variant → resource lookup (PROVISIONAL R35)', () => {
+describe('variant → resource lookup (R35, built)', () => {
   it('reads one entry per bookable variant and drops malformed ones; the first entry of a variant wins', () => {
     const map = toVariantResources([
-      { variantId: 'v1', resourceId: 'r1', kind: 'court', durationMinutes: 60 },
-      { variantId: 'v1', resourceId: 'r2', kind: 'court', durationMinutes: 30 },
-      { variantId: 'v2', resourceId: '', kind: 'court', durationMinutes: 60 },
+      { variantId: 'v1', resourceId: 'r1', kind: 'FACILITY', durationMinutes: 60 },
+      { variantId: 'v1', resourceId: 'r2', kind: 'SESSION', durationMinutes: 30 },
+      { variantId: 'v2', resourceId: '', kind: 'FACILITY', durationMinutes: 60 },
       { resourceId: 'r3' },
-      { variantId: 'v4', resourceId: 'r4', kind: null, durationMinutes: -5 },
+      { variantId: 'v4', resourceId: 'r4', kind: 'court', durationMinutes: -5 },
       null,
     ]);
     expect([...map.keys()]).toEqual(['v1', 'v4']);
-    expect(map.get('v1')).toEqual({ resourceId: 'r1', kind: 'court', durationMinutes: 60 });
-    expect(map.get('v4')).toEqual({ resourceId: 'r4', kind: null, durationMinutes: null });
+    expect(map.get('v1')).toEqual({ resourceId: 'r1', kind: 'FACILITY', durationMinutes: 60 });
+    expect(map.get('v4')).toEqual({ resourceId: 'r4', kind: 'other', durationMinutes: null });
     expect(toVariantResources(undefined).size).toBe(0);
   });
 
@@ -214,23 +214,37 @@ describe('variant → resource lookup (PROVISIONAL R35)', () => {
     const apiClient = client({ signedIn: false });
     const map = await fetchVariantResources(apiClient, { variantIds: ['var_01_1', 'var_mock_court_hour', 'var_01_1', ' '], channelId: 'sc_mock_ehome3' });
     expect([...map.keys()]).toEqual(['var_mock_court_hour']);
-    expect(map.get('var_mock_court_hour')).toEqual({ resourceId: 'res_mock_court', kind: 'court', durationMinutes: 60 });
+    expect(map.get('var_mock_court_hour')).toEqual({ resourceId: 'res_mock_court', kind: 'FACILITY', durationMinutes: 60 });
   });
 
-  it('makes no call without a variant and sends at most 50 IDs', async () => {
+  it('maps the stored kinds and any other value to other', () => {
+    expect(['FACILITY', 'PRACTITIONER', 'SESSION', 'court', null].map(toResourceKind)).toEqual(['FACILITY', 'PRACTITIONER', 'SESSION', 'other', 'other']);
+  });
+
+  it('makes no call without a variant and splits a long menu into batches of at most 50 IDs, merged', async () => {
     const calls = [];
     const apiClient = { get: async (path, options) => { calls.push({ path, options }); return { data: [] }; } };
     expect((await fetchVariantResources(apiClient, { variantIds: [] })).size).toBe(0);
     expect(calls).toHaveLength(0);
-    await fetchVariantResources(apiClient, { variantIds: Array.from({ length: 80 }, (_, i) => `v${i}`) });
+    const merged = await fetchVariantResources(apiClient, { variantIds: Array.from({ length: 120 }, (_, i) => `v${i}`), channelId: 'sc' });
+    expect(merged.size).toBe(0);
+    expect(calls.map((c) => c.options.query.variantIds.split(',').length)).toEqual([50, 50, 20]);
     expect(calls[0].path).toBe('/booking/variants/resources');
-    expect(calls[0].options.query.variantIds.split(',')).toHaveLength(50);
-    expect(calls[0].options.query.channelId).toBeUndefined();
+    expect(calls.every((c) => c.options.query.channelId === 'sc')).toBe(true);
+    await fetchVariantResources(apiClient, { variantIds: ['a'] });
+    expect(calls.at(-1).options.query.channelId).toBeUndefined();
   });
 
   it('keys the lookup by the sorted IDs and the channel', () => {
     expect(variantResourcesKey(['b', 'a'], 'sc')).toEqual(variantResourcesKey(['a', 'b'], 'sc'));
     expect(variantResourcesKey(['a'], 'sc')).not.toEqual(variantResourcesKey(['a'], 'other'));
+  });
+
+  it('the mock answers an unreachable channel with an empty list and refuses 51 IDs with invalidVariantIds', async () => {
+    const apiClient = client({ signedIn: false });
+    expect((await fetchVariantResources(apiClient, { variantIds: ['var_mock_court_hour'], channelId: 'sc_nowhere' })).size).toBe(0);
+    const error = await failureOf(apiClient.get('/booking/variants/resources', { query: { variantIds: Array.from({ length: 51 }, (_, i) => `v${i}`).join(',') } }));
+    expect(error.errors[0]).toMatchObject({ reason: 'invalidVariantIds' });
   });
 
   it('the mock refuses a blank list with the reason invalidVariantIds', async () => {

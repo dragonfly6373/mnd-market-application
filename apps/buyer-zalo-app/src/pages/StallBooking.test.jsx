@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../app/App.jsx';
 import { routes } from '../app/routes.jsx';
 
-// Slot picker on the stall page (E05-T02; ADR-017 D2–D4, D9, D12; ADR-019) against the PROVISIONAL mock of the R35 lookup, at 12:30 market time
+// Slot picker on the stall page (E05-T02; ADR-017 D2–D4, D9, D12; ADR-019) against the mock of the built R35 lookup, at 12:30 market time
 // (the lunch stall is selling). The cart mock holds the slot (backend E07-T25 shape).
 const SIGN_IN_HREF = '/zapps/42/sign-in?returnTo=%2Fstalls%2Fstl_mock_lunch';
 const zalo = { getAccessToken: async () => 'zat_lan', getPhoneToken: async () => 'pht_900000123', saveImage: async () => {}, openChat: vi.fn(async () => {}) };

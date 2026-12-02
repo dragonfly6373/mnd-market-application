@@ -60,16 +60,8 @@ const fulfillmentModeOf = (raw) => {
   return mode === 'DELIVERY' || mode === 'PICKUP' ? mode : null;
 };
 
-/** The author's review of a line (R25) → `{ id, rating, title, body, version, status }`, or null. */
-function toLineReview(raw) {
-  const id = text(raw?.id);
-  const body = text(raw?.body);
-  if (!id || !Number.isInteger(raw.rating) || raw.rating < 1 || raw.rating > 5 || !Number.isInteger(raw.version) || raw.version < 1 || !body) return null;
-  return { id, rating: raw.rating, title: text(raw.title) || null, body, version: raw.version, status: raw.status === 'hidden' ? 'hidden' : 'published' };
-}
-
 /**
- * One line → `{ id, review, title, variantTitle, quantity, unitPrice, subtotal }`; amounts are whole VND or null. Null without a
+ * One line → `{ id, productId, title, variantTitle, quantity, unitPrice, subtotal }`; amounts are whole VND or null. Null without a
  * name or quantity. Backend ADR-066 D3, D4 (built by E08-T18): `title` is the variant title when there is one, so the
  * dish name is `productTitle`, falling back to `title`; `variantTitle` is the option (as the cart line, ADR-056 D2),
  * null when it only repeats the dish name (user decision 2026-12-01).
@@ -79,10 +71,10 @@ function toOrderLine(raw, isVnd) {
   const count = quantity(raw?.quantity);
   if (!title || count === null) return null;
   return {
-    // PROVISIONAL (our R25): the built `BuyerOrderLine` has neither `id` (the `orderItemId` that `POST /reviews` needs)
-    // nor `review`; both are null until the backend adds them, and no review is offered without an `id`.
+    // Built (backend E08-T20, ADR-075 D4): `id` is the `orderItemId` that `POST /reviews` names. The review state is
+    // not on the line: it comes from `GET /me/reviews?orderId=` (feedback/reviews.js; ADR-018 D2).
     id: text(raw.id) || null,
-    review: toLineReview(raw.review),
+    productId: text(raw.productId) || null,
     title,
     variantTitle: variantOption(title, raw.variantTitle) || null,
     quantity: count,

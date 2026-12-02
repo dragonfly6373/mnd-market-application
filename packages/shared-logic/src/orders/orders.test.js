@@ -53,7 +53,7 @@ describe('the order lines of the mock, as the built backend sends them (backend 
     const orderId = await orderWith(apiClient, 'cod', 'var_mock_06_2');
     const { data } = await apiClient.get(`/me/orders/${orderId}`);
     expect(data.items).toEqual([expect.objectContaining({ title: 'Phần đặc biệt', productTitle: 'Cơm tấm sườn bì chả', variantTitle: 'Phần đặc biệt' })]);
-    expect((await fetchOrder(apiClient, orderId)).lines).toEqual([{ title: 'Cơm tấm sườn bì chả', variantTitle: 'Phần đặc biệt', quantity: 2, unitPrice: 55000, subtotal: 110000 }]);
+    expect((await fetchOrder(apiClient, orderId)).lines).toEqual([{ id: `${orderId}:var_mock_06_2`, productId: expect.any(String), title: 'Cơm tấm sườn bì chả', variantTitle: 'Phần đặc biệt', quantity: 2, unitPrice: 55000, subtotal: 110000 }]);
   });
 
   it('hides a dish’s only variant when its title repeats the dish name (backend ADR-067 D4; user decision 2026-12-01)', async () => {
@@ -82,7 +82,7 @@ describe('the order and its instructions (mock)', () => {
       paymentState: 'pending_collection',
       buyerStatus: 'awaiting_payment_confirmation',
       fulfillmentMode: 'DELIVERY',
-      lines: [{ title: 'Cơm gà xối mỡ', variantTitle: null, quantity: 2, unitPrice: 45000, subtotal: 90000 }],
+      lines: [{ id: `${orderId}:var_mock_07_1`, productId: expect.any(String), title: 'Cơm gà xối mỡ', variantTitle: null, quantity: 2, unitPrice: 45000, subtotal: 90000 }],
       deliveryAddress: { block: 'Block A2', unit: '04.12' },
       createdAt: expect.stringMatching(/^2026-11-23T/),
       canceledAt: null,
@@ -208,13 +208,13 @@ describe('the order detail fields (E02-T10)', () => {
   it('keeps the lines, the block and unit of the address, and the times; nothing else', () => {
     const order = toOrder(RAW);
     expect(order.lines).toEqual([
-      { title: 'Cơm tấm', variantTitle: 'Phần đặc biệt', quantity: 1, unitPrice: 55000, subtotal: 55000 },
-      { title: 'Trà tắc', variantTitle: null, quantity: 2, unitPrice: 20000, subtotal: 40000 },
+      { id: null, productId: 'p1', title: 'Cơm tấm', variantTitle: 'Phần đặc biệt', quantity: 1, unitPrice: 55000, subtotal: 55000 },
+      { id: null, productId: null, title: 'Trà tắc', variantTitle: null, quantity: 2, unitPrice: 20000, subtotal: 40000 },
     ]);
     expect(order.deliveryAddress).toEqual({ block: 'Block A2', unit: '04.12' });
     expect(order).toMatchObject({ storeId: 'st_1', total: 95000, buyerStatus: 'out_for_delivery', createdAt: '2026-11-23T05:31:00Z', canceledAt: null });
     const kept = JSON.stringify(order);
-    for (const secret of ['Lan', 'Trần', 'ACME', '+849', 'HCM', '700000', 'pc_1', 'u_1', 'Staff', 'thumbnail', 'p1', 'v1']) expect(kept).not.toContain(secret);
+    for (const secret of ['Lan', 'Trần', 'ACME', '+849', 'HCM', '700000', 'pc_1', 'u_1', 'Staff', 'thumbnail', 'v1']) expect(kept).not.toContain(secret);
   });
 
   it('names a line by its productTitle, falling back to title, with variantTitle as the option (backend ADR-066 D4)', () => {

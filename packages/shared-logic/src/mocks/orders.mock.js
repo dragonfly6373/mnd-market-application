@@ -115,13 +115,12 @@ const rawStatus = (o) => ({ canceled: 'canceled', completed: 'completed', on_hol
 const fulfillmentState = (o) => ({ completed: 'delivered', out_for_delivery: 'shipped', ready_for_pickup: 'fulfilled' })[o.buyerStatus] ?? 'not_fulfilled';
 const canceledAt = (o) => (o.buyerStatus === 'canceled' ? new Date(Date.parse(o.createdAt) + 30 * MINUTE).toISOString() : null);
 
-const toLine = (orderId, reviewOf) => ({ variantId, quantity }) => {
+const toLine = (orderId) => ({ variantId, quantity }) => {
   const variant = MOCK_VARIANTS.get(variantId);
   // As the backend (ADR-066 D3, D4): `title` is the variant title when there is one; the product name is `productTitle`.
-  // PROVISIONAL (our R25): `id` is the `orderItemId` and `review` the buyer's active review of the line; the built
-  // `BuyerOrderLine` has neither yet.
+  // Built (backend E08-T20): `id` is the `orderItemId`.
   const id = `${orderId}:${variantId}`;
-  return { id, review: reviewOf(id), title: variant.variantTitle || variant.title, productTitle: variant.title, variantTitle: variant.variantTitle, thumbnail: null, productId: variant.productId, variantId, quantity, unitPrice: variant.amount, subtotal: variant.amount * quantity };
+  return { id, title: variant.variantTitle || variant.title, productTitle: variant.title, variantTitle: variant.variantTitle, thumbnail: null, productId: variant.productId, variantId, quantity, unitPrice: variant.amount, subtotal: variant.amount * quantity };
 };
 
 const header = (o) => ({
@@ -142,10 +141,10 @@ const times = (o) => ({ createdAt: o.createdAt, updatedAt: canceledAt(o) ?? o.cr
 const listItem = (o) => ({ ...header(o), total: o.total, itemCount: o.lines.length, ...footer(o), ...times(o) });
 
 /** `BuyerOrderDetail`; the address's name and phone are fictional and must never be read by the storefront. */
-const detail = (o, reviewOf) => ({
+const detail = (o) => ({
   ...header(o),
   totals: { currencyCode: 'VND', total: o.total, merchandiseSubtotal: o.total, merchandiseDiscount: 0, merchandiseTax: 0, shippingSubtotal: 0, shippingDiscount: 0, shippingTax: 0, creditTotal: 0 },
-  items: o.lines.map(toLine(o.id, reviewOf)),
+  items: o.lines.map(toLine(o.id)),
   ...footer(o),
   fulfillment: { ...footer(o).fulfillment, note: o.note ?? null },
   deliveryAddress: o.address
@@ -157,7 +156,7 @@ const detail = (o, reviewOf) => ({
 const isCount = (value, min, max) => /^\d+$/.test(value) && Number(value) >= min && Number(value) <= max;
 
 /** @param {{ book: ReturnType<typeof createOrderBook> }} options */
-export function orderRoutes({ book, reviewOf = () => null }) {
+export function orderRoutes({ book }) {
   const find = ({ params, headers }) => {
     if (!bearer(headers)) return { error: failure(headers.get('X-API-Key') ? 403 : 401, 'FORBIDDEN', 'A signed-in buyer is required') };
     const order = book.orders.get(params.orderId);
@@ -176,7 +175,7 @@ export function orderRoutes({ book, reviewOf = () => null }) {
     },
     'GET /me/orders/:orderId': (request) => {
       const { order, error } = find(request);
-      return error ?? { body: envelope(detail(order, reviewOf)) };
+      return error ?? { body: envelope(detail(order)) };
     },
     // Built (E08-T15).
     'GET /orders/:orderId/payment-instructions': (request) => {

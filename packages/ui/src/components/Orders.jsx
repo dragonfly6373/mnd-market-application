@@ -85,9 +85,10 @@ const addressText = ({ block, unit }) => [block, unit].filter(Boolean).join(', '
  * @param {{ name: string, locationLabel: string } | null} [props.stall] left out when the lookup failed
  * @param {import('react').ReactNode} [props.paymentAction] e.g. the link to the VietQR instructions
  * @param {import('react').ReactNode} [props.contact] the stall's Zalo contact, shown with the stall (ADR-003 D6)
+ * @param {(line: object) => import('react').ReactNode} [props.renderLineAction] a control under each line, e.g. its review (ADR-015 D5)
  * @param {import('react').ReactNode} [props.feedback] ratings and reviews of the order, after how it is received (ADR-015)
  */
-export function OrderDetail({ order, stall = null, paymentAction, contact = null, feedback = null }) {
+export function OrderDetail({ order, stall = null, paymentAction, contact = null, feedback = null, renderLineAction = null }) {
   const id = useId();
   const placedAt = formatMarketDateTime(order.createdAt);
   const address = order.deliveryAddress ? addressText(order.deliveryAddress) : '';
@@ -122,8 +123,8 @@ export function OrderDetail({ order, stall = null, paymentAction, contact = null
         {order.lines.length > 0 ? (
           <ul className="order-lines">
             {order.lines.map((line, index) => (
-              // The backend's lines carry no line ID; their order is fixed for one response.
-              <li key={index} className="order-line">
+              // A line's `id` is null on an older response; their order is fixed for one response.
+              <li key={line.id ?? index} className="order-line">
                 <span className="order-line__body">
                   <span className="order-line__title">{line.title}</span>
                   {line.variantTitle && <span className="order-line__variant">{line.variantTitle}</span>}
@@ -132,6 +133,7 @@ export function OrderDetail({ order, stall = null, paymentAction, contact = null
                   </span>
                 </span>
                 {line.subtotal !== null && <span className="order-line__subtotal">{formatVnd(line.subtotal)}</span>}
+                {renderLineAction?.(line)}
               </li>
             ))}
           </ul>

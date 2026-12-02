@@ -12,11 +12,16 @@
 //   {reasonCode, note?}` (`201`), reasons `spam, offensive, off_topic, personal_data, other`, note at most 500.
 // Review text and report notes are personal content: held in component state and the query cache only, never
 // logged or stored (ADR-015 D11).
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useApiClient } from '../api/storefront-api.js';
+import { SessionStatus, useSessionStore } from '../stores/session-store.js';
 import { feedbackKeys, productRatingKey } from './ratings.js';
+import { feedbackProblem } from './refusals.js';
 
 export const productReviewsKey = (productId, sort) => [...feedbackKeys.all, 'product-reviews', productId, sort];
+
+export const myReviewsKey = (orderId) => [...feedbackKeys.all, 'my-reviews', orderId];
 
 export const BODY_MIN = 10;
 export const BODY_MAX = 2000;
@@ -156,12 +161,38 @@ export function useProductReviews(productId, { sort = 'newest', enabled = true }
   });
 }
 
-/** Create, edit and withdraw a review; a write refreshes the order, the product's summary and its reviews. */
-export function useReviewMutations(orderQueryKey, productId) {
+/**
+ * The buyer's own active reviews of one order, `{ id, orderItemId, rating, title, body, status, version }` (backend
+ * E16-T26, ADR-075 D4; ADR-018 D2). `hidden` carries no moderation reason.
+ */
+export function toMyReview(raw) {
+  const review = toReview(raw);
+  const body = text(raw?.body);
+  return review && review.orderItemId && body ? { ...review, body } : null;
+}
+
+export async function fetchMyReviews(apiClient, orderId, { signal } = {}) {
+  const { data } = await apiClient.get('/me/reviews', { query: { orderId }, signal });
+  return (Array.isArray(data) ? data : []).map(toMyReview).filter(Boolean);
+}
+
+/** The signed-in buyer's reviews of an order, only when `enabled` (a completed order). */
+export function useMyReviews(orderId, { enabled = true } = {}) {
+  const apiClient = useApiClient();
+  const status = useSessionStore((s) => s.status);
+  return useQuery({
+    queryKey: myReviewsKey(orderId),
+    queryFn: ({ signal }) => fetchMyReviews(apiClient, orderId, { signal }),
+    enabled: enabled && Boolean(orderId) && status === SessionStatus.SIGNED_IN,
+  });
+}
+
+/** Create, edit and withdraw a review; a write refreshes the buyer's reviews, the product's summary and its reviews. */
+export function useReviewMutations({ orderId, productId }) {
   const apiClient = useApiClient();
   const queryClient = useQueryClient();
   const refresh = () => Promise.all([
-    orderQueryKey ? queryClient.invalidateQueries({ queryKey: orderQueryKey }) : null,
+    orderId ? queryClient.invalidateQueries({ queryKey: myReviewsKey(orderId) }) : null,
     productId ? queryClient.invalidateQueries({ queryKey: productRatingKey(productId) }) : null,
     productId ? queryClient.invalidateQueries({ queryKey: [...feedbackKeys.all, 'product-reviews', productId] }) : null,
   ]);
@@ -169,6 +200,35 @@ export function useReviewMutations(orderQueryKey, productId) {
     submit: useMutation({ mutationFn: (input) => submitReview(apiClient, input), onSettled: refresh }),
     edit: useMutation({ mutationFn: ({ current, fields }) => editReview(apiClient, current, fields), onSettled: refresh }),
     withdraw: useMutation({ mutationFn: (reviewId) => withdrawReview(apiClient, reviewId), onSettled: refresh }),
+  };
+}
+
+/**
+ * One order line's review for a screen (ADR-015 D5, D9): the buyer's review of the line (null = none), the actions
+ * and the last refusal as a `FeedbackProblem`. `line.id` is the `orderItemId`.
+ * @param {{ orderId: string, line: { id: string|null, productId: string|null }, review: object|null }} input
+ */
+export function useLineReviewFlow({ orderId, line, review }) {
+  const { submit, edit, withdraw } = useReviewMutations({ orderId, productId: line.productId });
+  const [problem, setProblem] = useState(null);
+  const run = (mutation, operation) => async (input) => {
+    setProblem(null);
+    try {
+      await mutation.mutateAsync(input);
+      return true;
+    } catch (error) {
+      setProblem(feedbackProblem(error, { operation }));
+      return false;
+    }
+  };
+  return {
+    review,
+    busy: submit.isPending || edit.isPending || withdraw.isPending,
+    problem,
+    clearProblem: () => setProblem(null),
+    submit: (fields) => run(submit, 'submit')({ orderId, orderItemId: line.id, ...fields }),
+    edit: (fields) => run(edit, 'edit')({ current: review, fields }),
+    withdraw: () => run(withdraw, 'withdraw')(review.id),
   };
 }
 

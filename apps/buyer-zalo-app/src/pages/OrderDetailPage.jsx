@@ -3,8 +3,8 @@
 // payment links to its instructions (ADR-007). There is no cancel button. Needs the buyer's session.
 // "Liên hệ qua Zalo" opens a chat with the stall when it has a Zalo contact, pre-filled with the order number
 // only (ADR-003 D6; E02-T11).
-import { SessionStatus, needsPaymentInstructions, useOrderDetail, useSellerRatingFlow, useSessionStore, zaloContactMessage } from '@mnd-market/shared-logic';
-import { ErrorState, Icon, LoadingState, OrderDetail, SellerRating, ZaloContactButton } from '@mnd-market/ui';
+import { SessionStatus, needsPaymentInstructions, useLineReviewFlow, useMyReviews, useOrderDetail, useSellerRatingFlow, useSessionStore, zaloContactMessage } from '@mnd-market/shared-logic';
+import { ErrorState, Icon, LineReview, LoadingState, OrderDetail, SellerRating, ZaloContactButton } from '@mnd-market/ui';
 import { Link, useParams } from 'react-router';
 import { useZalo } from '../app/zalo.js';
 import { useUnknownStatusWarning } from '../app/use-unknown-status-warning.js';
@@ -17,7 +17,10 @@ export function OrderDetailPage() {
   const zalo = useZalo();
   useUnknownStatusWarning(order.data ? [order.data.buyerStatus] : []);
   // ADR-015 D4: only a completed order can be rated; the hook reads nothing for any other.
-  const ratingFlow = useSellerRatingFlow({ orderId, storeId: order.data?.storeId ?? null, completed: order.data?.buyerStatus === 'completed' });
+  const completed = order.data?.buyerStatus === 'completed';
+  const ratingFlow = useSellerRatingFlow({ orderId, storeId: order.data?.storeId ?? null, completed });
+  // ADR-015 D5, ADR-018 D2: the buyer's reviews of this order, by line, only for a completed order.
+  const myReviews = useMyReviews(orderId, { enabled: completed });
 
   let body;
   if (status !== SessionStatus.SIGNED_IN || needsSignIn(order.error)) body = <SignInRequired returnTo={orderPath(orderId)} />;
@@ -33,7 +36,7 @@ export function OrderDetailPage() {
     ) : null;
     const zaloUserId = stall?.contact?.zaloUserId;
     const contact = zaloUserId ? <ZaloContactButton onOpen={() => zalo.openChat(zaloUserId, zaloContactMessage(order.data.displayId))} /> : null;
-    body = <OrderDetail order={order.data} stall={stall} paymentAction={payment} contact={contact} feedback={<SellerRating flow={ratingFlow} delivery={order.data.fulfillmentMode === 'DELIVERY'} />} />;
+    body = <OrderDetail order={order.data} stall={stall} paymentAction={payment} contact={contact} renderLineAction={completed ? (line) => <OrderLineReview orderId={orderId} line={line} reviews={myReviews} /> : null} feedback={<SellerRating flow={ratingFlow} delivery={order.data.fulfillmentMode === 'DELIVERY'} />} />;
   }
 
   return (
@@ -48,4 +51,12 @@ export function OrderDetailPage() {
       {body}
     </section>
   );
+}
+
+/** One line's review control (ADR-015 D5). Only a line with an ID can be reviewed, and only once the reviews are known. */
+function OrderLineReview({ orderId, line, reviews }) {
+  const review = reviews.data?.find((r) => r.orderItemId === line.id) ?? null;
+  const flow = useLineReviewFlow({ orderId, line, review });
+  if (!line.id || !reviews.isSuccess) return null;
+  return <LineReview flow={flow} dish={line.title} />;
 }

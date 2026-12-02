@@ -17,10 +17,12 @@ import {
 import {
   REPORT_REASONS,
   editReview,
+  fetchMyReviews,
   fetchProductReviewsPage,
   reportReview,
   setHelpfulVote,
   submitReview,
+  toMyReview,
   toPublicReview,
   toReview,
   validateReview,
@@ -162,6 +164,51 @@ describe('review adapters', () => {
     expect((await failureOf(reportReview(api, 'rv_mock_other', { reasonCode: 'other' }))).kind).toBe(ErrorKind.CONFLICT);
     await expect(reportReview(api, 'rv_mock_other', { reasonCode: 'unknown' })).rejects.toThrow('Unknown report reason');
     await expect(reportReview(api, 'rv_mock_other', { reasonCode: 'other', note: 'x'.repeat(501) })).rejects.toThrow('at most 500');
+  });
+});
+
+describe('the buyer\'s reviews of an order (backend E16-T26, ADR-018 D2)', () => {
+  it('reads the plain array of the caller\'s active reviews, with their text, by order', async () => {
+    signIn();
+    const api = client();
+    expect(await fetchMyReviews(api, COMPLETED)).toEqual([]);
+    const created = await submitReview(api, { orderId: COMPLETED, orderItemId: LINE, rating: 4, title: 'Ổn', body: 'Món ngon, giao đúng giờ.' });
+    expect(await fetchMyReviews(api, COMPLETED)).toEqual([{ id: created.id, orderItemId: LINE, rating: 4, title: 'Ổn', body: 'Món ngon, giao đúng giờ.', status: 'published', version: 1 }]);
+    expect(await fetchMyReviews(api, 'order_mock_past_2')).toEqual([]);
+    await withdrawReview(api, created.id);
+    expect(await fetchMyReviews(api, COMPLETED)).toEqual([]);
+  });
+  it('refuses a blank order ID with 400 and an anonymous caller with 403', async () => {
+    const api = client();
+    expect((await failureOf(fetchMyReviews(api, COMPLETED))).kind).toBe(ErrorKind.FORBIDDEN);
+    signIn();
+    expect((await failureOf(fetchMyReviews(api, ' '))).kind).toBe(ErrorKind.VALIDATION);
+  });
+  it('drops a review without a line ID or text', () => {
+    expect(toMyReview({ id: 'rv', orderItemId: 'l1', rating: 5, title: null, body: 'Ngon quá', status: 'hidden', version: 3 })).toMatchObject({ status: 'hidden', title: null });
+    expect(toMyReview({ id: 'rv', rating: 5, body: 'Ngon quá', version: 1 })).toBeNull();
+    expect(toMyReview({ id: 'rv', orderItemId: 'l1', rating: 5, body: '', version: 1 })).toBeNull();
+  });
+});
+
+describe('the built refusal reasons (backend E16-T24)', () => {
+  const reasonOf = (error) => error.errors[0].reason;
+  it('sends the additive reason next to the unchanged status', async () => {
+    signIn();
+    const api = client();
+    const input = { orderId: COMPLETED, orderItemId: LINE, rating: 4, body: 'Món ngon, giao đúng giờ.' };
+    const created = await submitReview(api, input);
+    const duplicate = await failureOf(submitReview(api, input));
+    expect([duplicate.status, reasonOf(duplicate), feedbackProblem(duplicate)]).toEqual([409, 'duplicate', FeedbackProblem.ALREADY_DONE]);
+    await editReview(api, created, { rating: 5, title: '', body: input.body });
+    const stale = await failureOf(editReview(api, created, { rating: 1, title: '', body: input.body }));
+    expect([stale.status, reasonOf(stale), feedbackProblem(stale, { operation: 'edit' })]).toEqual([409, 'staleVersion', FeedbackProblem.CHANGED]);
+    const undelivered = await failureOf(submitReview(api, { ...input, orderId: PREPARING, orderItemId: `${PREPARING}:var_mock_01_1` }));
+    expect([undelivered.status, reasonOf(undelivered)]).toEqual([422, 'unverified']);
+    const own = await failureOf(setHelpfulVote(api, created.id, true));
+    expect([own.status, reasonOf(own)]).toEqual([403, 'ownReview']);
+    const missing = await failureOf(withdrawReview(api, 'rv_none'));
+    expect([missing.status, reasonOf(missing)]).toEqual([404, 'notFound']);
   });
 });
 

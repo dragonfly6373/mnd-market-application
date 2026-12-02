@@ -1,17 +1,28 @@
 // Feedback routes for development and tests (ADR-015, E03-T01). Fictional data only. They mirror the BUILT backend
 // (backend E16-T03, E16-T04, E16-T07, E16-T09; the code is the contract), including its refusals: a status and an
-// English message, and no `reason` yet (our R27). One buyer; an order is the caller's when it is in the order book.
+// English message and, since backend E16-T24, the additive `reason`. One buyer; an order is the caller's when it is in the order book.
 // - `GET /stores/:storeId/rating-summary`, `GET /products/:productId/rating-summary`: the key or a person, all zero
 //   when unrated.
 // - Seller rating: person only. `POST` is `422` unless the order is `completed`, `409` for a second rating, `404`
 //   for an unknown order. `PATCH` needs the stored `version` (`409` stale), a hidden rating is `409`.
 // - `GET /products/:productId/reviews`: paginated, `sort` `newest|oldest|highest|lowest|most_helpful`, `limit` 1–100.
-// - `POST /reviews` etc.: PROVISIONAL for the order line ID (R25: the built `BuyerOrderLine` has no ID; the mock
-//   reads `orderItemId` as `<orderId>:<variantId>`), otherwise as built.
+// - `POST /reviews` etc.: as built; the order line ID is the built `items[].id` (backend E08-T20), here
+//   `<orderId>:<variantId>`. `GET /me/reviews?orderId=` is built (E16-T26, ADR-075 D4). Refusals carry the built
+//   `reason` (E16-T24).
 // A mock "other buyer" review is seeded for the first product so the helpful vote and the report have a target;
 // the caller's own reviews refuse a helpful vote with `403`.
 const envelope = (data, meta = null) => ({ data, meta, errors: [] });
-const failure = (status, code, message) => ({ status, body: { data: null, meta: null, errors: [{ code, message }] } });
+// The built refusals (backend E16-T24, ADR-075 D2) carry the additive `reason` of ADR-069 next to the unchanged status,
+// code and message. A refusal of the security filter (no session) has none.
+const REASONS = [
+  [/already reported/i, 'alreadyReported'], [/own review/i, 'ownReview'], [/hidden/i, 'hidden'], [/was changed|stale/i, 'staleVersion'],
+  [/already has a/i, 'duplicate'], [/delivered/i, 'unverified'], [/not belong/i, 'notOwner'], [/not found|has no seller rating/i, 'notFound'],
+  [/must be|changes nothing|one of|at most/i, 'invalid'],
+];
+const failure = (status, code, message) => {
+  const reason = REASONS.find(([pattern]) => pattern.test(message))?.[1];
+  return { status, body: { data: null, meta: null, errors: [{ code, message, ...(reason ? { reason } : {}) }] } };
+};
 const bearer = (headers) => /^Bearer \S+$/.test(headers.get('Authorization') ?? '');
 const keyOrBearer = (headers) => bearer(headers) || Boolean(headers.get('X-API-Key'));
 const NOW = '2026-11-23T05:30:00Z';
@@ -29,17 +40,9 @@ const average = (counts) => {
 const zero = () => ({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 });
 const isScore = (v) => Number.isInteger(v) && v >= 1 && v <= 5;
 
-/**
- * The reviews of one mock instance, shared by the feedback routes and the order detail (R25: the order lines carry
- * `id` and `review`, provisional). `reviewOf(orderItemId)` is the caller's active review of a line, or null.
- */
+/** The reviews of one mock instance, by review id (a seam so a test can seed or inspect them). */
 export function createReviewLedger() {
-  const reviews = new Map();
-  const reviewOf = (orderItemId) => {
-    const found = [...reviews.values()].find((r) => r.orderItemId === orderItemId && r.status !== 'withdrawn' && r.authorIsCaller);
-    return found ? { id: found.id, rating: found.rating, title: found.title ?? null, body: found.body, version: found.version, status: found.status } : null;
-  };
-  return { reviews, reviewOf };
+  return { reviews: new Map() };
 }
 
 /**
@@ -133,6 +136,15 @@ export function feedbackRoutes({ book, ledger = createReviewLedger() }) {
       return { status: 204, body: null };
     },
 
+    // Built (E16-T26): the caller's active reviews of one order, a plain array; a hidden one shows its status only.
+    'GET /me/reviews': (request) => {
+      const refused = needSession(request);
+      if (refused) return refused;
+      const orderId = request.query.get('orderId');
+      if (!orderId || !orderId.trim()) return failure(400, 'VALIDATION_ERROR', 'orderId: must be one of the buyer\'s orders');
+      const mine = [...reviews.values()].filter((r) => r.orderId === orderId && r.authorIsCaller && r.status !== 'withdrawn');
+      return { body: envelope(mine.map((r) => ({ id: r.id, orderItemId: r.orderItemId, rating: r.rating, title: r.title ?? null, body: r.body, status: r.status, version: r.version }))) };
+    },
     'GET /products/:productId/reviews': ({ params, query, headers }) => {
       if (!keyOrBearer(headers)) return failure(401, 'UNAUTHORIZED', 'A key is required');
       const page = Number(query.get('page') ?? '0');

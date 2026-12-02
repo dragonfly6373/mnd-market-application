@@ -110,3 +110,22 @@ test('seller rating: a completed order can be rated, edited and withdrawn', asyn
   await page.getByRole('dialog', { name: 'Xóa đánh giá quán?' }).getByRole('button', { name: 'Xóa đánh giá' }).click();
   await expect(block.getByRole('button', { name: 'Gửi đánh giá' })).toBeVisible();
 });
+
+// E03-T04 (ADR-015 D5): review a delivered line at 360 px, edit it, withdraw it.
+test('line review: a delivered line can be reviewed, edited and withdrawn', async ({ page }, testInfo) => {
+  await page.goto(`${BASE}/sign-in?returnTo=%2F`);
+  await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
+  await page.goto(`${BASE}/orders/order_mock_past_1`);
+  await page.getByRole('button', { name: /^Viết đánh giá cho / }).click();
+  const form = page.getByRole('form', { name: /^Đánh giá / });
+  await form.getByRole('radio', { name: '4 sao' }).check();
+  await form.getByLabel('Nội dung').fill('Món ngon, giao đúng giờ.');
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await form.getByRole('button', { name: 'Gửi đánh giá' }).click();
+  await expect(page.getByText('Món ngon, giao đúng giờ.')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('line-review.png'), fullPage: true });
+  await page.getByRole('button', { name: /^Xóa đánh giá / }).click();
+  await page.getByRole('dialog', { name: 'Xóa đánh giá món?' }).getByRole('button', { name: 'Xóa đánh giá' }).click();
+  await expect(page.getByRole('button', { name: /^Viết đánh giá cho / })).toBeVisible();
+});

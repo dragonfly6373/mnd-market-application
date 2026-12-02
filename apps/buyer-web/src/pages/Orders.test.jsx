@@ -245,3 +245,62 @@ describe('seller rating on the order (E03-T03; ADR-015 D4)', () => {
     expect(screen.getByRole('button', { name: 'Gửi đánh giá' })).toBeTruthy();
   });
 });
+
+describe('line reviews on the order (E03-T04; ADR-015 D5, ADR-018 D2)', () => {
+  const BODY = 'Món ngon, giao đúng giờ.';
+  const reviewForm = () => within(screen.getByRole('form', { name: /^Đánh giá / }));
+  it('reviews a delivered line, edits it, and withdraws it, reading the reviews of the order', async () => {
+    const user = userEvent.setup();
+    const { calls } = renderAt('/orders/order_mock_past_1');
+    const open = await screen.findByRole('button', { name: /^Viết đánh giá cho / });
+    expect(calls).toContain('/api/me/reviews?orderId=order_mock_past_1');
+    await user.click(open);
+    await user.click(reviewForm().getByRole('radio', { name: '4 sao' }));
+    await user.type(screen.getByLabelText('Nội dung'), BODY);
+    await user.click(reviewForm().getByRole('button', { name: 'Gửi đánh giá' }));
+    expect(await screen.findByText(BODY)).toBeTruthy();
+    expect(screen.getByText('Bạn đánh giá 4 trên 5')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: /^Sửa đánh giá / }));
+    await user.click(reviewForm().getByRole('radio', { name: '5 sao' }));
+    await user.click(reviewForm().getByRole('button', { name: 'Lưu thay đổi' }));
+    expect(await screen.findByText('Bạn đánh giá 5 trên 5')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: /^Xóa đánh giá / }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Xóa đánh giá món?' })).getByRole('button', { name: 'Xóa đánh giá' }));
+    expect(await screen.findByRole('button', { name: /^Viết đánh giá cho / })).toBeTruthy();
+  });
+
+  it('offers no review for an order that is not completed, and reads no reviews', async () => {
+    const { calls } = renderAt('/orders/order_mock_paid');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Đơn hàng #1001' })).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('Đang chuẩn bị')).toBeTruthy());
+    expect(screen.queryByRole('button', { name: /Viết đánh giá/ })).toBeNull();
+    expect(calls.some((c) => c.includes('/me/reviews'))).toBe(false);
+  });
+
+  it('says the line was not delivered on 422 (reason unverified) and keeps the typed text', async () => {
+    const user = userEvent.setup();
+    renderAt('/orders/order_mock_past_1', {
+      overrides: { '/api/reviews': () => new Response(JSON.stringify({ data: null, meta: null, errors: [{ code: 'UNPROCESSABLE_ENTITY', message: 'x', reason: 'unverified' }] }), { status: 422, headers: { 'Content-Type': 'application/json' } }) },
+    });
+    await user.click(await screen.findByRole('button', { name: /^Viết đánh giá cho / }));
+    await user.click(reviewForm().getByRole('radio', { name: '4 sao' }));
+    await user.type(screen.getByLabelText('Nội dung'), BODY);
+    await user.click(reviewForm().getByRole('button', { name: 'Gửi đánh giá' }));
+    expect(await screen.findByText('Chỉ món đã giao mới đánh giá được.')).toBeTruthy();
+    expect(screen.getByLabelText('Nội dung').value).toBe(BODY);
+  });
+
+  it('shows a stored review of the line with its text, and no form', async () => {
+    const user = userEvent.setup();
+    const { calls } = renderAt('/orders/order_mock_past_1', {
+      overrides: { '/api/me/reviews': () => json([{ id: 'rv_x', orderItemId: 'order_mock_past_1:var_mock_06_1', rating: 3, title: null, body: 'Tạm được, hơi nguội.', status: 'published', version: 1 }]) },
+    });
+    expect(await screen.findByText('Tạm được, hơi nguội.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Viết đánh giá cho / })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^Sửa đánh giá / }));
+    expect(screen.getByLabelText('Nội dung').value).toBe('Tạm được, hơi nguội.');
+    expect(calls.filter((c) => c.startsWith('/api/me/reviews'))).toHaveLength(1);
+  });
+});

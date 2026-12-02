@@ -14,8 +14,8 @@
 // - `GET|DELETE /feedback/survey-responses/mine` with `X-Survey-Receipt` (the receipt code, used once).
 // Answers, profile values and the receipt code are personal data: held in component state and the query cache only,
 // never logged, stored, or put in a URL (ADR-016 D13). The backend re-checks everything; the client's checks only
-// save a round trip. The refusal `reason`s of backend E16-T25 are not built: refusals are mapped by status now and by
-// `reason` first when the backend sends one (ADR-016 D12).
+// save a round trip. Refusals are mapped by the additive `reason` of backend E16-T25 first, then by status (ADR-016
+// D12); an invalid answer carries `field` (`answers.<questionKey>` or `profile.<value>`).
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ErrorKind } from '@mnd-market/api-client';
 import { useApiClient } from '../api/storefront-api.js';
@@ -337,14 +337,24 @@ export const SurveyProblem = Object.freeze({
   DUPLICATE: 'duplicate',
   CHANGED: 'changed',
   MINOR: 'minor',
+  NOT_ELIGIBLE: 'not-eligible',
   INVALID: 'invalid',
   RATE_LIMITED: 'rate-limited',
   OFFLINE: 'offline',
   FAILED: 'failed',
 });
 
-// The reasons ADR-016 D12 expects from backend E16-T25 (not built); read first once the backend sends them.
+// The reasons of backend E16-T25 (ADR-075 D3, built): read before the status.
 const BY_REASON = new Map([
+  ['notFound', SurveyProblem.NOT_FOUND],
+  ['channelNotFound', SurveyProblem.NOT_FOUND],
+  ['channelClosed', SurveyProblem.CLOSED],
+  ['answered', SurveyProblem.DUPLICATE],
+  ['invalid', SurveyProblem.INVALID],
+  ['signInRequired', SurveyProblem.SIGN_IN],
+  ['notIdentity', SurveyProblem.SIGN_IN],
+  ['notInAudience', SurveyProblem.NOT_ELIGIBLE],
+  ['notRespondent', SurveyProblem.NOT_ELIGIBLE],
   ['versionChanged', SurveyProblem.CHANGED],
   ['noticeChanged', SurveyProblem.CHANGED],
   ['closed', SurveyProblem.CLOSED],
@@ -374,6 +384,22 @@ export function surveyProblem(error) {
   }
 }
 
+const PROFILE_FIELDS = new Map([['name', 'name'], ['contactType', 'contact'], ['contactValue', 'contact'], ['contact', 'contact'], ['gender', 'gender'], ['birthdate', 'age'], ['religionCode', 'religion'], ['religionConsent', 'religion'], ['cityCode', 'location']]);
+
+/**
+ * The inputs a `400 invalid` refusal names (backend E16-T25 `field`): question keys from `answers.<key>` and
+ * profile field names from `profile.<value>`. Empty when the backend named none.
+ */
+export function invalidFields(error) {
+  const found = { questions: [], profile: [] };
+  for (const entry of error?.errors ?? []) {
+    const field = typeof entry.field === 'string' ? entry.field : '';
+    if (field.startsWith('answers.')) found.questions.push(field.slice('answers.'.length).split('.')[0]);
+    else if (field.startsWith('profile.') && PROFILE_FIELDS.has(field.slice('profile.'.length))) found.profile.push(PROFILE_FIELDS.get(field.slice('profile.'.length)));
+  }
+  return found;
+}
+
 /** The Vietnamese line for a problem (ADR-016 D12). */
 export function surveyProblemText(problem) {
   switch (problem) {
@@ -383,6 +409,7 @@ export function surveyProblemText(problem) {
     case SurveyProblem.DUPLICATE: return 'Bạn đã trả lời khảo sát này.';
     case SurveyProblem.CHANGED: return 'Khảo sát đã thay đổi hoặc bạn đã trả lời rồi. Vui lòng tải lại.';
     case SurveyProblem.MINOR: return 'Khảo sát này chưa dành cho bạn.';
+    case SurveyProblem.NOT_ELIGIBLE: return 'Bạn không thuộc đối tượng của khảo sát này.';
     case SurveyProblem.INVALID: return 'Câu trả lời chưa hợp lệ. Vui lòng kiểm tra lại.';
     case SurveyProblem.RATE_LIMITED: return 'Bạn thao tác quá nhanh. Vui lòng đợi một lát.';
     case SurveyProblem.OFFLINE: return 'Bạn đang ngoại tuyến. Vui lòng thử lại khi có mạng.';
@@ -444,16 +471,15 @@ export async function withdrawResponseByReceipt(apiClient, receiptCode) {
 }
 
 /**
- * PROVISIONAL (R28, backend E16-T27: accepted, not built; ADR-018 D7): the buyer's own stored response of an
- * `identified` survey by account, without the receipt code. Same shape as the receipt read. `confidential` and
- * `open` responses answer `404`. Remove the "provisional" mark when the backend builds it.
+ * The buyer's own stored response of an `identified` survey by account, without the receipt code (R28, backend
+ * E16-T27, built; ADR-018 D7). Same shape as the receipt read. `confidential` and `open` responses answer `404`.
  */
 export async function fetchOwnResponse(apiClient, surveyId, { signal } = {}) {
   const { data } = await apiClient.get(`/me/feedback/surveys/${encodeURIComponent(surveyId)}/response`, { signal });
   return toStoredResponse(data);
 }
 
-/** PROVISIONAL (R28, backend E16-T27): withdraws the own response of an `identified` survey. */
+/** Withdraws the own response of an `identified` survey (R28, backend E16-T27, built); `422` once the survey is closed. */
 export async function withdrawOwnResponse(apiClient, surveyId) {
   await apiClient.delete(`/me/feedback/surveys/${encodeURIComponent(surveyId)}/response`);
 }

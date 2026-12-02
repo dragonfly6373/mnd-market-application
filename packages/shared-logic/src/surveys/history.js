@@ -66,7 +66,7 @@ export function describeAnswers(survey, stored) {
 const refresh = (queryClient) => queryClient.invalidateQueries({ queryKey: [...surveyKeys.all, 'answered'] });
 
 /**
- * "My answers" of one answered survey by account (PROVISIONAL, R28, backend E16-T27). Opened on demand: `open()`
+ * "My answers" of one answered survey by account (R28, backend E16-T27, built). Opened on demand: `open()`
  * reads the response; a `404` means a `confidential` response, reachable only with the receipt code (`byCode`).
  * `withdraw()` deletes it; the history refreshes.
  */

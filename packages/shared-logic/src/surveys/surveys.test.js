@@ -11,6 +11,7 @@ import {
   fetchPendingSurveys,
   fetchOwnResponse,
   fetchResponseByReceipt,
+  invalidFields,
   fetchSurvey,
   fetchSurveyResults,
   submitSurvey,
@@ -28,7 +29,7 @@ import {
   withdrawResponseByReceipt,
 } from './surveys.js';
 
-// ADR-016 against the survey mock (the built E16-T08, T13, T14 routes; no refusal `reason` until E16-T25).
+// ADR-016 against the survey mock (the built E16-T08, T13, T14 routes; with the additive refusal `reason` and `field` of E16-T25).
 function client({ signedIn = true } = {}) {
   if (signedIn) useSessionStore.getState().signIn('id-token-1');
   else useSessionStore.getState().signOut?.();
@@ -166,7 +167,7 @@ describe('the built survey routes (mock)', () => {
     expect(results).toMatchObject({ suppressed: false, responseCount: 12 });
     expect(results.questions.find((q) => q.key === 'liked')).toMatchObject({ suppressed: true, distribution: [] });
     const again = await failureOf(submitSurvey(api, survey.id, buildSubmission({ survey, answers: { nps: 10 } })));
-    expect(surveyProblem(again)).toBe(SurveyProblem.CHANGED);
+    expect(surveyProblem(again)).toBe(SurveyProblem.DUPLICATE);
   });
 
   it('refuses a changed survey, a missing required answer, a minor and a closed survey', async () => {
@@ -202,6 +203,10 @@ describe('surveyProblem', () => {
     expect(surveyProblem(error(ErrorKind.UNPROCESSABLE, 'minor'))).toBe(SurveyProblem.MINOR);
     expect(surveyProblem(error(ErrorKind.UNPROCESSABLE, 'limitReached'))).toBe(SurveyProblem.CLOSED);
     expect(surveyProblem(error(ErrorKind.UNPROCESSABLE))).toBe(SurveyProblem.CLOSED);
+    expect(surveyProblem(error(ErrorKind.CONFLICT, 'answered'))).toBe(SurveyProblem.DUPLICATE);
+    expect(surveyProblem(error(ErrorKind.UNPROCESSABLE, 'notInAudience'))).toBe(SurveyProblem.NOT_ELIGIBLE);
+    expect(surveyProblem(error(ErrorKind.FORBIDDEN, 'notIdentity'))).toBe(SurveyProblem.SIGN_IN);
+    expect(surveyProblem(error(ErrorKind.NOT_FOUND, 'channelNotFound'))).toBe(SurveyProblem.NOT_FOUND);
     expect(surveyProblem(error(ErrorKind.NETWORK))).toBe(SurveyProblem.OFFLINE);
     expect(surveyProblem(error(ErrorKind.UNAUTHORIZED))).toBe(SurveyProblem.SIGN_IN);
     expect(surveyProblem(error(ErrorKind.VALIDATION))).toBe(SurveyProblem.INVALID);
@@ -210,7 +215,20 @@ describe('surveyProblem', () => {
   });
 });
 
-describe('the own response by account (PROVISIONAL, R28, backend E16-T27)', () => {
+describe('invalidFields (backend E16-T25 `field`)', () => {
+  it('names question keys and profile fields, and ignores other paths', () => {
+    const error = { kind: ErrorKind.VALIDATION, errors: [{ field: 'answers.nps', message: 'm', reason: 'invalid' }, { field: 'profile.birthdate', message: 'm' }, { field: 'profile.contactValue', message: 'm' }, { field: 'surveyVersion', message: 'm' }, { message: 'm' }] };
+    expect(invalidFields(error)).toEqual({ questions: ['nps'], profile: ['age', 'contact'] });
+    expect(invalidFields(null)).toEqual({ questions: [], profile: [] });
+  });
+  it('the mock refuses a missing required answer with the reason and the field', async () => {
+    const failure = await failureOf(submitSurvey(client(), 'sv_mock_csat', { surveyVersion: 3, noticeHash: 'nh_mock_1', answers: [] }));
+    expect(failure.errors[0]).toMatchObject({ reason: 'invalid', field: 'answers.nps' });
+    expect(invalidFields(failure)).toEqual({ questions: ['nps'], profile: [] });
+  });
+});
+
+describe('the own response by account (backend E16-T27, built)', () => {
   it('reads and withdraws an identified response, and answers 404 for a confidential one', async () => {
     const api = client();
     await submitSurvey(api, 'sv_mock_csat', { surveyVersion: 3, noticeHash: 'nh_mock_1', answers: [{ questionKey: 'nps', value: 9 }] });

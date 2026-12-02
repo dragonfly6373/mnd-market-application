@@ -148,6 +148,17 @@ describe('survey answering page', () => {
     expect(await screen.findByText(/Khảo sát đã kết thúc/)).toBeTruthy();
   });
 
+  it('marks the question the backend names in a 400 (E16-T25 `field`) and keeps the form', async () => {
+    const user = userEvent.setup();
+    const refusal = () => new Response(JSON.stringify({ data: null, meta: null, errors: [{ code: 'VALIDATION_ERROR', message: 'answers.rating: invalid', field: 'answers.rating', reason: 'invalid' }] }), { status: 400, headers: { 'Content-Type': 'application/json' } });
+    renderAt('/surveys/sv_mock_short', { overrides: { '/responses': refusal } });
+    const view = within(await screen.findByRole('form', { name: 'Góp ý nhanh' }));
+    await user.click(view.getByRole('radio', { name: '4' }));
+    await user.click(view.getByRole('button', { name: 'Gửi' }));
+    expect(await screen.findByText('Câu trả lời chưa hợp lệ.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Gửi' })).toBeTruthy();
+  });
+
   it('the "Trả lời" link of the pending list lands on the form', async () => {
     const user = userEvent.setup();
     const { router } = renderAt('/surveys');

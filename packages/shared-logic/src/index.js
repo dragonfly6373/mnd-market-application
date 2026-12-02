@@ -203,6 +203,7 @@ export {
   fetchResponseByReceipt,
   fetchSurvey,
   fetchSurveyResults,
+  invalidFields,
   isAnswered,
   pendingSurveysKey,
   submitSurvey,

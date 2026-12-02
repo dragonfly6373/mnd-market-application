@@ -9,7 +9,7 @@ import { App } from '../app/App.jsx';
 import { routes } from '../app/routes.jsx';
 
 // The answered history, the shared results and "my answers" (E04-T04, ADR-016 D10, D11) against the survey mock;
-// the by-account read is the PROVISIONAL mock of backend E16-T27 (R28).
+// the by-account read is backend E16-T27 (R28, built).
 let mock;
 function renderAt(path) {
   const fetchImpl = vi.fn((url, init) => mock(url, init));

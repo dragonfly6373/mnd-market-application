@@ -4,7 +4,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { SessionStatus, useSessionStore } from '../stores/session-store.js';
-import { SurveyProblem, buildSubmission, surveyProblem, usePendingSurveys, useSurvey, useSurveyMutations, surveyDefinitionKey, validateAnswers, visibleQuestions } from './surveys.js';
+import { SurveyProblem, buildSubmission, invalidFields, surveyProblem, usePendingSurveys, useSurvey, useSurveyMutations, surveyDefinitionKey, validateAnswers, visibleQuestions } from './surveys.js';
 
 /** The profile fields a respondent fills in: `time` is collected by the server, so nothing is asked (ADR-016 D7). */
 export const askableProfileFields = (survey) => survey.profileFields.filter((f) => f.field !== 'time');
@@ -159,6 +159,18 @@ export function useSurveyAnswering({ surveyId, invitationId = null }) {
           await queryClient.invalidateQueries({ queryKey: surveyDefinitionKey(surveyId) });
           setReloaded(true);
           setStepIndex(0);
+        }
+        if (kind === SurveyProblem.INVALID) {
+          // The backend named the inputs (E16-T25 `field`): mark them and open the first screen that holds one.
+          const named = invalidFields(error);
+          const marked = {};
+          for (const questionKey of named.questions) marked[questionKey] = 'Câu trả lời chưa hợp lệ.';
+          for (const field of named.profile) marked[field] = 'Thông tin chưa hợp lệ.';
+          if (Object.keys(marked).length) {
+            setErrors(marked);
+            const target = steps.findIndex((s) => (s.kind === 'profile' ? named.profile.length > 0 : s.questions.some((q) => marked[q.key])));
+            if (target >= 0) setStepIndex(target);
+          }
         }
         setProblem(kind);
         return false;

@@ -18,7 +18,7 @@ const renderResultsLink = (item, label) => (
   </Link>
 );
 
-/** One answered survey's own answers (PROVISIONAL read by account, R28); a component, because it holds a hook. */
+/** One answered survey's own answers (read by account, R28); a component, because it holds a hook. */
 function OwnAnswersOf({ item }) {
   return <OwnAnswers own={useOwnResponse(item.surveyId)} name={item.name} />;
 }

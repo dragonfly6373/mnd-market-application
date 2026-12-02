@@ -135,3 +135,24 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
+
+// A booking line's slot and hold (src/components/Cart.jsx; E05-T03).
+.cart-line__booking {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.cart-line__hold {
+  color: var(--color-warning);
+  font-weight: var(--font-weight-medium);
+}
+
+.cart-line__reselect {
+  align-self: flex-start;
+  margin-block-start: var(--space-2);
+}

@@ -2,7 +2,7 @@
 // read after every change; "Đặt hàng" opens checkout (E02-T06, ADR-006 D1).
 import { stallPath, useCart, useCartLineActions, useStall } from '@mnd-market/shared-logic';
 import { CartView } from '@mnd-market/ui';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { usePageTitle } from '../app/use-page-title.js';
 
 export function CartPage() {
@@ -28,6 +28,11 @@ export function CartPage() {
 
 function CartLines({ cart }) {
   const actions = useCartLineActions(cart.entry);
+  const navigate = useNavigate();
+  // "Chọn lại giờ" (ADR-017 D5): release the held slot, then choose another on the stall's page; the line stays if the removal fails.
+  const reselect = async (line) => {
+    if (cart.stallId && (await actions.remove(line.id))) navigate(stallPath(cart.stallId));
+  };
   return (
     <>
       <CartView
@@ -37,6 +42,7 @@ function CartLines({ cart }) {
         onRetry={() => cart.refetch()}
         onQuantity={actions.setQuantity}
         onRemove={actions.remove}
+        onReselect={reselect}
         pendingLineId={actions.pendingLineId}
         actionError={actions.error}
       />

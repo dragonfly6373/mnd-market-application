@@ -174,11 +174,18 @@ const BY_REASON = new Map([
   ['invalidWindow', BookingProblem.PROGRAMMING],
 ]);
 
-/** The problem a failed booking call is, for the screen to word: the `reason` first, then the status; messages are never matched. */
-export function bookingProblem(error) {
+/** The booking problem a refusal names by its `reason`, or null: a refusal without a booking reason is not one (E05-T03). */
+export function bookingReasonProblem(error) {
   for (const entry of error?.errors ?? []) {
     if (entry.reason && BY_REASON.has(entry.reason)) return BY_REASON.get(entry.reason);
   }
+  return null;
+}
+
+/** The problem a failed booking call is, for the screen to word: the `reason` first, then the status; messages are never matched. */
+export function bookingProblem(error) {
+  const named = bookingReasonProblem(error);
+  if (named) return named;
   switch (error?.kind) {
     case ErrorKind.NETWORK: return BookingProblem.OFFLINE;
     case ErrorKind.UNAUTHORIZED:

@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ErrorKind } from '@mnd-market/api-client';
 import { useApiClient } from '../api/storefront-api.js';
+import { toLineBooking } from '../booking/booking.js';
 import { createQueryKeys } from '../query/query-keys.js';
 import { needsStallSwitchConfirmation, useCartStore } from '../stores/cart-store.js';
 import { SessionStatus, useSessionStore } from '../stores/session-store.js';
@@ -62,6 +63,8 @@ export function toCart(raw) {
         imageUrl: /^https:\/\//.test(text(i.thumbnail)) ? text(i.thumbnail) : null,
         quantity: quantity(i.quantity),
         unitPrice: (i.currencyCode ?? raw.currencyCode) === 'VND' ? vnd(i.unitPrice) : null,
+        // PROVISIONAL (R31, backend E07-T25 not built): the slot and hold expiry of a booking line, else null.
+        booking: toLineBooking(i.booking),
       };
     });
   const totals = raw.totals && typeof raw.totals === 'object' ? raw.totals : {};
@@ -81,6 +84,7 @@ export function toCart(raw) {
     customerId: text(raw.customerId) || null,
     completed: raw.completedAt != null,
     items,
+    hasBooking: items.some((i) => i.booking !== null),
     lineCount: items.reduce((sum, i) => sum + i.quantity, 0),
     totals: {
       subtotal: isVnd ? vnd(totals.merchandiseSubtotal) : null,
@@ -269,13 +273,16 @@ export function useCartLineActions(entry) {
   const [pendingLineId, setPending] = useState(null);
   const [error, setError] = useState(null);
 
+  /** Runs one line action; resolves to whether it succeeded (the cart is read again either way). */
   const run = async (lineItemId, action) => {
     setError(null);
     setPending(lineItemId);
     try {
       await action();
+      return true;
     } catch (reason) {
       setError(reason);
+      return false;
     } finally {
       setPending(null);
       await refreshCart(queryClient, entry.cartId);

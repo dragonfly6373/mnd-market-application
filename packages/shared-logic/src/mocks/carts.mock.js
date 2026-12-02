@@ -12,6 +12,7 @@
 // `403 VALIDATION_ERROR` `signInRequired`, and every cart `409` is `DOMAIN_CONFLICT` with its reason.
 // State lives in the closure of each createStorefrontMockFetch() call. Fictional data only.
 import { toMarketTime } from '../utils/time-slot.js';
+import { courtSlot } from './booking.mock.js';
 import { MOCK_STALLS, MOCK_VARIANTS, isOpen } from './listings.mock.js';
 
 const envelope = (data) => ({ data, meta: null, errors: [] });
@@ -22,6 +23,12 @@ const bearer = (headers) => /^Bearer \S+$/.test(headers.get('Authorization') ?? 
 const isId = (value) => typeof value === 'string' && value.trim() !== '';
 const fieldFailure = (fields) => ({ status: 400, body: { data: null, meta: null, errors: Object.entries(fields).map(([field, message]) => ({ code: 'VALIDATION', message, field })) } });
 const PAYMENT_METHODS = ['cod', 'vietqr_direct'];
+// PROVISIONAL (R30 parked, R31 and backend E07-T25 not built): one bookable variant, sold by `stl_mock_lunch`, held with
+// a `slotId` of `res_mock_court` (booking.mock.js). The read carries `booking {slotId, resourceId, startsAt, endsAt,
+// holdExpiresAt}` on its line (the shape of R31). The hold lasts 15 minutes from the add (backend ADR-075 D6).
+export const MOCK_BOOKING_VARIANT = { variantId: 'var_mock_court_hour', productId: 'p_mock_court', stallId: 'stl_mock_lunch', title: 'Sân cầu lông', variantTitle: '1 giờ', amount: 150000 };
+export const BOOKING_HOLD_MS = 15 * 60 * 1000;
+const variantOf = (id) => MOCK_VARIANTS.get(id) ?? (id === MOCK_BOOKING_VARIANT.variantId ? MOCK_BOOKING_VARIANT : undefined);
 // ADR-058 D2: block and unit at most 64 characters, no control characters; the note may hold line breaks.
 const ADDRESS_MAX = 64;
 const isControl = (ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f;
@@ -50,15 +57,16 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
   };
   const header = (c) => ({ id: c.id, customerId: c.customerId, storeId: c.storeId, regionId: c.regionId, salesChannelId: c.salesChannelId, currencyCode: 'VND', email: null, locale: 'vi', completedAt: c.completedAt });
   const totals = (c) => {
-    const subtotal = c.lines.reduce((sum, l) => sum + l.quantity * MOCK_VARIANTS.get(l.variantId).amount, 0);
+    const subtotal = c.lines.reduce((sum, l) => sum + l.quantity * variantOf(l.variantId).amount, 0);
     // ADR-058 D4: a stall cart's totals are complete once its fulfillment is set (no carrier quote needed).
     const incompleteReasons = c.lines.length === 0 ? ['empty_cart'] : c.fulfillment ? [] : ['fulfillment_missing'];
     return { cartId: c.id, currencyCode: 'VND', currencyPrecision: 0, merchandiseSubtotal: subtotal, merchandiseDiscount: 0, merchandiseTax: 0, shippingSubtotal: 0, shippingDiscount: 0, shippingTax: 0, creditTotal: 0, total: subtotal, totalsComplete: incompleteReasons.length === 0, incompleteReasons };
   };
   /** A line of the read (Cart SAD §14; ADR-056 D2): `title` is the variant title, else the product title. */
   const item = (l) => {
-    const v = MOCK_VARIANTS.get(l.variantId);
-    return { id: l.id, productId: v.productId, variantId: v.variantId, title: v.variantTitle ?? v.title, productTitle: v.title, variantTitle: v.variantTitle, thumbnail: null, quantity: l.quantity, unitPrice: v.amount, subtotal: l.quantity * v.amount, currencyCode: 'VND' };
+    const v = variantOf(l.variantId);
+    const booking = l.slot ? { slotId: l.slot.slotId, resourceId: 'res_mock_court', startsAt: l.slot.startsAt, endsAt: l.slot.endsAt, holdExpiresAt: l.slot.holdExpiresAt } : undefined;
+    return { id: l.id, productId: v.productId, variantId: v.variantId, title: v.variantTitle ?? v.title, productTitle: v.title, variantTitle: v.variantTitle, thumbnail: null, quantity: l.quantity, unitPrice: v.amount, subtotal: l.quantity * v.amount, currencyCode: 'VND', ...(booking ? { booking } : {}) };
   };
   /** A line mutation's answer, `CartLineItemResponse` (Cart SAD; E07-T05). */
   const line = (c, l) => {
@@ -173,16 +181,28 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
     'POST /carts/:cartId/line-items': withKey((request) => {
       const { cart, error } = access(request);
       if (error) return error;
-      const { variantId, quantity } = request.body ?? {};
-      const variant = MOCK_VARIANTS.get(variantId);
+      const { variantId, quantity, slotId } = request.body ?? {};
+      const variant = variantOf(variantId);
       if (!variant || !Number.isSafeInteger(quantity) || quantity < 1) return failure(400, 'VALIDATION', 'A known variantId and a positive quantity are required');
+      const bookable = variant === MOCK_BOOKING_VARIANT;
+      if (slotId && !bookable) return failure(400, 'VALIDATION', 'slotId is only for a bookable variant', 'slotOnOrdinaryVariant');
+      if (bookable && !slotId) return failure(400, 'VALIDATION', 'A bookable variant needs a slotId', 'slotRequired');
       const stall = MOCK_STALLS.find((s) => s.id === variant.stallId);
       if (stall.storeId !== cart.storeId) return failure(400, 'VALIDATION', 'The variant is not sold by this cart’s store');
       // PROVISIONAL: backend E07-T19's rule (Cart SAD §12).
       if (!isOpen(stall, toMarketTime(now()))) return failure(409, 'DOMAIN_CONFLICT', 'The stall is not taking orders now (closed)', 'stallNotOperating');
-      const existing = cart.lines.find((l) => l.variantId === variantId);
+      let slot;
+      if (bookable) {
+        // A guest cart cannot hold a slot (backend ADR-043): it could not merge at the claim.
+        if (cart.token) return failure(409, 'DOMAIN_CONFLICT', 'A guest cart cannot hold a booking line', 'bookingLineNotMergeable');
+        const found = courtSlot(slotId, now().getTime());
+        if (!found) return failure(404, 'NOT_FOUND', 'The slot was not found', 'slotNotFound');
+        if (found.remaining < quantity) return failure(409, 'DOMAIN_CONFLICT', 'The slot has no room for this quantity', 'slotFull');
+        slot = { slotId, remaining: found.remaining, startsAt: new Date(found.startsAt).toISOString().replace('.000Z', 'Z'), endsAt: new Date(found.endsAt).toISOString().replace('.000Z', 'Z'), holdExpiresAt: new Date(now().getTime() + BOOKING_HOLD_MS).toISOString().replace('.000Z', 'Z') };
+      }
+      const existing = cart.lines.find((l) => l.variantId === variantId && (l.slot?.slotId ?? null) === (slotId ?? null));
       if (existing) existing.quantity += quantity;
-      else cart.lines.push({ id: `li_mock_${cart.id.slice(10)}_${cart.lines.length + 1}_${variantId}`, variantId, quantity });
+      else cart.lines.push({ id: `li_mock_${cart.id.slice(10)}_${cart.lines.length + 1}_${variantId}`, variantId, quantity, ...(slot ? { slot } : {}) });
       return { body: envelope(line(cart, existing ?? cart.lines.at(-1))) };
     }),
     'PATCH /carts/:cartId/line-items/:lineItemId': withKey((request) => {
@@ -195,6 +215,11 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       // Backend E07-T19 (`CartStallRules.requireOperatingForLine`): an increase needs the stall to be taking orders.
       const stall = MOCK_STALLS.find((s) => s.storeId === cart.storeId);
       if (quantity > target.quantity && stall && !isOpen(stall, toMarketTime(now()))) return failure(409, 'DOMAIN_CONFLICT', 'The stall is not taking orders now (closed)', 'stallNotOperating');
+      if (target.slot) {
+        // The backend adjusts the hold; the slot's places and the hold's life bound a change (E17-T12 reasons).
+        if (now().getTime() >= Date.parse(target.slot.holdExpiresAt)) return failure(409, 'DOMAIN_CONFLICT', 'The hold has lapsed', 'holdLapsed');
+        if (quantity > target.slot.remaining) return failure(409, 'DOMAIN_CONFLICT', 'The slot has no room for this quantity', 'slotFull');
+      }
       target.quantity = quantity;
       return { body: envelope(line(cart, target)) };
     }),

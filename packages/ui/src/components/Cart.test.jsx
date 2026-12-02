@@ -98,3 +98,39 @@ describe('CartView (ADR-005 D3, D7)', () => {
     });
   });
 });
+
+// E05-T03 (ADR-017 D5; PROVISIONAL R31): a booking line shows its slot and hold, and "Chọn lại giờ".
+describe('CartView with a booking line (ADR-017 D5)', () => {
+  const slot = { slotId: 's1', resourceId: 'r1', startsAt: '2026-11-25T10:00:00Z', endsAt: '2026-11-25T11:00:00Z', holdExpiresAt: '2026-11-23T05:45:00Z' };
+  const BOOKING_CART = { ...CART, items: [{ id: 'b1', variantId: 'vb', productId: 'pb', title: 'Sân cầu lông', variantTitle: '1 giờ', imageUrl: null, quantity: 2, unitPrice: 150000, booking: slot }], totals: { subtotal: 300000, total: 300000, complete: true, incompleteReasons: [] } };
+
+  it('shows the day and the slot in market time, and "Giữ chỗ đến" when the hold expiry is known', async () => {
+    const { container } = render(<CartView cart={BOOKING_CART} onQuantity={vi.fn()} onRemove={vi.fn()} onReselect={vi.fn()} />);
+    const line = screen.getByRole('listitem');
+    // 10:00Z-11:00Z is 17:00-18:00 in Asia/Ho_Chi_Minh; the hold ends at 12:45.
+    expect(line.querySelector('.cart-line__booking').textContent).toMatch(/25\/11.*17:00–18:00.*Giữ chỗ đến 12:45/);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('shows no hold text without an expiry', () => {
+    render(<CartView cart={{ ...BOOKING_CART, items: [{ ...BOOKING_CART.items[0], booking: { ...slot, holdExpiresAt: null } }] }} onQuantity={vi.fn()} onRemove={vi.fn()} />);
+    expect(screen.queryByText(/Giữ chỗ đến/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Chọn lại giờ' })).toBeNull();
+  });
+
+  it('"Chọn lại giờ" hands the line over; an ordinary line has none', async () => {
+    const onReselect = vi.fn();
+    const user = userEvent.setup();
+    render(<CartView cart={{ ...BOOKING_CART, items: [...BOOKING_CART.items, CART.items[1]] }} onQuantity={vi.fn()} onRemove={vi.fn()} onReselect={onReselect} />);
+    await user.click(screen.getByRole('button', { name: 'Chọn lại giờ' }));
+    expect(onReselect).toHaveBeenCalledWith(expect.objectContaining({ id: 'b1' }));
+    expect(screen.getAllByRole('button', { name: 'Chọn lại giờ' })).toHaveLength(1);
+  });
+
+  it('words a booking refusal by its reason and leaves other conflicts to the generic copy', () => {
+    const refusal = (reason) => new ApiRequestError({ status: 409, kind: ErrorKind.CONFLICT, errors: [{ code: 'DOMAIN_CONFLICT', message: 'x', ...(reason ? { reason } : {}) }] });
+    expect(cartErrorCopy(refusal('slotFull')).description).toBe('Giờ này đã hết chỗ, vui lòng chọn giờ khác.');
+    expect(cartErrorCopy(refusal('holdLapsed')).description).toBe('Giữ chỗ đã hết hạn, vui lòng chọn lại giờ.');
+    expect(cartErrorCopy(refusal(null)).title).not.toBe('Chưa giữ được chỗ');
+  });
+});

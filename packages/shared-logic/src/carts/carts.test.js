@@ -178,7 +178,8 @@ describe('the built cart read (Cart SAD §14, backend E07-T21)', () => {
       paymentMethods: ['cod', 'vietqr_direct'],
       customerId: null,
       completed: false,
-      items: [{ id: 'li_1', productId: 'prod_31', variantId: 'var_31a', title: 'Cơm tấm sườn bì chả', variantTitle: 'Phần thường', imageUrl: 'https://…/com-tam.jpg', quantity: 2, unitPrice: 45000 }],
+      items: [{ id: 'li_1', productId: 'prod_31', variantId: 'var_31a', title: 'Cơm tấm sườn bì chả', variantTitle: 'Phần thường', imageUrl: 'https://…/com-tam.jpg', quantity: 2, unitPrice: 45000, booking: null }],
+      hasBooking: false,
       lineCount: 2,
       totals: { subtotal: 90000, total: 90000, complete: false, incompleteReasons: ['fulfillment_missing'] },
     });
@@ -227,5 +228,81 @@ describe('toCart (malformed input)', () => {
     expect(toCart({ id: 'c2', currencyCode: 'USD', totals: { total: 5 } }).totals.total).toBeNull();
     expect(toCart({ id: 'c3', completedAt: '2026-11-24T00:00:00Z' }).completed).toBe(true);
     expect(toCart(null)).toBeNull();
+  });
+});
+
+// E05-T03 (ADR-017 D4, D5; R31, backend E07-T25 not built): the booking line against the provisional cart mock.
+describe('a booking line in the cart (ADR-017 D5; PROVISIONAL R31)', () => {
+  const VARIANT = 'var_mock_court_hour';
+  const signedIn = async () => {
+    useSessionStore.getState().signIn('id-token-1');
+    useSessionStore.getState().setCustomerId('cus_1');
+    const view = client();
+    await openCart(view.apiClient, { stall: LUNCH_STALL, cluster: CLUSTER });
+    return { ...view, entry: useCartStore.getState().entryFor(LUNCH_STALL.id) };
+  };
+  const addSlot = (apiClient, entry, body) => apiClient.post(`/carts/${entry.cartId}/line-items`, body);
+
+  it('holds a slot: the read carries the slot and a hold 15 minutes from the add, and the unit price is the backend\'s', async () => {
+    const { apiClient, entry } = await signedIn();
+    await addSlot(apiClient, entry, { variantId: VARIANT, quantity: 2, slotId: 'slot_mock_0' });
+    const cart = await fetchCart(apiClient, entry);
+    expect(cart.hasBooking).toBe(true);
+    const [line] = cart.items;
+    expect(line).toMatchObject({ title: 'Sân cầu lông', variantTitle: '1 giờ', quantity: 2, unitPrice: 150000 });
+    expect(line.booking).toMatchObject({ slotId: 'slot_mock_0', resourceId: 'res_mock_court', holdExpiresAt: '2026-11-23T05:45:00Z' });
+    expect(Date.parse(line.booking.endsAt) - Date.parse(line.booking.startsAt)).toBe(3600000);
+    expect(cart.totals.total).toBe(300000);
+  });
+
+  it('an ordinary line has no booking, and a cart without booking lines has hasBooking false', async () => {
+    const { apiClient, entry } = await signedIn();
+    await addSlot(apiClient, entry, { variantId: 'var_mock_06_2', quantity: 1 });
+    const cart = await fetchCart(apiClient, entry);
+    expect(cart.items.every((i) => i.booking === null)).toBe(true);
+    expect(cart.hasBooking).toBe(false);
+  });
+
+  it('refuses by reason: a full slot, a slot on an ordinary variant, a missing slot, and a guest cart', async () => {
+    const { apiClient, entry } = await signedIn();
+    const reason = async (body) => (await addSlot(apiClient, entry, body).catch((error) => error)).errors?.[0]?.reason;
+    expect(await reason({ variantId: VARIANT, quantity: 1, slotId: 'slot_mock_1' })).toBe('slotFull');
+    expect(await reason({ variantId: VARIANT, quantity: 3, slotId: 'slot_mock_2' })).toBe('slotFull');
+    expect(await reason({ variantId: VARIANT, quantity: 1 })).toBe('slotRequired');
+    expect(await reason({ variantId: 'var_mock_06_2', quantity: 1, slotId: 'slot_mock_0' })).toBe('slotOnOrdinaryVariant');
+    expect(await reason({ variantId: VARIANT, quantity: 1, slotId: 'slot_missing' })).toBe('slotNotFound');
+    expect((await fetchCart(apiClient, entry)).items).toHaveLength(0);
+
+    const guest = client();
+    await openCart(guest.apiClient, { stall: MORNING_STALL, cluster: CLUSTER });
+    useSessionStore.setState(useSessionStore.getInitialState(), true);
+    useCartStore.getState().forgetCart(LUNCH_STALL.id);
+    const guestEntry = await openCart(guest.apiClient, { stall: LUNCH_STALL, cluster: CLUSTER });
+    const refused = await guest.apiClient.post(`/carts/${guestEntry.cartId}/line-items`, { variantId: VARIANT, quantity: 1, slotId: 'slot_mock_0' }, { headers: { 'X-Cart-Token': guestEntry.guestToken } }).catch((error) => error);
+    expect(refused.errors[0].reason).toBe('bookingLineNotMergeable');
+  });
+
+  it('a quantity above the slot\'s places is refused with slotFull and the line keeps its quantity; a lapsed hold with holdLapsed', async () => {
+    let clock = LUNCH;
+    useSessionStore.getState().signIn('id-token-1');
+    useSessionStore.getState().setCustomerId('cus_1');
+    const { apiClient } = client(() => clock);
+    const entry = await openCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER });
+    await addSlot(apiClient, entry, { variantId: VARIANT, quantity: 2, slotId: 'slot_mock_2' });
+    const lineId = (await fetchCart(apiClient, entry)).items[0].id;
+    const tooMany = await setLineQuantity(apiClient, entry, lineId, 3).catch((error) => error);
+    expect(tooMany.errors[0].reason).toBe('slotFull');
+    expect((await fetchCart(apiClient, entry)).items[0].quantity).toBe(2);
+    clock = new Date(LUNCH.getTime() + 16 * 60 * 1000);
+    const lapsed = await setLineQuantity(apiClient, entry, lineId, 1).catch((error) => error);
+    expect(lapsed.errors[0].reason).toBe('holdLapsed');
+  });
+
+  it('a malformed or missing booking is no booking; the hold expiry may be absent', () => {
+    const base = { id: 'c', currencyCode: 'VND', items: [{ id: 'l', variantId: 'v', title: 'T', quantity: 1, unitPrice: 1, currencyCode: 'VND' }] };
+    expect(toCart(base).items[0].booking).toBeNull();
+    const withBooking = (booking) => toCart({ ...base, items: [{ ...base.items[0], booking }] }).items[0].booking;
+    expect(withBooking({ slotId: 's', startsAt: 'soon', endsAt: 'later' })).toBeNull();
+    expect(withBooking({ slotId: 's', startsAt: '2026-11-25T10:00:00Z', endsAt: '2026-11-25T11:00:00Z' })).toMatchObject({ slotId: 's', holdExpiresAt: null });
   });
 });

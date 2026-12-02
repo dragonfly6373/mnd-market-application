@@ -32,6 +32,9 @@ function courtSlots(nowMs) {
   return slots;
 }
 
+/** One slot of `res_mock_court` by its ID at `nowMs`, or null: the cart mock holds slots with it (E05-T03). */
+export const courtSlot = (slotId, nowMs) => courtSlots(nowMs).find((s) => s.slotId === slotId) ?? null;
+
 const price = (slot) => ({ amount: slot.markdown ? 120000 : 150000, currencyCode: 'VND', source: slot.markdown ? 'MARKDOWN' : 'BASE', discountBp: slot.markdown ? 2000 : null, nextChangeAt: null });
 
 function bookings(nowMs) {

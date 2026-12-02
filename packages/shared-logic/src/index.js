@@ -249,6 +249,7 @@ export {
   availabilityWindow,
   bookingKeys,
   bookingProblem,
+  bookingReasonProblem,
   bookingProblemText,
   bookingStatusLabel,
   fetchAvailability,

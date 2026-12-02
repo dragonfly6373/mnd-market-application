@@ -1,4 +1,4 @@
-import { createQueryClient, createStorefrontApiClient, toClusterSummary, useCartStore, useClusterStore, useSessionStore } from '@mnd-market/shared-logic';
+import { createQueryClient, createStorefrontApiClient, openCart, toClusterSummary, useCartStore, useClusterStore, useSessionStore } from '@mnd-market/shared-logic';
 import { MOCK_CLUSTERS, createStorefrontMockFetch } from '@mnd-market/shared-logic/mocks';
 import { axeViolations } from '@mnd-market/ui/testing';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -143,5 +143,60 @@ describe('buyer-web cart (ADR-005)', () => {
     expect(calls().filter((c) => c.url.endsWith('/claim'))).toEqual([{ url: `/api/carts/${guest.cartId}/claim`, method: 'POST', body: { customerId: 'cus_1' }, token: guest.guestToken }]);
     // The claimed cart is read with the session, without the token.
     expect(calls().filter((c) => c.url === `/api/carts/${guest.cartId}`).at(-1).token).toBeNull();
+  });
+});
+
+// E05-T03 (ADR-017 D5; PROVISIONAL R31 on the cart mock): a held slot on the cart page, "Chọn lại giờ", and a refused change.
+describe('buyer-web cart with a held slot (E05-T03)', () => {
+  async function holdSlot(mock, quantity = 2, slotId = 'slot_mock_2') {
+    useSessionStore.getState().signIn('id-token-1');
+    useSessionStore.getState().setCustomerId('cus_1');
+    const seed = createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl: mock });
+    const entry = await openCart(seed, { stall: { id: 'stl_mock_lunch', storeId: 'st_mock_lunch' }, cluster: { salesChannelId: 'sc_mock_ehome3', regionId: 'reg_mock_vn' } });
+    await seed.post(`/carts/${entry.cartId}/line-items`, { variantId: 'var_mock_court_hour', quantity, slotId });
+  }
+  function open(mock) {
+    const router = createMemoryRouter(routes, { initialEntries: ['/cart'] });
+    render(<App router={router} queryClient={createQueryClient({ queries: { retryDelay: 0 } })} apiClient={createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl: mock })} />);
+    return router;
+  }
+
+  it('shows the slot, the hold expiry and the backend total', async () => {
+    vi.setSystemTime(new Date('2026-11-23T12:30:00+07:00'));
+    useSessionStore.setState(useSessionStore.getInitialState(), true);
+    const mock = createStorefrontMockFetch();
+    await holdSlot(mock);
+    open(mock);
+    const list = await screen.findByRole('list', { name: 'Món trong giỏ' });
+    expect(within(list).getByRole('heading', { level: 3 }).textContent).toBe('Sân cầu lông');
+    expect(list.querySelector('.cart-line__booking').textContent).toMatch(/17:00–18:00|\d{2}:\d{2}–\d{2}:\d{2}/);
+    expect(list.querySelector('.cart-line__hold').textContent).toBe('Giữ chỗ đến 12:45');
+    expect(screen.getByText('Tổng cộng').nextSibling.textContent).toBe(`300.000${NBSP}₫`);
+  });
+
+  it('a quantity above the slot is refused with the booking words and the line is kept', async () => {
+    const user = userEvent.setup();
+    vi.setSystemTime(new Date('2026-11-23T12:30:00+07:00'));
+    useSessionStore.setState(useSessionStore.getInitialState(), true);
+    const mock = createStorefrontMockFetch();
+    await holdSlot(mock);
+    open(mock);
+    await user.click(await screen.findByRole('button', { name: 'Tăng số lượng Sân cầu lông (1 giờ)' }));
+    expect(await screen.findByText('Giờ này đã hết chỗ, vui lòng chọn giờ khác.')).toBeTruthy();
+    expect(document.querySelector('.stepper__value').textContent).toBe('2');
+  });
+
+  it('"Chọn lại giờ" releases the hold and opens the stall page', async () => {
+    const user = userEvent.setup();
+    vi.setSystemTime(new Date('2026-11-23T12:30:00+07:00'));
+    useSessionStore.setState(useSessionStore.getInitialState(), true);
+    const mock = createStorefrontMockFetch();
+    await holdSlot(mock);
+    const router = open(mock);
+    await user.click(await screen.findByRole('button', { name: 'Chọn lại giờ' }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/stalls\/stl_mock_lunch$/));
+    const entry = useCartStore.getState().entryFor('stl_mock_lunch');
+    const after = await createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl: mock }).get(`/carts/${entry.cartId}`, { headers: { Authorization: 'Bearer id-token-1' } });
+    expect(after.data.items).toHaveLength(0);
   });
 });

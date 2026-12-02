@@ -6,6 +6,7 @@ import {
   BookingProblem,
   availabilityWindow,
   bookingProblem,
+  bookingReasonProblem,
   bookingProblemText,
   bookingStatusLabel,
   fetchAvailability,
@@ -166,5 +167,16 @@ describe('the built booking routes (mock)', () => {
   it('needs a person for my bookings', async () => {
     const error = await failureOf(fetchMyBookingsPage(client({ signedIn: false })));
     expect([ErrorKind.UNAUTHORIZED, ErrorKind.FORBIDDEN]).toContain(error.kind);
+  });
+});
+
+describe('bookingReasonProblem (E05-T03)', () => {
+  const error = (status, kind, reason) => ({ kind, status, errors: [{ code: 'X', message: 'x', ...(reason ? { reason } : {}) }] });
+  it('names a problem only from a booking reason, never from the status', () => {
+    expect(bookingReasonProblem(error(409, ErrorKind.CONFLICT, 'slotFull'))).toBe(BookingProblem.SLOT_FULL);
+    expect(bookingReasonProblem(error(409, ErrorKind.CONFLICT, 'holdLapsed'))).toBe(BookingProblem.HOLD_LAPSED);
+    expect(bookingReasonProblem(error(409, ErrorKind.CONFLICT, 'stallNotOperating'))).toBeNull();
+    expect(bookingReasonProblem(error(409, ErrorKind.CONFLICT))).toBeNull();
+    expect(bookingProblem(error(409, ErrorKind.CONFLICT))).toBe(BookingProblem.SLOT_FULL);
   });
 });

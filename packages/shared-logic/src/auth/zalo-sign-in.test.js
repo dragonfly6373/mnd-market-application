@@ -143,6 +143,12 @@ describe('signInWithZalo (ADR-012 D2, D3, D5)', () => {
     expect(useSessionStore.getState().status).toBe(SessionStatus.ANONYMOUS);
   });
 
+  it('a 400 without the invalidPhoneToken reason is a plain failure, not a phone refusal (backend ADR-070)', async () => {
+    const fetchImpl = async () => new Response(JSON.stringify({ data: null, meta: null, errors: [{ code: 'VALIDATION_ERROR', message: 'Some other field is wrong' }] }), { status: 400, headers: { 'Content-Type': 'application/json' } });
+    const apiClient = createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl });
+    expect(await signInWithZalo(apiClient, zalo())).toMatchObject({ ok: false, problem: SignInProblem.FAILED });
+  });
+
   it('an invalid phone token: nothing kept; the buyer can continue without the phone', async () => {
     const { apiClient, calls } = client();
     expect(await signInWithZalo(apiClient, zalo({ phoneToken: 'pht_invalid' }))).toEqual({ ok: false, problem: SignInProblem.PHONE_INVALID });

@@ -32,14 +32,13 @@ export const forgetZaloDevice = () => safeJsonStorage.removeItem(ZALO_DEVICE_KEY
 
 /** One exchange → `{ data }`, or `{ problem }` for a refusal the buyer is told about. */
 async function exchange(apiClient, body) {
-  const sentPhone = nonEmpty(body.phoneToken);
   try {
     const { data } = await apiClient.post(ROUTE, body);
     return { data };
   } catch (error) {
-    // The built route sends `400 VALIDATION_ERROR` with the message `invalidPhoneToken` (IAM SAD §16 writes it as a
-    // code, our R23), so a `400` after a phone token was sent is the phone token's refusal; the code is accepted too.
-    if (error?.hasCode?.('invalidPhoneToken') || (sentPhone && error?.status === 400)) return { problem: { ok: false, problem: SignInProblem.PHONE_INVALID } };
+    // The built route sends `400 VALIDATION_ERROR` with the additive `reason: invalidPhoneToken` (backend ADR-070, our
+    // R23); `hasReason` reads it. Any other `400` is a plain failure.
+    if (error?.hasReason?.('invalidPhoneToken')) return { problem: { ok: false, problem: SignInProblem.PHONE_INVALID } };
     if (error?.status === 503) return { problem: { ok: false, problem: SignInProblem.ZALO_UNAVAILABLE, error } };
     if (refused(error)) return { problem: { ok: false, problem: SignInProblem.ACCOUNT_REFUSED } };
     return { problem: { ok: false, problem: SignInProblem.FAILED, error } };

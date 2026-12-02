@@ -9,7 +9,7 @@
 //
 // Stand-in tokens: the Zalo access token names the Zalo user (`zat_<user>`); `zat_expired` is refused (`401`),
 // `zat_unreachable` gives `503` (Zalo down), `zat_mfa` an identity with TOTP. A phone token is
-// `pht_<9 digits>` for the fictional number +84<digits>; `pht_invalid` gives `400 VALIDATION_ERROR` with the message `invalidPhoneToken`, as the built route does.
+// `pht_<9 digits>` for the fictional number +84<digits>; `pht_invalid` gives `400 VALIDATION_ERROR` with the message and `reason` `invalidPhoneToken` (backend ADR-070).
 // `MOCK_TAKEN_PHONE_TOKEN` is the phone of another identity (the buyer's Google account), so it yields
 // `accountLinkAvailable`.
 //
@@ -22,7 +22,7 @@
 //   already has a Zalo identity (`409`); a phone nobody holds is `409` "No account holds this phone".
 
 const envelope = (data) => ({ data, meta: null, errors: [] });
-const failure = (status, code, message) => ({ status, body: { data: null, meta: null, errors: [{ code, message }] } });
+const failure = (status, code, message, reason) => ({ status, body: { data: null, meta: null, errors: [{ code, message, ...(reason ? { reason } : {}) }] } });
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 const bearerOf = (headers) => /^Bearer (\S+)$/.exec(headers.get('Authorization') ?? '')?.[1] ?? null;
 
@@ -81,7 +81,7 @@ export function authRoutes() {
       let phone = null;
       if (body.phoneToken !== undefined && body.phoneToken !== null) {
         const digits = /^pht_(\d{9})$/.exec(String(body.phoneToken))?.[1];
-        if (!digits) return failure(400, 'VALIDATION_ERROR', 'invalidPhoneToken');
+        if (!digits) return failure(400, 'VALIDATION_ERROR', 'invalidPhoneToken', 'invalidPhoneToken');
         phone = `+84${digits}`;
       }
       if (identity.mfa) return { body: envelope({ state: 'MFA_PENDING', challengeToken: next('mfa_mock') }) };

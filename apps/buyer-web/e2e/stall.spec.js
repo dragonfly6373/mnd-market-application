@@ -36,7 +36,8 @@ test('from a listing to the stall page: profile and menu, without sideways scrol
   // ADR-008 D2 (E02-T17): the stall's delivery note; this stall has no seating.
   await expect(page.locator('.stall-header__note')).toHaveText('Ghi chú giao hàng: Giao đến sảnh block, nhận đơn từ 2 phần.');
   await expect(page.getByText(/Có chỗ ngồi tại quầy/)).toHaveCount(0);
-  await expect.poll(() => titles(page)).toHaveLength(5);
+  // Five dishes and the bookable court (E05-T02, ADR-019; listed on this stall's own page only).
+  await expect.poll(() => titles(page)).toHaveLength(6);
   await expect(page).toHaveTitle('Cơm Nhà Lan · MND Market');
   const stallListings = () => testInfo.api.filter((c) => c.path.includes('stallId=')).map((c) => new URL(c.path, 'http://x').searchParams);
   await expect.poll(() => stallListings().map((p) => [p.get('stallId'), p.get('at')])).toEqual([['stl_mock_lunch', '12:30']]);

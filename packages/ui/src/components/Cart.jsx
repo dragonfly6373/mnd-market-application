@@ -30,13 +30,16 @@ export function cartErrorCopy(error) {
 
 /**
  * The add control on a stall's listing card (ADR-005 D4): one button for a single variant, or a variant
- * choice and the button. Nothing when the product has no orderable variant.
+ * choice and the button. Nothing when the product has no orderable variant. A variant in `bookable` (a Map of variant ID
+ * to booking facts, from the booking lookup, ADR-019 D1, D4) shows "Chọn giờ" and calls `onPickSlot(variantId)` instead of
+ * `onAdd`: a bookable variant is never added without a slot (ADR-017 D2).
  */
-export function AddToCart({ listing, onAdd, disabled = false, pending = false }) {
+export function AddToCart({ listing, onAdd, onPickSlot = () => {}, bookable = null, disabled = false, pending = false }) {
   const selectId = useId();
   const [variantId, setVariantId] = useState(listing.variants[0]?.id ?? '');
   if (listing.variants.length === 0) return null;
-  const label = pending ? 'Đang thêm…' : 'Thêm';
+  const picksSlot = Boolean(bookable?.has(variantId));
+  const label = pending ? 'Đang thêm…' : picksSlot ? 'Chọn giờ' : 'Thêm';
   return (
     <div className="add-to-cart">
       {listing.variants.length > 1 && (
@@ -56,11 +59,11 @@ export function AddToCart({ listing, onAdd, disabled = false, pending = false })
       <button
         type="button"
         className="button button--primary add-to-cart__button"
-        aria-label={`Thêm ${listing.title} vào giỏ`}
-        onClick={() => onAdd(variantId)}
+        aria-label={picksSlot ? `Chọn giờ ${listing.title}` : `Thêm ${listing.title} vào giỏ`}
+        onClick={() => (picksSlot ? onPickSlot(variantId) : onAdd(variantId))}
         disabled={disabled || pending}
       >
-        <Icon name={pending ? 'loading' : 'plus'} className={pending ? 'mdi-spin' : undefined} />
+        <Icon name={pending ? 'loading' : picksSlot ? 'calendar-clock-outline' : 'plus'} className={pending ? 'mdi-spin' : undefined} />
         {label}
       </button>
     </div>

@@ -2,9 +2,9 @@
 // products. Zalo draws the top bar and its back button. "Liên hệ qua Zalo" opens a chat with the seller when
 // the stall has a Zalo contact, with no pre-filled message (ADR-003 D6; E02-T11); no phone is ever shown
 // (ADR-001 D9).
-import { SessionStatus, signInPath, useAddToCart, useClusterStore, useProductReviewsPanel, useSessionStore, useStallDetail, useStoreRating } from '@mnd-market/shared-logic';
-import { AddToCart, EmptyState, ErrorState, ListingResults, LoadingState, ProductReviews, RatingSummary, StallHeader, StallPhotos, ZaloContactButton, cartErrorCopy, stallSwitchConfirmOptions, useConfirm } from '@mnd-market/ui';
-import { useState } from 'react';
+import { SessionStatus, signInPath, useAddToCart, useClusterStore, useProductReviewsPanel, useSessionStore, useSlotAvailability, useSlotPicking, useStallDetail, useStoreRating, useVariantResources } from '@mnd-market/shared-logic';
+import { AddToCart, EmptyState, ErrorState, ListingResults, LoadingState, ProductReviews, RatingSummary, SlotPicker, StallHeader, StallPhotos, ZaloContactButton, cartErrorCopy, stallSwitchConfirmOptions, useConfirm } from '@mnd-market/ui';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useZalo } from '../app/zalo.js';
 
@@ -12,7 +12,7 @@ export function StallPage() {
   const { stallId } = useParams();
   const cluster = useClusterStore((state) => state.cluster);
   const { stall, products } = useStallDetail({ stallId, fallbackClusterId: cluster?.id ?? null });
-  const ordering = useStallOrdering({ stall: stall.data, cluster });
+  const ordering = useStallOrdering({ stall: stall.data, cluster, listings: products.listings });
   const zalo = useZalo();
   const zaloUserId = stall.data?.contact?.zaloUserId;
 
@@ -55,11 +55,12 @@ export function StallPage() {
 /**
  * Add to cart from this stall (ADR-005 D1, D4, D6, D8): disabled while the stall is not operating (the header
  * says why) or when it belongs to another cluster than the one selected; the stall-switch dialog first when
- * the current cart has another stall's lines; then a status line or the refusal.
+ * the current cart has another stall's lines; then a status line or the refusal. A bookable variant (known from the
+ * booking lookup, PROVISIONAL R35, ADR-019 D1, D4) shows "Chọn giờ" and opens the slot picker instead (E05-T02).
  */
-function useStallOrdering({ stall, cluster }) {
+function useStallOrdering({ stall, cluster, listings }) {
   const [confirm, dialog] = useConfirm();
-  const { add, pendingVariantId, error } = useAddToCart({ confirmSwitch: (names) => confirm(stallSwitchConfirmOptions(names)) });
+  const { add, pendingVariantId, error, clearError } = useAddToCart({ confirmSwitch: (names) => confirm(stallSwitchConfirmOptions(names)) });
   const [added, setAdded] = useState(null);
   const signedIn = useSessionStore((s) => s.status) === SessionStatus.SIGNED_IN;
   const otherCluster = Boolean(stall?.clusterId && cluster && stall.clusterId !== cluster.id);
@@ -70,13 +71,43 @@ function useStallOrdering({ stall, cluster }) {
     const result = await add({ stall, cluster, variantId });
     if (result.ok) setAdded(listing.title);
   };
+  // Which variants on screen are bookable: one call for the menu (ADR-019 D4). A failed lookup leaves every variant ordinary.
+  const lookup = useVariantResources({ variantIds: (listings ?? []).flatMap((l) => l.variants.map((v) => v.id)), channelId: cluster?.salesChannelId ?? null });
+  useEffect(() => {
+    if (lookup.error) console.warn('The booking lookup failed: every variant is shown as an ordinary one');
+  }, [lookup.error]);
+  const picker = useSlotPicking({ stall, cluster, add, clearError, onHeld: (listing) => setAdded(listing.title) });
+  const picking = picker.picking;
+  const useSlotsFor = (days) => useSlotAvailability({ resourceId: picking?.booking?.resourceId ?? null, cluster, days });
   const failure = error ? cartErrorCopy(error) : null;
   return {
-    dialog,
+    dialog: (
+      <>
+        {dialog}
+        {picking && (
+          <SlotPicker
+            dish={picking.listing.title}
+            variantTitle={picking.listing.variants.find((v) => v.id === picking.variantId)?.title ?? ''}
+            durationMinutes={picking.booking?.durationMinutes ?? null}
+            useSlots={useSlotsFor}
+            signedIn={signedIn}
+            signIn={
+              <Link className="button button--primary" to={signInPath(`/stalls/${encodeURIComponent(stall?.id ?? '')}`)}>
+                Đăng nhập để giữ chỗ
+              </Link>
+            }
+            busy={picker.busy}
+            problem={picker.problem}
+            onConfirm={picker.confirm}
+            onCancel={picker.close}
+          />
+        )}
+      </>
+    ),
     // ADR-015 D7, D8: the review panel opens on tap under each card; a signed-out buyer is asked to sign in to vote or report.
     renderAction: (listing) => (
       <>
-        <AddToCart listing={listing} disabled={!canOrder} pending={listing.variants.some((v) => v.id === pendingVariantId)} onAdd={(variantId) => onAdd(listing, variantId)} />
+        <AddToCart listing={listing} bookable={lookup.resources} onPickSlot={(variantId) => picker.open(listing, variantId, lookup.resources.get(variantId))} disabled={!canOrder} pending={listing.variants.some((v) => v.id === pendingVariantId)} onAdd={(variantId) => onAdd(listing, variantId)} />
         <ProductReviews
           productId={listing.id}
           usePanel={useProductReviewsPanel}

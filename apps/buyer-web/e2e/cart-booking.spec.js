@@ -3,8 +3,8 @@ import { axeViolations, horizontalOverflow, serveMockApi } from './checks.js';
 import { serveOidcIssuer } from './oidc-issuer.js';
 
 // A booking line in the cart (E05-T03, ADR-017 D5; the built R31 shape on the cart mock, backend E07-T25): the slot and the hold expiry, a
-// change the slot refuses, and "Chọn lại giờ". The picker (E05-T02) is blocked, so the line is added through the mock's
-// route in the page. The line needs a signed-in cart (a guest cart cannot hold a slot). Navigation stays inside the
+// change the slot refuses, and "Chọn lại giờ". The line is added through the mock's
+// route in the page (the picker has its own spec, slot-picker.spec.js). The line needs a signed-in cart (a guest cart cannot hold a slot). Navigation stays inside the
 // app after sign-in.
 const LUNCH = new Date('2026-11-23T12:30:00+07:00');
 const EHOME3 = { id: 'cl_mock_ehome3', name: 'Ehome 3', salesChannelId: 'sc_mock_ehome3', regionId: 'reg_mock_vn' };

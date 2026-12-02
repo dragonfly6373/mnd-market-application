@@ -31,6 +31,24 @@ describe('AddToCart (ADR-005 D4)', () => {
     expect(screen.getByRole('button', { name: 'Thêm Cơm tấm vào giỏ' }).disabled).toBe(true);
   });
 
+  it('shows "Chọn giờ" for a bookable variant and never adds it without a slot (ADR-017 D2, ADR-019 D4)', async () => {
+    const onAdd = vi.fn();
+    const onPickSlot = vi.fn();
+    const user = userEvent.setup();
+    const bookable = new Map([['v2', { resourceId: 'r1', kind: 'court', durationMinutes: 60 }]]);
+    const { container } = render(
+      <AddToCart listing={listing([{ id: 'v1', title: 'Phần thường', price: 45000 }, { id: 'v2', title: 'Giờ sân', price: 55000 }])} bookable={bookable} onAdd={onAdd} onPickSlot={onPickSlot} />,
+    );
+    // The first variant is ordinary: "Thêm" as before.
+    expect(screen.getByRole('button', { name: 'Thêm Cơm tấm vào giỏ' }).textContent).toBe('Thêm');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Chọn loại Cơm tấm' }), 'v2');
+    expect(screen.queryByRole('button', { name: 'Thêm Cơm tấm vào giỏ' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Chọn giờ Cơm tấm' }));
+    expect(onPickSlot).toHaveBeenCalledWith('v2');
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
   it('asks which variant when there are several, and shows nothing without one', async () => {
     const onAdd = vi.fn();
     const user = userEvent.setup();

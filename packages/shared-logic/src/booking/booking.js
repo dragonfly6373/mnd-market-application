@@ -13,9 +13,12 @@
 // `bookingLineNotMergeable`, `slotRequired`, `slotOnOrdinaryVariant`, `bookingStoreMismatch`. Messages are never matched.
 // Built (backend E07-T25, ADR-075 D6): `booking {slotId, resourceId, startsAt, endsAt, holdExpiresAt}` on a cart line,
 // `booking: null` on any other; `holdExpiresAt` is the stored expiry, so a released or lapsed hold still returns its facts
-// and there is no `status` key (compare it with the clock: isHoldLapsed). PROVISIONAL, no built route yet:
-// `booking {resourceId, kind, durationMinutes}` on a listing variant (R30, parked for a user decision). The client never sends a price (ADR-001 D5) and stores no slot or hold (ADR-017 D11).
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+// and there is no `status` key (compare it with the clock: isHoldLapsed).
+// PROVISIONAL, no built route yet (R35, user decision 2026-12-02, ADR-019 D1, D3, D4): the booking-owned batch lookup
+// `GET /booking/variants/resources?variantIds=a,b&channelId=` → `data: [{variantId, resourceId, kind, durationMinutes}]`, a
+// non-bookable variant ABSENT; a publishable key, no sign-in. The backend owns the final route and may answer differently. The client never sends a price (ADR-001 D5) and stores no slot or hold (ADR-017 D11).
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useState } from 'react';
 import { ErrorKind } from '@mnd-market/api-client';
 import { useApiClient } from '../api/storefront-api.js';
 import { createQueryKeys } from '../query/query-keys.js';
@@ -25,8 +28,17 @@ import { MARKET_TIME_ZONE } from '../utils/time-slot.js';
 export const bookingKeys = createQueryKeys('booking');
 export const availabilityKey = ({ resourceId, channelId, regionId = null, from = null, to = null }) => [...bookingKeys.all, 'availability', resourceId, channelId, regionId, from, to];
 export const myBookingsKey = (status = null) => [...bookingKeys.all, 'mine', status];
+/** PROVISIONAL (R35): the lookup is keyed by the sorted variant IDs and the channel (ADR-019 D4). */
+export const variantResourcesKey = (variantIds, channelId = null) => [...bookingKeys.all, 'variant-resources', channelId, [...variantIds].sort()];
 
 export const MY_BOOKINGS_PAGE_SIZE = 20;
+/** PROVISIONAL (R35): the link between a variant and its resource changes rarely: fresh for a minute (the proposed `max-age`). */
+export const VARIANT_RESOURCES_STALE_MS = 60 * 1000;
+/** The proposed batch limit of the lookup (R35): at most 50 variant IDs per call. */
+export const VARIANT_LOOKUP_LIMIT = 50;
+/** The default and the longest availability window in days (ADR-017 D3; the backend allows at most 31). */
+export const DEFAULT_WINDOW_DAYS = 7;
+export const MAX_WINDOW_DAYS = 31;
 /** Slots change quickly: availability is fresh for 15 seconds (ADR-017 D11). */
 export const AVAILABILITY_STALE_MS = 15 * 1000;
 
@@ -95,7 +107,7 @@ export function toMyBooking(row) {
   };
 }
 
-/** The booking facts of a listing variant (PROVISIONAL, R30: `booking {resourceId, kind, durationMinutes}`), or null: an ordinary variant. */
+/** The booking facts of one lookup entry (PROVISIONAL, R35: `{resourceId, kind, durationMinutes}`), or null: an ordinary variant. */
 export function toVariantBooking(raw) {
   const resourceId = text(raw?.resourceId);
   if (!resourceId) return null;
@@ -274,4 +286,116 @@ export function useMyBookings({ status = null } = {}) {
   const seen = new Set();
   const bookings = (query.data?.pages ?? []).flatMap((p) => p.bookings).filter((b) => (seen.has(b.instanceId) ? false : seen.add(b.instanceId)));
   return { ...query, bookings };
+}
+
+// --- variant → resource lookup (PROVISIONAL, R35; ADR-019 D1, D3, D4) ------------------------------------------
+
+/**
+ * The lookup answer as `Map<variantId, { resourceId, kind, durationMinutes }>`. A variant absent from the answer is
+ * ordinary (R35 proposes absence, not `null`); an entry without a variant or resource ID is dropped, and the first
+ * entry of a variant wins.
+ */
+export function toVariantResources(raw) {
+  const resources = new Map();
+  for (const row of Array.isArray(raw) ? raw : []) {
+    const variantId = text(row?.variantId);
+    const booking = toVariantBooking(row);
+    if (variantId && booking && !resources.has(variantId)) resources.set(variantId, booking);
+  }
+  return resources;
+}
+
+/**
+ * Which of `variantIds` are bookable (PROVISIONAL, R35): one call for the variants on screen (at most 50, blanks and
+ * repeats dropped), with the cluster's `channelId` when known. Resolves to the map of `toVariantResources`.
+ */
+export async function fetchVariantResources(apiClient, { variantIds, channelId = null, signal }) {
+  const ids = [...new Set(variantIds.map(text).filter(Boolean))].slice(0, VARIANT_LOOKUP_LIMIT);
+  if (ids.length === 0) return new Map();
+  const query = { variantIds: ids.join(',') };
+  if (channelId) query.channelId = channelId;
+  const { data } = await apiClient.get('/booking/variants/resources', { query, signal });
+  return toVariantResources(data);
+}
+
+/**
+ * The bookable variants among `variantIds` (PROVISIONAL, R35): `{ resources, ... }` where `resources` is the map of
+ * `toVariantResources`, empty while loading and after a failure. A failed lookup never blocks the menu (ADR-019 D4):
+ * every variant stays ordinary and `error` is set for the page to warn once.
+ */
+export function useVariantResources({ variantIds, channelId = null }) {
+  const apiClient = useApiClient();
+  const ids = [...new Set(variantIds.map(text).filter(Boolean))].slice(0, VARIANT_LOOKUP_LIMIT);
+  const query = useQuery({
+    queryKey: variantResourcesKey(ids, channelId),
+    queryFn: ({ signal }) => fetchVariantResources(apiClient, { variantIds: ids, channelId, signal }),
+    enabled: ids.length > 0,
+    staleTime: VARIANT_RESOURCES_STALE_MS,
+    retry: 1,
+  });
+  return { ...query, resources: query.data ?? EMPTY_RESOURCES };
+}
+const EMPTY_RESOURCES = new Map();
+
+/**
+ * The availability of one resource for a cluster over the next `days` days from the moment the picker opened
+ * (ADR-017 D3, D11). `from` is fixed per mount, so the query key stays stable while the picker is open; a longer
+ * window ("Xem ngày khác") is a new key.
+ */
+export function useSlotAvailability({ resourceId, cluster, days = DEFAULT_WINDOW_DAYS }) {
+  const [openedAt] = useState(() => new Date());
+  const { from, to } = availabilityWindow(openedAt, days);
+  return useAvailability({ resourceId, channelId: cluster?.salesChannelId ?? null, regionId: cluster?.regionId ?? null, from, to });
+}
+
+/** The refusals after which the slots on screen are out of date: the picker reads the availability again (ADR-017 D9). */
+const REFETCH_AFTER = new Set([BookingProblem.SLOT_FULL, BookingProblem.SLOT_CLOSED, BookingProblem.NOT_FOUND, BookingProblem.HOLD_LAPSED]);
+
+/**
+ * The picker's state on a stall page (ADR-017 D4, D9): which listing variant is being booked, the hold (the cart add-line
+ * with `slotId`, through `add` of useAddToCart) and the refusal it got. A refused add keeps the picker open with the
+ * Vietnamese line for its `reason` and, for a slot refusal, reads the availability again. `onHeld(listing)` runs after a hold.
+ * @param {{ stall: object, cluster: object|null, add: Function, clearError?: () => void, onHeld?: (listing: object) => void }} options
+ */
+export function useSlotPicking({ stall, cluster, add, clearError = () => {}, onHeld = () => {} }) {
+  const queryClient = useQueryClient();
+  const [picking, setPicking] = useState(null);
+  const [problem, setProblem] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const open = useCallback(
+    (listing, variantId, booking) => {
+      clearError();
+      setProblem(null);
+      setPicking({ listing, variantId, booking });
+    },
+    [clearError],
+  );
+  const close = useCallback(() => {
+    setProblem(null);
+    setPicking(null);
+  }, []);
+  const confirm = useCallback(
+    async ({ slotId, quantity }) => {
+      setBusy(true);
+      setProblem(null);
+      try {
+        const result = await add({ stall, cluster, variantId: picking.variantId, quantity, slotId });
+        if (result.ok) {
+          setPicking(null);
+          onHeld(picking.listing);
+        } else if (!result.kept) {
+          // The refusal is worded in the picker, not as a page error.
+          clearError();
+          const refused = bookingProblem(result.error);
+          setProblem(bookingProblemText(refused));
+          if (REFETCH_AFTER.has(refused)) await queryClient.invalidateQueries({ queryKey: [...bookingKeys.all, 'availability'] });
+        }
+      } finally {
+        setBusy(false);
+      }
+    },
+    [add, stall, cluster, picking, clearError, onHeld, queryClient],
+  );
+  return { picking, open, close, confirm, busy, problem };
 }

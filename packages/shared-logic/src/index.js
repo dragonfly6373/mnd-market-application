@@ -242,6 +242,10 @@ export {
 } from './surveys/answering.js';
 export {
   AVAILABILITY_STALE_MS,
+  DEFAULT_WINDOW_DAYS,
+  MAX_WINDOW_DAYS,
+  VARIANT_LOOKUP_LIMIT,
+  VARIANT_RESOURCES_STALE_MS,
   BookingProblem,
   BookingStatus,
   MY_BOOKINGS_PAGE_SIZE,
@@ -254,6 +258,7 @@ export {
   bookingStatusLabel,
   fetchAvailability,
   fetchMyBookingsPage,
+  fetchVariantResources,
   groupSlotsByDay,
   isKnownBookingStatus,
   isHoldLapsed,
@@ -265,7 +270,12 @@ export {
   toLineBooking,
   toMyBooking,
   toVariantBooking,
+  toVariantResources,
   useAvailability,
   useMyBookings,
+  useSlotAvailability,
+  useSlotPicking,
+  useVariantResources,
+  variantResourcesKey,
 } from './booking/booking.js';
 export { describeAnswers, historyProblemText, useAnsweredHistory, useOwnResponse, useReceiptLookup, useSurveyResultsView } from './surveys/history.js';

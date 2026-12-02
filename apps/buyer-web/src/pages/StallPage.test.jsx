@@ -67,7 +67,7 @@ describe('buyer-web stall detail', () => {
     expect(screen.getByText('Đang bán')).toBeTruthy();
     // ADR-008 D1 (E02-T16): the stall is in the selected cluster, so its name needs no request.
     expect(within(screen.getByRole('list', { name: 'Cách nhận món' })).getByText('Giao trong Ehome 3')).toBeTruthy();
-    await waitFor(() => expect(titles()).toEqual(['Phở bò tái', 'Canh chua cá lóc', 'Cơm chiên dương châu', 'Cơm gà xối mỡ', 'Cơm tấm sườn bì chả']));
+    await waitFor(() => expect(titles()).toEqual(['Phở bò tái', 'Canh chua cá lóc', 'Cơm chiên dương châu', 'Cơm gà xối mỡ', 'Cơm tấm sườn bì chả', 'Sân cầu lông']));
     expect(document.title).toBe('Cơm Nhà Lan · MND Market');
 
     const stallListings = calls('/listings').filter((u) => u.searchParams.has('stallId'));

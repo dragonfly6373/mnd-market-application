@@ -79,6 +79,11 @@ for (const product of PRODUCTS) {
   product.variants = choices.map(([title, amount], i) => ({ id: `var_${product.productId.slice(2)}_${i + 1}`, title, price: { amount, currencyCode: 'VND' } }));
 }
 
+// The one bookable product (ADR-019): sold by `stl_mock_lunch` and listed ONLY when a stall page asks (`stallId`), so the
+// cluster-wide discovery counts of the other tests stay as they were. Its variant ID is MOCK_BOOKING_VARIANT's; the
+// storefront learns that it is bookable from the PROVISIONAL R35 lookup (booking.mock.js), never from this item.
+const BOOKABLE_PRODUCT = { productId: 'p_mock_court', stallId: 'stl_mock_lunch', title: 'Sân cầu lông', amount: 150000, categoryId: 'cat_mock_rice', createdOrder: -1, variants: [{ id: 'var_mock_court_hour', title: '1 giờ', price: { amount: 150000, currencyCode: 'VND' } }] };
+
 /** Every mock variant by ID, for the provisional cart mock: `{ variantId, productId, stallId, title, variantTitle, amount }`. */
 export const MOCK_VARIANTS = new Map(
   PRODUCTS.flatMap((p) => p.variants.map((v) => [v.id, { variantId: v.id, productId: p.productId, stallId: p.stallId, title: p.title, variantTitle: v.title, amount: v.price.amount }])),
@@ -122,7 +127,7 @@ export function listingRoutes({ clusters = [], categories = MOCK_CATEGORIES, now
       const categoryId = query.get('categoryId');
       const stallId = query.get('stallId');
       const stalls = new Map(STALLS.filter((s) => s.clusterId === params.clusterId && (!stallId || s.id === stallId)).map((s) => [s.id, s]));
-      const matching = PRODUCTS.filter((p) => stalls.has(p.stallId))
+      const matching = (stallId ? [...PRODUCTS, BOOKABLE_PRODUCT] : PRODUCTS).filter((p) => stalls.has(p.stallId))
         .filter((p) => !categoryId || p.categoryId === categoryId)
         .filter((p) => fulfillment === 'ALL' || stalls.get(p.stallId).modes.includes(fulfillment))
         .filter((p) => !q || fold(p.title).includes(q) || fold(stalls.get(p.stallId).name).includes(q))

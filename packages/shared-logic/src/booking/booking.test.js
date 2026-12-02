@@ -190,3 +190,51 @@ describe('bookingReasonProblem (E05-T03)', () => {
     expect(bookingProblem(error(409, ErrorKind.CONFLICT))).toBe(BookingProblem.SLOT_FULL);
   });
 });
+
+// R35 (PROVISIONAL, ADR-019): the booking-owned lookup from variants to resources, against its mock.
+import { fetchVariantResources, toVariantResources, variantResourcesKey } from './booking.js';
+
+describe('variant → resource lookup (PROVISIONAL R35)', () => {
+  it('reads one entry per bookable variant and drops malformed ones; the first entry of a variant wins', () => {
+    const map = toVariantResources([
+      { variantId: 'v1', resourceId: 'r1', kind: 'court', durationMinutes: 60 },
+      { variantId: 'v1', resourceId: 'r2', kind: 'court', durationMinutes: 30 },
+      { variantId: 'v2', resourceId: '', kind: 'court', durationMinutes: 60 },
+      { resourceId: 'r3' },
+      { variantId: 'v4', resourceId: 'r4', kind: null, durationMinutes: -5 },
+      null,
+    ]);
+    expect([...map.keys()]).toEqual(['v1', 'v4']);
+    expect(map.get('v1')).toEqual({ resourceId: 'r1', kind: 'court', durationMinutes: 60 });
+    expect(map.get('v4')).toEqual({ resourceId: 'r4', kind: null, durationMinutes: null });
+    expect(toVariantResources(undefined).size).toBe(0);
+  });
+
+  it('asks once for the variants of a menu: IDs deduplicated and joined, the channel sent, a variant absent from the answer is ordinary', async () => {
+    const apiClient = client({ signedIn: false });
+    const map = await fetchVariantResources(apiClient, { variantIds: ['var_01_1', 'var_mock_court_hour', 'var_01_1', ' '], channelId: 'sc_mock_ehome3' });
+    expect([...map.keys()]).toEqual(['var_mock_court_hour']);
+    expect(map.get('var_mock_court_hour')).toEqual({ resourceId: 'res_mock_court', kind: 'court', durationMinutes: 60 });
+  });
+
+  it('makes no call without a variant and sends at most 50 IDs', async () => {
+    const calls = [];
+    const apiClient = { get: async (path, options) => { calls.push({ path, options }); return { data: [] }; } };
+    expect((await fetchVariantResources(apiClient, { variantIds: [] })).size).toBe(0);
+    expect(calls).toHaveLength(0);
+    await fetchVariantResources(apiClient, { variantIds: Array.from({ length: 80 }, (_, i) => `v${i}`) });
+    expect(calls[0].path).toBe('/booking/variants/resources');
+    expect(calls[0].options.query.variantIds.split(',')).toHaveLength(50);
+    expect(calls[0].options.query.channelId).toBeUndefined();
+  });
+
+  it('keys the lookup by the sorted IDs and the channel', () => {
+    expect(variantResourcesKey(['b', 'a'], 'sc')).toEqual(variantResourcesKey(['a', 'b'], 'sc'));
+    expect(variantResourcesKey(['a'], 'sc')).not.toEqual(variantResourcesKey(['a'], 'other'));
+  });
+
+  it('the mock refuses a blank list with the reason invalidVariantIds', async () => {
+    const error = await failureOf(client({ signedIn: false }).get('/booking/variants/resources', { query: { variantIds: ' ' } }));
+    expect(error.errors[0]).toMatchObject({ code: 'VALIDATION_ERROR', reason: 'invalidVariantIds' });
+  });
+});

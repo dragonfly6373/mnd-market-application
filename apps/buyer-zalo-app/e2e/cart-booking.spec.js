@@ -4,7 +4,7 @@ import { axeViolations, horizontalOverflow, serveMockApi } from './checks.js';
 import { APP_ID, ORIGIN, serveMiniApp } from './zalo-host.js';
 
 // A booking line in the cart in the Mini App at 360 px (E05-T03, ADR-017 D5; the built R31 shape on the cart mock, backend E07-T25): the slot
-// and the hold expiry, a change the slot refuses, and "Chọn lại giờ". The picker (E05-T02) is blocked, so the line is
+// and the hold expiry, a change the slot refuses, and "Chọn lại giờ". The picker has its own spec (slot-picker.spec.js), so the line is
 // added through the mock's route in the page.
 const BASE = `${ORIGIN}/zapps/${APP_ID}`;
 const LUNCH = new Date('2026-11-23T12:30:00+07:00');

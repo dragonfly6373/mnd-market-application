@@ -7,8 +7,11 @@
 //   two participants) and `res_mock_empty` (no slot).
 // - `GET /booking/me/bookings`: a person; newest slot first, `status` filter (`400 invalidStatus`), paging with
 //   `limit` at most 50 (`400 invalidPaging`); rows carry `title` and `storeId` (E17-T13).
-// Nothing here is provisional except what is NOT mocked: R30 (`booking` on listing variants); the cart line's
-// `booking` (R31, E07-T25) is built and mocked in carts.mock.js.
+// - PROVISIONAL (R35, user decision 2026-12-02, ADR-019): `GET /booking/variants/resources?variantIds=a,b&channelId=` is the
+//   route the storefront PROPOSED; it is not built. A key or a person; `variantIds` 1 to 50 (`400 invalidVariantIds`);
+//   one entry per bookable variant `{variantId, resourceId, kind, durationMinutes}`, an ordinary or unknown variant is ABSENT.
+//   The one bookable variant is MOCK_BOOKING_VARIANT, listed on the stall page of `stl_mock_lunch` (listings.mock.js).
+// The cart line's `booking` (R31, E07-T25) is built and mocked in carts.mock.js.
 const envelope = (data, meta = null) => ({ data, meta, errors: [] });
 const failure = (status, code, message, reason = null) => ({ status, body: { data: null, meta: null, errors: [{ code, message, ...(reason ? { reason } : {}) }] } });
 const bearer = (headers) => /^Bearer \S+$/.test(headers.get('Authorization') ?? '');
@@ -36,7 +39,7 @@ function courtSlots(nowMs) {
 export const courtSlot = (slotId, nowMs) => courtSlots(nowMs).find((s) => s.slotId === slotId) ?? null;
 
 /**
- * PROVISIONAL (R30 parked): the one bookable variant of the mocks, sold by `stl_mock_lunch`
+ * The one bookable variant of the mocks (its lookup entry is PROVISIONAL, R35), sold by `stl_mock_lunch`
  * and held with a `slotId` of `res_mock_court`. The cart mock holds it (E05-T03), the order mock lists it (E05-T04).
  */
 export const MOCK_BOOKING_VARIANT = { variantId: 'var_mock_court_hour', productId: 'p_mock_court', stallId: 'stl_mock_lunch', title: 'Sân cầu lông', variantTitle: '1 giờ', amount: 150000 };
@@ -71,6 +74,13 @@ export function bookingRoutes({ now } = {}) {
       return {
         body: envelope(open.map((s) => ({ slotId: s.slotId, startsAt: iso(s.startsAt), endsAt: iso(s.endsAt), remaining: s.remaining, minParticipants: s.minParticipants, price: query.get('regionId') ? price(s) : null }))),
       };
+    },
+    // PROVISIONAL (R35): the lookup as the storefront proposed it; the backend owns the final shape.
+    'GET /booking/variants/resources': ({ query, headers }) => {
+      if (!bearer(headers) && !headers.get('X-API-Key')) return failure(401, 'UNAUTHORIZED', 'A key is required');
+      const ids = [...new Set((query.get('variantIds') ?? '').split(',').map((id) => id.trim()).filter(Boolean))];
+      if (ids.length === 0 || ids.length > 50) return failure(400, 'VALIDATION_ERROR', 'variantIds must hold 1 to 50 IDs', 'invalidVariantIds');
+      return { body: envelope(ids.filter((id) => id === MOCK_BOOKING_VARIANT.variantId).map((variantId) => ({ variantId, resourceId: 'res_mock_court', kind: 'court', durationMinutes: 60 }))) };
     },
     'GET /booking/me/bookings': ({ query, headers }) => {
       if (!bearer(headers)) return failure(headers.get('X-API-Key') ? 403 : 401, 'FORBIDDEN', 'A signed-in buyer is required');

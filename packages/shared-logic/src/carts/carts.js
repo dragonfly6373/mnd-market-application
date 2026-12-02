@@ -152,8 +152,10 @@ export async function openCart(apiClient, { stall, cluster }) {
 }
 
 /** Adds a variant to the stall's cart; a cart this client lost is forgotten and replaced once. */
-export async function addToStallCart(apiClient, { stall, cluster, variantId, quantity = 1 }) {
-  const addLine = (entry) => apiClient.post(`${cartPath(entry.cartId)}/line-items`, { variantId, quantity }, { headers: tokenHeaders(entry) });
+export async function addToStallCart(apiClient, { stall, cluster, variantId, quantity = 1, slotId = null }) {
+  // A booking line is the hold of a slot (ADR-017 D4): `slotId` goes only with a bookable variant, and never a price (ADR-001 D5).
+  const body = slotId ? { variantId, quantity, slotId } : { variantId, quantity };
+  const addLine = (entry) => apiClient.post(`${cartPath(entry.cartId)}/line-items`, body, { headers: tokenHeaders(entry) });
   let entry = await openCart(apiClient, { stall, cluster });
   try {
     await addLine(entry);
@@ -231,7 +233,7 @@ export function useAddToCart({ confirmSwitch }) {
   const [error, setError] = useState(null);
 
   const add = useCallback(
-    async ({ stall, cluster, variantId }) => {
+    async ({ stall, cluster, variantId, quantity = 1, slotId = null }) => {
       setError(null);
       setPending(variantId);
       try {
@@ -250,7 +252,7 @@ export function useAddToCart({ confirmSwitch }) {
             useCartStore.getState().startNewCart(stall.id);
           }
         }
-        const entry = await addToStallCart(apiClient, { stall, cluster, variantId });
+        const entry = await addToStallCart(apiClient, { stall, cluster, variantId, quantity, slotId });
         await refreshCart(queryClient, entry.cartId);
         return { ok: true };
       } catch (reason) {

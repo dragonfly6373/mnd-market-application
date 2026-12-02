@@ -8,8 +8,9 @@
 - [ADR-016](../adr/016-post-delivery-surveys-client.md)
 - [Plan](../plans/buyer-feedback-booking-plan.md) §4
 - [Storefront SAD](../specs/02-1_SAD_Storefront.md) §4 J10, §9
-- Backend: [Feedback SAD §11, §12](040)
-- Requests: 041
+- Backend: [Feedback SAD §11, §12](../backend-api/specs/02-11_SAD_Feedback_Management.md)
+- Requests: R28, R29 accepted by backend ADR-075, not built ([ADR-018](../adr/018-backend-answers-2026-12-02.md)); see [README](README.md)
+
 
 ## Prerequisites and Boundaries
 - Prerequisite: Epic 02 phase B tasks approved (sign-in, orders, cart, checkout).

@@ -8,8 +8,9 @@
 - [ADR-017](../adr/017-booking-client.md)
 - [Plan](../plans/buyer-feedback-booking-plan.md) §5
 - [Storefront SAD](../specs/02-1_SAD_Storefront.md) §4 J11, §9
-- Backend: [Booking SAD §8, §14](050)
-- Requests: 051
+- Backend: [Booking SAD §8, §14](../backend-api/specs/02-12_SAD_Booking_Management.md)
+- Requests: R30 parked for a user decision, R31–R33 accepted, not built (backend ADR-075; [ADR-018](../adr/018-backend-answers-2026-12-02.md)); see [README](README.md)
+
 
 ## Prerequisites and Boundaries
 - Prerequisite: Epic 02 phase B tasks approved (sign-in, orders, cart, checkout).

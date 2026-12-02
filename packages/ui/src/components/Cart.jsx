@@ -1,7 +1,7 @@
 // Cart building blocks (Storefront SAD §4 J4, §6; ADR-001 D5, D6; ADR-005). Presentational: the apps own the
 // queries and mutations (shared-logic useCart, useAddToCart, useCartLineActions) and pass values and
 // callbacks in. Every amount comes from the latest backend read; nothing here adds prices up.
-import { MARKET_TIME_ZONE, bookingProblemText, bookingReasonProblem, formatVnd, isStallNotOperating } from '@mnd-market/shared-logic';
+import { MARKET_TIME_ZONE, bookingProblemText, bookingReasonProblem, formatVnd, isHoldLapsed, isStallNotOperating } from '@mnd-market/shared-logic';
 import { useId, useState } from 'react';
 import { Icon } from './Icon.jsx';
 import { EmptyState, ErrorState, LoadingState, errorCopy } from './states.jsx';
@@ -71,20 +71,24 @@ const dayFormat = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: '2-di
 const timeFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: MARKET_TIME_ZONE });
 const clock = (iso) => timeFormat.format(new Date(iso));
 
-/** The slot of a booking line: day, start–end, and "Giữ chỗ đến HH:mm" when the cart read carries the hold expiry (ADR-017 D5; R31). */
-function BookingFacts({ booking }) {
+/**
+ * The slot of a booking line: day, start–end, and "Giữ chỗ đến HH:mm" while the hold lives (ADR-017 D5; backend E07-T25).
+ * The read keeps the facts of a lapsed hold, so an expiry in the past says "Giữ chỗ đã hết hạn" instead of a live hold.
+ */
+function BookingFacts({ booking, now }) {
+  const lapsed = isHoldLapsed(booking, now);
   return (
     <p className="cart-line__booking">
       <Icon name="calendar-clock-outline" />
       <span>
         {dayFormat.format(new Date(booking.startsAt))}, {clock(booking.startsAt)}–{clock(booking.endsAt)}
       </span>
-      {booking.holdExpiresAt && <span className="cart-line__hold">Giữ chỗ đến {clock(booking.holdExpiresAt)}</span>}
+      {booking.holdExpiresAt && (lapsed ? <span className="cart-line__hold cart-line__hold--lapsed">Giữ chỗ đã hết hạn</span> : <span className="cart-line__hold">Giữ chỗ đến {clock(booking.holdExpiresAt)}</span>)}
     </p>
   );
 }
 
-function CartLine({ line, onQuantity, onRemove, onReselect, busy, readOnly }) {
+function CartLine({ line, onQuantity, onRemove, onReselect, busy, readOnly, now }) {
   const name = line.variantTitle ? `${line.title} (${line.variantTitle})` : line.title;
   return (
     <li className="cart-line">
@@ -92,7 +96,7 @@ function CartLine({ line, onQuantity, onRemove, onReselect, busy, readOnly }) {
         <h3 className="cart-line__title">{line.title}</h3>
         {line.variantTitle && <p className="cart-line__variant">{line.variantTitle}</p>}
         {line.unitPrice !== null && <p className="cart-line__price">{formatVnd(line.unitPrice)}</p>}
-        {line.booking && <BookingFacts booking={line.booking} />}
+        {line.booking && <BookingFacts booking={line.booking} now={now} />}
         {line.booking && onReselect && (
           <button type="button" className="button button--secondary cart-line__reselect" onClick={() => onReselect(line)} disabled={busy || readOnly}>
             Chọn lại giờ
@@ -123,7 +127,7 @@ function CartLine({ line, onQuantity, onRemove, onReselect, busy, readOnly }) {
  * The current stall's cart: lines with quantity steppers and removal, then the backend's totals. With an
  * error and an earlier read (offline), the cart stays visible and read-only (ADR-005 D7).
  */
-export function CartView({ cart, isLoading, error, onRetry, onQuantity, onRemove, onReselect, pendingLineId, actionError }) {
+export function CartView({ cart, isLoading, error, onRetry, onQuantity, onRemove, onReselect, pendingLineId, actionError, now }) {
   if (isLoading) return <LoadingState label="Đang tải giỏ hàng…" />;
   if (!cart) {
     if (error) return <ErrorState error={error} onRetry={onRetry} />;
@@ -138,7 +142,7 @@ export function CartView({ cart, isLoading, error, onRetry, onQuantity, onRemove
       {failure && <ErrorState error={actionError} title={failure.title} description={failure.description} />}
       <ul className="cart-lines" aria-label="Món trong giỏ">
         {cart.items.map((line) => (
-          <CartLine key={line.id} line={line} onQuantity={onQuantity} onRemove={onRemove} onReselect={onReselect} busy={pendingLineId === line.id} readOnly={readOnly} />
+          <CartLine key={line.id} line={line} onQuantity={onQuantity} onRemove={onRemove} onReselect={onReselect} busy={pendingLineId === line.id} readOnly={readOnly} now={now} />
         ))}
       </ul>
       <dl className="cart-totals">

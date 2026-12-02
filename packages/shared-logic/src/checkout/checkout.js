@@ -13,8 +13,8 @@
 //   `providerNotOffered`, `incompleteTotals` (read `GET /carts/{id}` for `totals.incompleteReasons`),
 //   `totalChanged`, `providerChanged`, `attemptEnded` (reset, then prepare again), `noPayableBalance`,
 //   `alreadyPaid`, `alreadyCompleted`, `cartCompleted`. The client never parses a message.
-// - Booking (ADR-017 D6, D9; backend ADR-069, E17-T12): a cart that holds a slot is prepaid only, so cash is not offered
-//   for it, and a refusal `422` `bookingPrepaidOnly` is handled if it arrives; `409` `slotFull`, `slotClosed`,
+// - Booking (ADR-017 D6, D9; backend ADR-069, E17-T12): a cart that holds a slot is prepaid only: the cart read does not
+//   offer cash for it (backend ADR-077), and a refusal `422` `bookingPrepaidOnly` is still handled if it arrives; `409` `slotFull`, `slotClosed`,
 //   `slotNotFound` (the slot is gone) and `holdLapsed` send the buyer back to the cart to choose another time.
 // The address and note are the buyer's personal data: never logged or stored, only sent (SAD §12).
 import { useCallback, useRef, useState } from 'react';
@@ -50,10 +50,10 @@ const text = (value) => (typeof value === 'string' ? value.trim() : '');
 
 /**
  * The methods to offer for a cart read by toCart(): the backend's list, in its order, and none when it lists none
- * (ADR-011 D1, superseding ADR-006 D3's fallback): checkout would refuse any other. A cart that holds a slot is
- * prepaid only (ADR-017 D6), so cash is left out of it.
+ * (ADR-011 D1, superseding ADR-006 D3's fallback): checkout would refuse any other. The built read already leaves
+ * cash out of a cart that holds a slot (backend ADR-077, E07-T26; ADR-017 D6), so nothing is filtered here.
  */
-export const offeredPaymentMethods = (cart) => (cart?.paymentMethods ?? []).filter((method) => !(cart.hasBooking && method === PaymentMethod.COD));
+export const offeredPaymentMethods = (cart) => cart?.paymentMethods ?? [];
 
 /**
  * The form's values → the R12 body, plus client-side checks (Vietnamese copy keyed like backend fields).

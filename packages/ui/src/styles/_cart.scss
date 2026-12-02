@@ -150,6 +150,10 @@
 .cart-line__hold {
   color: var(--color-warning);
   font-weight: var(--font-weight-medium);
+
+  &--lapsed {
+    color: var(--color-danger);
+  }
 }
 
 .cart-line__reselect {

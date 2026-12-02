@@ -7,8 +7,8 @@
 //   two participants) and `res_mock_empty` (no slot).
 // - `GET /booking/me/bookings`: a person; newest slot first, `status` filter (`400 invalidStatus`), paging with
 //   `limit` at most 50 (`400 invalidPaging`); rows carry `title` and `storeId` (E17-T13).
-// Nothing here is provisional except what is NOT mocked: R30 (`booking` on listing variants) and R31/E07-T25
-// (`booking` on a cart line), which have no built route yet.
+// Nothing here is provisional except what is NOT mocked: R30 (`booking` on listing variants); the cart line's
+// `booking` (R31, E07-T25) is built and mocked in carts.mock.js.
 const envelope = (data, meta = null) => ({ data, meta, errors: [] });
 const failure = (status, code, message, reason = null) => ({ status, body: { data: null, meta: null, errors: [{ code, message, ...(reason ? { reason } : {}) }] } });
 const bearer = (headers) => /^Bearer \S+$/.test(headers.get('Authorization') ?? '');
@@ -36,7 +36,7 @@ function courtSlots(nowMs) {
 export const courtSlot = (slotId, nowMs) => courtSlots(nowMs).find((s) => s.slotId === slotId) ?? null;
 
 /**
- * PROVISIONAL (R30 parked, R31 and backend E07-T25 not built): the one bookable variant of the mocks, sold by `stl_mock_lunch`
+ * PROVISIONAL (R30 parked): the one bookable variant of the mocks, sold by `stl_mock_lunch`
  * and held with a `slotId` of `res_mock_court`. The cart mock holds it (E05-T03), the order mock lists it (E05-T04).
  */
 export const MOCK_BOOKING_VARIANT = { variantId: 'var_mock_court_hour', productId: 'p_mock_court', stallId: 'stl_mock_lunch', title: 'Sân cầu lông', variantTitle: '1 giờ', amount: 150000 };

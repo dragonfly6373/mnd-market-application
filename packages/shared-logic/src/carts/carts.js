@@ -63,7 +63,7 @@ export function toCart(raw) {
         imageUrl: /^https:\/\//.test(text(i.thumbnail)) ? text(i.thumbnail) : null,
         quantity: quantity(i.quantity),
         unitPrice: (i.currencyCode ?? raw.currencyCode) === 'VND' ? vnd(i.unitPrice) : null,
-        // PROVISIONAL (R31, backend E07-T25 not built): the slot and hold expiry of a booking line, else null.
+        // Built (backend E07-T25): the slot and hold expiry of a booking line, `null` on any other line.
         booking: toLineBooking(i.booking),
       };
     });

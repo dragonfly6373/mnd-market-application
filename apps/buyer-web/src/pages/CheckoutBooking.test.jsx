@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../app/App.jsx';
 import { routes } from '../app/routes.jsx';
 
-// Checkout of a cart that holds a slot (E05-T04; ADR-017 D6, D9) against the PROVISIONAL cart mock (R31): prepaid only,
+// Checkout of a cart that holds a slot (E05-T04; ADR-017 D6, D9) against the cart mock of the built R31 and R34 shapes (backend E07-T25, E07-T26): prepaid only,
 // the cash refusal if the backend sends it anyway, and a lapsed hold. 12:30: the lunch stall is open.
 const LUNCH = new Date('2026-11-23T12:30:00+07:00');
 
@@ -19,13 +19,13 @@ async function holdSlot(mock) {
   await seed.post(`/carts/${entry.cartId}/line-items`, { variantId: 'var_mock_court_hour', quantity: 2, slotId: 'slot_mock_2' });
 }
 
-function renderCheckout(mock, { hideBooking = false } = {}) {
-  // `hideBooking` models a backend without E07-T25: the read carries no slot facts, so only its refusal tells.
+function renderCheckout(mock, { offerCash = false } = {}) {
+  // `offerCash` models a read that still lists cash for a booking cart (before backend ADR-077): only the refusal tells.
   const fetchImpl = vi.fn(async (url, init) => {
     const response = await mock(url, init);
-    if (!hideBooking || (init?.method ?? 'GET') !== 'GET' || !/\/carts\/[^/]+$/.test(new URL(String(url), 'http://x').pathname)) return response;
+    if (!offerCash || (init?.method ?? 'GET') !== 'GET' || !/\/carts\/[^/]+$/.test(new URL(String(url), 'http://x').pathname)) return response;
     const json = await response.json();
-    for (const item of json.data.items) delete item.booking;
+    json.data.paymentMethods = ['cod', 'vietqr_direct'];
     return new Response(JSON.stringify(json), { status: response.status, headers: { 'Content-Type': 'application/json' } });
   });
   const router = createMemoryRouter(routes, { initialEntries: ['/checkout'] });
@@ -54,7 +54,7 @@ afterEach(() => {
 });
 
 describe('buyer-web checkout of a booking cart (E05-T04)', () => {
-  it('offers VietQR only and places the order', async () => {
+  it('offers VietQR only (the built read omits cash) and places the order', async () => {
     const user = userEvent.setup();
     const mock = createStorefrontMockFetch();
     await holdSlot(mock);
@@ -71,7 +71,7 @@ describe('buyer-web checkout of a booking cart (E05-T04)', () => {
     const user = userEvent.setup();
     const mock = createStorefrontMockFetch();
     await holdSlot(mock);
-    renderCheckout(mock, { hideBooking: true });
+    renderCheckout(mock, { offerCash: true });
     await fillDelivery(user);
     expect(screen.getAllByRole('radio', { name: /Tiền mặt|Thanh toán khi nhận|Chuyển khoản/ }).length).toBe(2);
     await user.click(screen.getByRole('radio', { name: /Tiền mặt|Thanh toán khi nhận/ }));

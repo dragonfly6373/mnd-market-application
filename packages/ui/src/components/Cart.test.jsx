@@ -99,17 +99,27 @@ describe('CartView (ADR-005 D3, D7)', () => {
   });
 });
 
-// E05-T03 (ADR-017 D5; PROVISIONAL R31): a booking line shows its slot and hold, and "Chọn lại giờ".
+// E05-T03 (ADR-017 D5; backend E07-T25 built): a booking line shows its slot and hold, and "Chọn lại giờ".
 describe('CartView with a booking line (ADR-017 D5)', () => {
   const slot = { slotId: 's1', resourceId: 'r1', startsAt: '2026-11-25T10:00:00Z', endsAt: '2026-11-25T11:00:00Z', holdExpiresAt: '2026-11-23T05:45:00Z' };
   const BOOKING_CART = { ...CART, items: [{ id: 'b1', variantId: 'vb', productId: 'pb', title: 'Sân cầu lông', variantTitle: '1 giờ', imageUrl: null, quantity: 2, unitPrice: 150000, booking: slot }], totals: { subtotal: 300000, total: 300000, complete: true, incompleteReasons: [] } };
 
-  it('shows the day and the slot in market time, and "Giữ chỗ đến" when the hold expiry is known', async () => {
-    const { container } = render(<CartView cart={BOOKING_CART} onQuantity={vi.fn()} onRemove={vi.fn()} onReselect={vi.fn()} />);
+  const BEFORE_EXPIRY = new Date('2026-11-23T05:30:00Z');
+
+  it('shows the day and the slot in market time, and "Giữ chỗ đến" while the hold lives', async () => {
+    const { container } = render(<CartView cart={BOOKING_CART} now={BEFORE_EXPIRY} onQuantity={vi.fn()} onRemove={vi.fn()} onReselect={vi.fn()} />);
     const line = screen.getByRole('listitem');
     // 10:00Z-11:00Z is 17:00-18:00 in Asia/Ho_Chi_Minh; the hold ends at 12:45.
     expect(line.querySelector('.cart-line__booking').textContent).toMatch(/25\/11.*17:00–18:00.*Giữ chỗ đến 12:45/);
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('a lapsed hold keeps its slot but does not look live: "Giữ chỗ đã hết hạn", and "Chọn lại giờ" stays', () => {
+    render(<CartView cart={BOOKING_CART} now={new Date('2026-11-23T05:45:00Z')} onQuantity={vi.fn()} onRemove={vi.fn()} onReselect={vi.fn()} />);
+    expect(screen.getByText('Giữ chỗ đã hết hạn')).toBeTruthy();
+    expect(screen.queryByText(/Giữ chỗ đến/)).toBeNull();
+    expect(screen.getByRole('listitem').querySelector('.cart-line__booking').textContent).toMatch(/17:00–18:00/);
+    expect(screen.getByRole('button', { name: 'Chọn lại giờ' })).toBeTruthy();
   });
 
   it('shows no hold text without an expiry', () => {

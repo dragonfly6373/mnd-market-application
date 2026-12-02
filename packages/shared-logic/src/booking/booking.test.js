@@ -18,6 +18,7 @@ import {
   maxSlotQuantity,
   toAvailableSlots,
   toLineBooking,
+  isHoldLapsed,
   toMyBooking,
   toVariantBooking,
 } from './booking.js';
@@ -54,12 +55,21 @@ describe('adapters', () => {
     expect(toMyBooking({ ...row, startsAt: 'tomorrow' })).toBeNull();
   });
 
-  it('reads the provisional variant and cart-line facts, and ignores an ordinary one', () => {
+  it('reads the provisional variant facts and the built cart-line facts, and ignores an ordinary line (`booking: null`)', () => {
     expect(toVariantBooking({ resourceId: 'r1', kind: 'court', durationMinutes: 60 })).toEqual({ resourceId: 'r1', kind: 'court', durationMinutes: 60 });
     expect(toVariantBooking(null)).toBeNull();
     expect(toLineBooking({ slotId: 's1', resourceId: 'r1', startsAt: '2026-11-24T09:00:00Z', endsAt: '2026-11-24T10:00:00Z', holdExpiresAt: '2026-11-23T05:45:00Z' })).toMatchObject({ slotId: 's1', holdExpiresAt: '2026-11-23T05:45:00Z' });
     expect(toLineBooking({ slotId: 's1', startsAt: '2026-11-24T09:00:00Z', endsAt: '2026-11-24T10:00:00Z' }).holdExpiresAt).toBeNull();
     expect(toLineBooking(undefined)).toBeNull();
+    expect(toLineBooking(null)).toBeNull();
+  });
+
+  it('judges a hold lapsed from its stored expiry and the clock, never from a status', () => {
+    const held = toLineBooking({ slotId: 's1', startsAt: '2026-11-24T09:00:00Z', endsAt: '2026-11-24T10:00:00Z', holdExpiresAt: '2026-11-23T05:45:00Z' });
+    expect(isHoldLapsed(held, new Date('2026-11-23T05:44:59Z'))).toBe(false);
+    expect(isHoldLapsed(held, new Date('2026-11-23T05:45:00Z'))).toBe(true);
+    expect(isHoldLapsed({ ...held, holdExpiresAt: null }, new Date('2030-01-01T00:00:00Z'))).toBe(false);
+    expect(isHoldLapsed(null)).toBe(false);
   });
 });
 

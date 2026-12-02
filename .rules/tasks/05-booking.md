@@ -1,6 +1,6 @@
 # Epic 05: Booking
 
-**Status:** APPROVED (autopilot, 2026-12-02); user decision 2026-12-02 (scope C). T01, T03–T06 approved (T06 partial gate); **T02 blocked on R30**; open until then.
+**Status:** APPROVED (autopilot, 2026-12-02); user decision 2026-12-02 (scope C). T01, T03–T07 approved (T06 partial gate); **T02 blocked on R30**; open until then.
 **Goal:** buyers pick a slot of a bookable product, hold it in the cart, pay, and see their bookings.
 **Ownership:** `packages/ui`, `packages/shared-logic`, `apps/buyer-web`, `apps/buyer-zalo-app`; `packages/api-client` only if a task proves it needs a change.
 
@@ -9,7 +9,7 @@
 - [Plan](../plans/buyer-feedback-booking-plan.md) §5
 - [Storefront SAD](../specs/02-1_SAD_Storefront.md) §4 J11, §9
 - Backend: [Booking SAD §8, §14](../backend-api/specs/02-12_SAD_Booking_Management.md)
-- Requests: R30 parked for a user decision, R31 accepted, not built; R32 built (E17-T12), R33 built in the code (E17-T13) (backend ADR-075; [ADR-018](../adr/018-backend-answers-2026-12-02.md)); see [README](README.md)
+- Requests: R30 parked for a user decision; R31 built (E07-T25), R34 built (ADR-077, E07-T26), R32 built (E17-T12), R33 built in the code (E17-T13) (backend ADR-075; [ADR-018](../adr/018-backend-answers-2026-12-02.md)); see [README](README.md)
 
 
 ## Prerequisites and Boundaries
@@ -26,6 +26,7 @@
 - [x] **E05-T04: Checkout rules and refusals (ADR-017 D6, D9; R32).** **Approved (autopilot, 2026-12-02):** [brief](completed/E05-T04-checkout-rules-and-refusals.md); prepaid only (cash hidden for a booking cart, `bookingPrepaidOnly` handled), lapsed hold, slot refusals by reason with a way back to the cart; e2e written, host run pending.
 - [x] **E05-T05: My bookings (ADR-017 D8; R33).** **Approved (autopilot, 2026-12-02):** [brief](completed/E05-T05-my-bookings.md); `/bookings` in both apps with the chips "Sắp tới" and "Đã qua", statuses, links to orders, account-menu entry; e2e written, host run pending.
 - [x] **E05-T06: Epic gate (partial, autopilot 2026-12-02).** [brief](completed/E05-T06-epic-gate.md); SAD rows updated, R34 sent. **The epic stays open and is not archived:** E05-T02 is blocked on R30 (user decision), R31 (E07-T25) is not built, and the host e2e of E05-T03, T04, T05 is unconfirmed.
+- [x] **E05-T07: Align with the built cart booking line and payment methods (ADR-017 D5, D6; R31, R34).** **Approved (autopilot, 2026-12-02):** [brief](completed/E05-T07-align-built-cart-booking.md); built `booking` / `booking: null` on cart lines, built `paymentMethods` without cash, a lapsed hold judged by `holdExpiresAt`; e2e specs reviewed, host run pending.
 
 ## Verification Gates
 As Epic 03.
@@ -35,4 +36,5 @@ As Epic 03.
 - 2026-12-02: backend ADR-075: R31–R33 accepted, not built; R30 parked for a user decision (a stall selling slots, and the route that names a variant's resource). E05-T02 blocked.
 - 2026-12-02 (run 9): E05-T01 approved. The backend built E17-T12 (booking reasons) and E17-T13 (`title`, `storeId` on my bookings) the same day; E07-T25 (cart line booking facts) is still not built. E05-T05 can start without R30.
 - 2026-12-02 (run 10): E05-T05 approved (built `title`, `storeId`; no `orderDisplayId`). E05-T01's adapters already match E17-T12 and E17-T13.
+- 2026-12-02 (run 12): the backend built R31 (E07-T25) and R34 (ADR-077, E07-T26). E05-T07 aligned both apps; only R30 (E05-T02) keeps the epic open.
 - 2026-12-02 (run 10): E05-T03, T04, T05, T06 (partial gate) approved. R34 sent (does a booking cart's `paymentMethods` omit cash?). The booking line and prepaid checkout run on the provisional R31 mock.

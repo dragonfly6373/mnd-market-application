@@ -23,9 +23,9 @@ const bearer = (headers) => /^Bearer \S+$/.test(headers.get('Authorization') ?? 
 const isId = (value) => typeof value === 'string' && value.trim() !== '';
 const fieldFailure = (fields) => ({ status: 400, body: { data: null, meta: null, errors: Object.entries(fields).map(([field, message]) => ({ code: 'VALIDATION', message, field })) } });
 const PAYMENT_METHODS = ['cod', 'vietqr_direct'];
-// PROVISIONAL (R30 parked, R31 and backend E07-T25 not built): the bookable variant of booking.mock.js, held with
-// a `slotId` of `res_mock_court`. The read carries `booking {slotId, resourceId, startsAt, endsAt,
-// holdExpiresAt}` on its line (the shape of R31). The hold lasts 15 minutes from the add (backend ADR-075 D6).
+// The bookable variant of booking.mock.js (PROVISIONAL while R30 is parked), held with a `slotId` of `res_mock_court`.
+// The read carries the BUILT `booking {slotId, resourceId, startsAt, endsAt, holdExpiresAt}` on its line, `null` on the
+// others (backend E07-T25, ADR-075 D6). The hold lasts 15 minutes from the add (backend ADR-075 D6).
 export const BOOKING_HOLD_MS = 15 * 60 * 1000;
 const variantOf = (id) => MOCK_VARIANTS.get(id) ?? (id === MOCK_BOOKING_VARIANT.variantId ? MOCK_BOOKING_VARIANT : undefined);
 // ADR-058 D2: block and unit at most 64 characters, no control characters; the note may hold line breaks.
@@ -64,31 +64,34 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
   /** A line of the read (Cart SAD §14; ADR-056 D2): `title` is the variant title, else the product title. */
   const item = (l) => {
     const v = variantOf(l.variantId);
-    const booking = l.slot ? { slotId: l.slot.slotId, resourceId: 'res_mock_court', startsAt: l.slot.startsAt, endsAt: l.slot.endsAt, holdExpiresAt: l.slot.holdExpiresAt } : undefined;
-    return { id: l.id, productId: v.productId, variantId: v.variantId, title: v.variantTitle ?? v.title, productTitle: v.title, variantTitle: v.variantTitle, thumbnail: null, quantity: l.quantity, unitPrice: v.amount, subtotal: l.quantity * v.amount, currencyCode: 'VND', ...(booking ? { booking } : {}) };
+    // Backend E07-T25 (ADR-075 D6): `booking {slotId, resourceId, startsAt, endsAt, holdExpiresAt}` on a booking line, `null` on any other.
+    const booking = l.slot ? { slotId: l.slot.slotId, resourceId: 'res_mock_court', startsAt: l.slot.startsAt, endsAt: l.slot.endsAt, holdExpiresAt: l.slot.holdExpiresAt } : null;
+    return { id: l.id, productId: v.productId, variantId: v.variantId, title: v.variantTitle ?? v.title, productTitle: v.title, variantTitle: v.variantTitle, thumbnail: null, quantity: l.quantity, unitPrice: v.amount, subtotal: l.quantity * v.amount, currencyCode: 'VND', booking };
   };
   /** A line mutation's answer, `CartLineItemResponse` (Cart SAD; E07-T05). */
   const line = (c, l) => {
     const { id, productId, variantId, title, quantity, unitPrice, currencyCode } = item(l);
     return { id, cartId: c.id, productId, variantId, title, quantity, unitPrice, currencyCode };
   };
-  const detail = (c) => ({ ...header(c), items: c.lines.map(item), totals: totals(c), paymentMethods: c.completedAt ? [] : paymentMethods, fulfillment: c.fulfillment });
+  // Backend ADR-077 (E07-T26): a cart with a booking line does not offer cash, whatever else it holds.
+  const offered = (c) => (c.lines.some((l) => l.slot) ? paymentMethods.filter((id) => id !== 'cod') : paymentMethods);
+  const detail = (c) => ({ ...header(c), items: c.lines.map(item), totals: totals(c), paymentMethods: c.completedAt ? [] : offered(c), fulfillment: c.fulfillment });
   const iso = (ms) => new Date(ms).toISOString().replace('.000Z', 'Z');
   /**
-   * PROVISIONAL booking rules at checkout (ADR-017 D6, D9; backend E17-T12 reasons): a started slot is closed
-   * (`slotClosed`), a lapsed hold is gone (`holdLapsed`), a live hold is renewed for 15 minutes on prepare, and cash is
-   * refused for a cart that holds a slot (`422` `bookingPrepaidOnly`, backend ADR-069).
+   * Booking rules at checkout (ADR-017 D6, D9; backend E17-T12 reasons): a started slot is closed (`slotClosed`) and a
+   * lapsed hold is gone (`holdLapsed`); a live hold is renewed for 15 minutes on prepare. Cash is refused first, before
+   * the offered-provider check, with `422` `bookingPrepaidOnly` (`prepaidOnly`; backend ADR-069, ADR-077 D2).
    */
-  const bookingRefusal = (cart, providerId, { renew }) => {
+  const bookingRefusal = (cart, { renew }) => {
     const held = cart.lines.filter((l) => l.slot);
     if (held.length === 0) return null;
     const at = now().getTime();
     if (held.some((l) => at >= Date.parse(l.slot.startsAt))) return failure(409, 'DOMAIN_CONFLICT', 'The slot has started', 'slotClosed');
     if (held.some((l) => at >= Date.parse(l.slot.holdExpiresAt))) return failure(409, 'DOMAIN_CONFLICT', 'The hold has lapsed', 'holdLapsed');
-    if (providerId === 'cod') return failure(422, 'UNPROCESSABLE_ENTITY', 'A booking is paid in advance', 'bookingPrepaidOnly');
     if (renew) for (const l of held) l.slot.holdExpiresAt = iso(at + BOOKING_HOLD_MS);
     return null;
   };
+  const prepaidOnly = (cart, providerId) => (providerId === 'cod' && cart.lines.some((l) => l.slot) ? failure(422, 'UNPROCESSABLE_ENTITY', 'A booking is paid in advance', 'bookingPrepaidOnly') : null);
   const scopeOk = (b) => isId(b?.storeId) && isId(b?.regionId) && isId(b?.salesChannelId);
 
   /** The cart, if this request may use it: the guest token for a guest cart, a session for a customer cart. */
@@ -148,11 +151,13 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       const providerId = request.body?.providerId;
       if (!isId(providerId)) return fieldFailure({ providerId: 'must not be blank' });
       // Cart SAD §14 (E07-T21): a provider outside the cart's `paymentMethods` is refused (logged providerNotOffered).
-      if (!paymentMethods.includes(providerId)) return failure(409, 'DOMAIN_CONFLICT', 'The payment provider is not offered for this cart', 'providerNotOffered');
+      const prepaidRefused = prepaidOnly(cart, providerId);
+      if (prepaidRefused) return prepaidRefused;
+      if (!offered(cart).includes(providerId)) return failure(409, 'DOMAIN_CONFLICT', 'The payment provider is not offered for this cart', 'providerNotOffered');
       if (cart.token) return failure(403, 'VALIDATION_ERROR', 'Sign in to check out from this stall', 'signInRequired');
       const stall = MOCK_STALLS.find((s) => s.storeId === cart.storeId);
       if (!isOpen(stall, toMarketTime(now()))) return failure(409, 'DOMAIN_CONFLICT', 'The stall is not taking orders now (closed)', 'stallNotOperating');
-      const bookingRefused = bookingRefusal(cart, providerId, { renew: true });
+      const bookingRefused = bookingRefusal(cart, { renew: true });
       if (bookingRefused) return bookingRefused;
       const t = totals(cart);
       if (!t.totalsComplete) return failure(409, 'DOMAIN_CONFLICT', `Cart totals are incomplete: ${t.incompleteReasons.join(', ')}`, 'incompleteTotals');
@@ -181,7 +186,7 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       const stall = MOCK_STALLS.find((s) => s.storeId === cart.storeId);
       if (!isOpen(stall, toMarketTime(now()))) return failure(409, 'DOMAIN_CONFLICT', 'The stall is not taking orders now (closed)', 'stallNotOperating');
       if (!stall.modes.includes(cart.fulfillment.mode)) return failure(409, 'DOMAIN_CONFLICT', 'The stall no longer offers this fulfillment mode; choose another one', 'fulfillmentModeUnavailable');
-      const bookingRefused = bookingRefusal(cart, cart.attempt.providerId, { renew: false });
+      const bookingRefused = bookingRefusal(cart, { renew: false });
       if (bookingRefused) return bookingRefused;
       cart.orderId = `order_mock_${cart.id.slice(10)}`;
       cart.completedAt = new Date(0).toISOString();

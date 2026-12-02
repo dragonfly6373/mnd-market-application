@@ -11,9 +11,10 @@
 // Reasons of backend E17-T12 on booking refusals: `slotClosed`, `slotFull`, `slotNotFound`, `holdLapsed`, `channelRequired`,
 // `invalidWindow`; of the pricing module: `unknownRegion`, `regionNotServed`; of the cart (ADR-069): `bookingPrepaidOnly`,
 // `bookingLineNotMergeable`, `slotRequired`, `slotOnOrdinaryVariant`, `bookingStoreMismatch`. Messages are never matched.
-// PROVISIONAL shapes, no built route yet: `booking {resourceId, kind, durationMinutes}` on a listing variant (R30,
-// parked for a user decision) and `booking {slotId, resourceId, startsAt, endsAt, holdExpiresAt}` on a cart line (R31,
-// backend E07-T25 not built). The client never sends a price (ADR-001 D5) and stores no slot or hold (ADR-017 D11).
+// Built (backend E07-T25, ADR-075 D6): `booking {slotId, resourceId, startsAt, endsAt, holdExpiresAt}` on a cart line,
+// `booking: null` on any other; `holdExpiresAt` is the stored expiry, so a released or lapsed hold still returns its facts
+// and there is no `status` key (compare it with the clock: isHoldLapsed). PROVISIONAL, no built route yet:
+// `booking {resourceId, kind, durationMinutes}` on a listing variant (R30, parked for a user decision). The client never sends a price (ADR-001 D5) and stores no slot or hold (ADR-017 D11).
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { ErrorKind } from '@mnd-market/api-client';
 import { useApiClient } from '../api/storefront-api.js';
@@ -101,13 +102,19 @@ export function toVariantBooking(raw) {
   return { resourceId, kind: optionalText(raw.kind), durationMinutes: Number.isInteger(raw.durationMinutes) && raw.durationMinutes > 0 ? raw.durationMinutes : null };
 }
 
-/** The slot of a booking line in the cart (PROVISIONAL, R31, backend E07-T25), or null: an ordinary line. `holdExpiresAt` may be missing. */
+/** The slot of a booking line in the cart (backend E07-T25), or null: an ordinary line (`booking: null`). `holdExpiresAt` is null only if the backend omits it. */
 export function toLineBooking(raw) {
   const slotId = text(raw?.slotId);
   const startsAt = instant(raw?.startsAt);
   const endsAt = instant(raw?.endsAt);
   if (!slotId || !startsAt || !endsAt) return null;
   return { slotId, resourceId: optionalText(raw.resourceId), startsAt, endsAt, holdExpiresAt: instant(raw.holdExpiresAt) };
+}
+
+/** Whether the hold of a booking line has run out at `now`: its stored expiry is not after the clock. A hold with no expiry is not judged lapsed. */
+export function isHoldLapsed(booking, now = new Date()) {
+  if (!booking?.holdExpiresAt) return false;
+  return Date.parse(booking.holdExpiresAt) <= new Date(now).getTime();
 }
 
 // --- pure helpers ----------------------------------------------------------------------------------------------

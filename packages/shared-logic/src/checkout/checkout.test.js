@@ -230,7 +230,7 @@ describe('toCheckoutDetails (client checks)', () => {
   });
 });
 
-// E05-T04 (ADR-017 D6, D9; backend ADR-069, E17-T12): a cart that holds a slot, against the PROVISIONAL cart mock (R31).
+// E05-T04 (ADR-017 D6, D9; backend ADR-069, E17-T12): a cart that holds a slot, against the cart mock of the built R31 and R34 shapes (backend E07-T25, E07-T26).
 describe('checkout of a booking cart (ADR-017 D6, D9)', () => {
   const VARIANT = 'var_mock_court_hour';
   async function bookingCart(view, { slotId = 'slot_mock_2', quantity = 2 } = {}) {
@@ -242,13 +242,25 @@ describe('checkout of a booking cart (ADR-017 D6, D9)', () => {
     return entry;
   }
 
-  it('offers no cash for a cart that holds a slot, and keeps both methods for an ordinary cart', async () => {
+  it('the built read offers no cash for a cart that holds a slot (backend ADR-077), and both methods for an ordinary cart', async () => {
     const view = client();
     const entry = await bookingCart(view);
     const cart = await fetchCart(view.apiClient, entry);
-    expect(cart.paymentMethods).toEqual(['cod', 'vietqr_direct']);
+    expect(cart.paymentMethods).toEqual(['vietqr_direct']);
     expect(offeredPaymentMethods(cart)).toEqual(['vietqr_direct']);
-    expect(offeredPaymentMethods({ paymentMethods: ['cod', 'vietqr_direct'], hasBooking: false })).toEqual(['cod', 'vietqr_direct']);
+    expect(offeredPaymentMethods({ paymentMethods: ['cod', 'vietqr_direct'] })).toEqual(['cod', 'vietqr_direct']);
+  });
+
+  it('a mixed cart omits cash too, reads `booking: null` on the ordinary line, and cash is still refused first with its reason', async () => {
+    const view = client();
+    const entry = await bookingCart(view);
+    await view.apiClient.post(`/carts/${entry.cartId}/line-items`, { variantId: 'var_mock_07_1', quantity: 1 });
+    const cart = await fetchCart(view.apiClient, entry);
+    expect(cart.items.map((i) => i.booking !== null)).toEqual([true, false]);
+    expect(cart.paymentMethods).toEqual(['vietqr_direct']);
+    expect(cart.hasBooking).toBe(true);
+    const refused = await placeOrder(view.apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'cod' });
+    expect(refused).toMatchObject({ ok: false, problem: CheckoutProblem.BOOKING_PREPAID_ONLY });
   });
 
   it('refuses cash by its reason (`422` `bookingPrepaidOnly`) and keeps the cart; VietQR places the order', async () => {

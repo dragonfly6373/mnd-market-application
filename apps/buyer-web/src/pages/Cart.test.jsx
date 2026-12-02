@@ -146,7 +146,7 @@ describe('buyer-web cart (ADR-005)', () => {
   });
 });
 
-// E05-T03 (ADR-017 D5; PROVISIONAL R31 on the cart mock): a held slot on the cart page, "Chọn lại giờ", and a refused change.
+// E05-T03 (ADR-017 D5; the built R31 shape on the cart mock): a held slot on the cart page, "Chọn lại giờ", and a refused change.
 describe('buyer-web cart with a held slot (E05-T03)', () => {
   async function holdSlot(mock, quantity = 2, slotId = 'slot_mock_2') {
     useSessionStore.getState().signIn('id-token-1');

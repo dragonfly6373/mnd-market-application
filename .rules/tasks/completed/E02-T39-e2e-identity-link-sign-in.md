@@ -35,3 +35,5 @@ The host gate `yarn test:e2e` failed at `656b46f`: `buyer-zalo-app/e2e/sign-in.s
 
 ### 2026-12-02 (maintenance, run 11): flaky `discovery.spec.js:47`
 - **Cause:** the search request is debounced; the spec read `testInfo.api` right after the UI change. Fix: `expect.poll` on the request log in `buyer-web/e2e/discovery.spec.js` (two reads), `buyer-web/e2e/stall.spec.js` (stall listings, rating summary), `buyer-zalo-app/e2e/clusters-nearby.spec.js` (nearby call); `buyer-zalo-app/e2e/discovery.spec.js` reads the log after its poll. Other reads follow a visible UI result of the same request or assert absence. Verified: `yarn lint`, `playwright test --list` web 90, Zalo 37; host re-run pending.
+
+- **2026-12-02 (run 12):** flake fix confirmed on host at dcfd67d, orchestrator 2026-12-02: buyer-web 90/90, buyer-zalo-app 37/37; the formerly flaky specs repeated 3x pass (web 60/60, Mini App 15/15).

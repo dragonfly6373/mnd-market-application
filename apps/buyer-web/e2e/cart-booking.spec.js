@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { axeViolations, horizontalOverflow, serveMockApi } from './checks.js';
 import { serveOidcIssuer } from './oidc-issuer.js';
 
-// A booking line in the cart (E05-T03, ADR-017 D5; PROVISIONAL R31 on the cart mock): the slot and the hold expiry, a
+// A booking line in the cart (E05-T03, ADR-017 D5; the built R31 shape on the cart mock, backend E07-T25): the slot and the hold expiry, a
 // change the slot refuses, and "Chọn lại giờ". The picker (E05-T02) is blocked, so the line is added through the mock's
 // route in the page. The line needs a signed-in cart (a guest cart cannot hold a slot). Navigation stays inside the
 // app after sign-in.
@@ -81,7 +81,7 @@ test('a held slot in the cart: the slot, the hold, a refused change, and "Chọn
   await expect(page.getByRole('link', { name: 'Giỏ hàng 1 món' })).toBeVisible();
 });
 
-// E05-T04 (ADR-017 D6): a cart that holds a slot is prepaid only; VietQR places the order.
+// E05-T04 (ADR-017 D6): a cart that holds a slot is prepaid only (the built read omits cash, backend ADR-077); VietQR places the order.
 test('checkout of a booking cart: no cash, VietQR places the order', async ({ page }, testInfo) => {
   await page.goto('/sign-in?returnTo=%2Fstalls%2Fstl_mock_lunch');
   await page.getByRole('button', { name: 'Tiếp tục với Google' }).click();

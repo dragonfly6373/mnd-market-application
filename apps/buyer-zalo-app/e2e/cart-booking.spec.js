@@ -3,7 +3,7 @@ import { BUILDS } from './builds.js';
 import { axeViolations, horizontalOverflow, serveMockApi } from './checks.js';
 import { APP_ID, ORIGIN, serveMiniApp } from './zalo-host.js';
 
-// A booking line in the cart in the Mini App at 360 px (E05-T03, ADR-017 D5; PROVISIONAL R31 on the cart mock): the slot
+// A booking line in the cart in the Mini App at 360 px (E05-T03, ADR-017 D5; the built R31 shape on the cart mock, backend E07-T25): the slot
 // and the hold expiry, a change the slot refuses, and "Chọn lại giờ". The picker (E05-T02) is blocked, so the line is
 // added through the mock's route in the page.
 const BASE = `${ORIGIN}/zapps/${APP_ID}`;
@@ -80,7 +80,7 @@ test('signed in with Zalo: a held slot in the cart, a refused change, and "Chọ
   await expect(page.getByRole('link', { name: 'Giỏ hàng 1 món' })).toBeVisible();
 });
 
-// E05-T04 (ADR-017 D6): a cart that holds a slot is prepaid only; VietQR places the order.
+// E05-T04 (ADR-017 D6): a cart that holds a slot is prepaid only (the built read omits cash, backend ADR-077); VietQR places the order.
 test('checkout of a booking cart: no cash, VietQR places the order', async ({ page }, testInfo) => {
   await page.goto(`${BASE}/sign-in?returnTo=%2Fstalls%2Fstl_mock_lunch`);
   await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();

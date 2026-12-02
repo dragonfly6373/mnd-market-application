@@ -167,7 +167,7 @@ const SAD_14_EXAMPLE = {
   fulfillment: null,
 };
 // Cart SAD §14 (ADR-056 D2): the keys of a read's line.
-const SAD_14_ITEM_KEYS = ['currencyCode', 'id', 'productId', 'productTitle', 'quantity', 'subtotal', 'thumbnail', 'title', 'unitPrice', 'variantId', 'variantTitle'];
+const SAD_14_ITEM_KEYS = ['booking', 'currencyCode', 'id', 'productId', 'productTitle', 'quantity', 'subtotal', 'thumbnail', 'title', 'unitPrice', 'variantId', 'variantTitle'];
 
 describe('the built cart read (Cart SAD §14, backend E07-T21)', () => {
   it('reads every field the client uses from the documented example', () => {
@@ -231,8 +231,8 @@ describe('toCart (malformed input)', () => {
   });
 });
 
-// E05-T03 (ADR-017 D4, D5; R31, backend E07-T25 not built): the booking line against the provisional cart mock.
-describe('a booking line in the cart (ADR-017 D5; PROVISIONAL R31)', () => {
+// E05-T03 (ADR-017 D4, D5; R31, backend E07-T25 built): the booking line against the cart mock of the built shape.
+describe('a booking line in the cart (ADR-017 D5; built R31)', () => {
   const VARIANT = 'var_mock_court_hour';
   const signedIn = async () => {
     useSessionStore.getState().signIn('id-token-1');

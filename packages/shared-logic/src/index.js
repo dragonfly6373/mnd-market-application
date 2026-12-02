@@ -256,6 +256,7 @@ export {
   fetchMyBookingsPage,
   groupSlotsByDay,
   isKnownBookingStatus,
+  isHoldLapsed,
   isUpcomingBooking,
   marketDay,
   maxSlotQuantity,

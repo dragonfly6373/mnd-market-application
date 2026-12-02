@@ -24,7 +24,7 @@
 - [x] **E04-T02: Pending list and dismissal (ADR-016 D2, D3, D8).** **Approved (autopilot, 2026-12-02); host e2e passed at d82311a:** [brief](completed/E04-T02-pending-surveys.md); `/surveys` in both apps, account-menu and order-page entries, stall lookup by `storeId`, dismissal behind `ConfirmDialog`.
 - [x] **E04-T03: Answering form (ADR-016 D4–D7, D12).** **Approved (autopilot, 2026-12-02); host e2e open:** [brief](completed/E04-T03-answering-form.md); the one-time receipt screen is built here; card on the order page, leave guard. `/surveys/:surveyId`: pages, required questions, every question type, conditions, collection notice, profile fields, refusals.
 - [x] **E04-T04: Result screen, history and shared results (ADR-016 D6, D10, D11).** **Approved (autopilot, 2026-12-02); host e2e open:** [brief](completed/E04-T04-history-results-own-answers.md); history, results page, own answers (provisional by account, E16-T27) and by receipt code. One-time receipt code, answered history, results page, "my answers by receipt".
-- [x] **E04-T05: Epic gate (partial, autopilot 2026-12-02).** [brief](completed/E04-T05-epic-gate.md); R28, R29 built and aligned, SAD rows updated. **The epic stays open and is not archived:** the host e2e of E04-T03 and E04-T04 is unconfirmed; archive when it is.
+- [x] **E04-T05: Epic gate (partial, autopilot 2026-12-02).** [brief](completed/E04-T05-epic-gate.md); R28, R29 built and aligned, SAD rows updated. **The epic stays open and is not archived:** the host e2e of E04-T03 and E04-T04 is unconfirmed (re-run requested after ea5e339); archive when it is.
 
 ## Verification Gates
 As Epic 03.

@@ -4,7 +4,7 @@
 - **Owner:** not assigned and autopilot (`sandbox-autopilot`)
 - **Branch:** `sandbox/main`
 - **Parent Epic:** [05-booking.md](../05-booking.md); master index [README](../README.md)
-- **Specs & ADRs:** [ADR-017](../../adr/017-booking-client.md) D6, D9, D11; [ADR-011](../../adr/011-payment-methods-offered.md) (offered payment methods only); [ADR-018](../../adr/018-backend-answers-2026-12-02.md) D5
+- **Specs & ADRs:** [ADR-017](../../adr/017-booking-client.md) D6, D9, D11; [ADR-011](../../adr/011-offered-payment-methods-only.md) (offered payment methods only); [ADR-018](../../adr/018-backend-answers-2026-12-02.md) D5
 - **Backend Contracts:** built: booking refusal `reason`s (E17-T12: `slotClosed`, `slotFull`, `slotNotFound`, `holdLapsed`), cart reasons of backend ADR-069 (`bookingPrepaidOnly`); **NOT built:** R31 / E07-T25 (slot facts on the cart read), so `hasBooking` is provisional and the refusal path is the one the real backend exercises today
 - **Prerequisites:** E05-T03 (approved); E05-T02 blocked (no UI adds a booking line yet)
 - **Status:** approved (autopilot, 2026-12-02)

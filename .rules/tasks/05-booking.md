@@ -1,6 +1,6 @@
 # Epic 05: Booking
 
-**Status:** APPROVED (autopilot, 2026-12-02); user decision 2026-12-02 (scope C; R30 option B, ADR-019). T01–T08 approved (T06, T08 partial gates); **open until E05-T09**: R35 (the booking-owned lookup) is sent and unanswered, so the picker runs on a provisional mock.
+**Status:** APPROVED (autopilot, 2026-12-02); user decision 2026-12-02 (scope C; R30 option B, ADR-019). T01–T08 approved (T06, T08 partial gates); **open until E05-T09**: R35 (the booking-owned lookup) is answered and built by the backend (E17-T14); E05-T09 aligns the client.
 **Goal:** buyers pick a slot of a bookable product, hold it in the cart, pay, and see their bookings.
 **Ownership:** `packages/ui`, `packages/shared-logic`, `apps/buyer-web`, `apps/buyer-zalo-app`; `packages/api-client` only if a task proves it needs a change.
 
@@ -28,7 +28,7 @@
 - [x] **E05-T06: Epic gate (partial, autopilot 2026-12-02).** [brief](completed/E05-T06-epic-gate.md); SAD rows updated, R34 sent. **The epic stays open and is not archived:** E05-T02 is blocked on R30 (user decision), R31 (E07-T25) is not built, and the host e2e of E05-T03, T04, T05 is unconfirmed.
 - [x] **E05-T07: Align with the built cart booking line and payment methods (ADR-017 D5, D6; R31, R34).** **Approved (autopilot, 2026-12-02):** [brief](completed/E05-T07-align-built-cart-booking.md); built `booking` / `booking: null` on cart lines, built `paymentMethods` without cash, a lapsed hold judged by `holdExpiresAt`; e2e specs reviewed, host run pending.
 - [x] **E05-T08: Epic gate (second run, partial, autopilot 2026-12-02).** [brief](completed/E05-T08-epic-gate-2.md); **the epic stays open:** R35 unanswered and the host e2e of the picker unconfirmed.
-- [ ] **E05-T09: Align with the built lookup (ADR-019 D3; R35).** Blocked on the backend's answer to R35: replace the provisional route, query and answer shape in `shared-logic/booking`, the mock and the specs; then the final gate and the archive.
+- [ ] **E05-T09: Align with the built lookup (ADR-019 D3; R35).** R35 is built (backend E17-T14, 2026-12-02): replace the provisional route, query and answer shape in `shared-logic/booking`, the mock and the specs; then the final gate and the archive.
 
 ## Verification Gates
 As Epic 03.

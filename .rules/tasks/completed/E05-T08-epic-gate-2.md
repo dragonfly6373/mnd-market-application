@@ -16,7 +16,7 @@ Record the state of Epic 05 after the picker: what is built, what stays provisio
 - [x] SAD J11 and the contracts row say what is built and what is provisional (R35).
 - [x] Every request of the epic is in the README with its outcome: R30 answered by the user (ADR-019), R31 and R34 built, R32 built, R33 built in the code, **R35 sent**.
 - [x] Host e2e of E05-T03, T04, T05 (5a6c4bd) and E05-T07 (71bf950) confirmed.
-- [ ] Host e2e of `slot-picker.spec.js` in both apps (**open: orchestrator**).
+- [x] Host e2e of `slot-picker.spec.js` in both apps: **PASSED on host e2e at cee8e55, orchestrator 2026-12-02; spec fix cee8e55** (buyer-web 94/94, buyer-zalo-app 39/39; the spec had expected "1 món" after a quantity-2 hold, the count is the sum of quantities, ADR-005 D8).
 - [ ] R35 answered and built, and the provisional lookup adapter and mock replaced by the built route (**open: blocks the archive**).
 
 ## Session Notes & Progress Ledger

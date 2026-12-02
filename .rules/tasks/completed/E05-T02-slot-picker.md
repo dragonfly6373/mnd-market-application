@@ -18,7 +18,7 @@
 - [x] Quantity from 1 to the places left (starting at the minimum people a slot needs); the confirm button is absent for a signed-out buyer, who gets "Đăng nhập để giữ chỗ" with `returnTo` the stall.
 - [x] Confirm = the cart add-line `{variantId, quantity, slotId}`, no price; success closes the picker and shows "Đã thêm … vào giỏ"; a refusal is worded by its `reason` in the picker (`slotFull`, `slotClosed`, `slotNotFound`, `holdLapsed`, `regionNotServed`, `unknownRegion`) and a slot refusal reads the availability again; the stall-switch confirmation still comes first.
 - [x] Offline: "Có thể đã cũ" and the confirm button disabled. Region refusal: no slots, no retry. Loading, empty, error states.
-- [x] Platform coverage: both apps, phone width via the shared styles; axe clean in unit tests; e2e specs `slot-picker.spec.js` in both apps. **PASSED on host e2e: open until the orchestrator confirms** (`yarn test:e2e`).
+- [x] Platform coverage: both apps, phone width via the shared styles; axe clean in unit tests; e2e specs `slot-picker.spec.js` in both apps. **PASSED on host e2e at cee8e55, orchestrator 2026-12-02; spec fix cee8e55** (the first host run at c81af34 failed only in `slot-picker.spec.js`: it expected "Giỏ hàng 1 món" after a quantity-2 hold, but the cart count is the sum of quantities, ADR-005 D8). Host e2e at cee8e55: buyer-web 94/94, buyer-zalo-app 39/39.
 - [x] Gates: `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2` (80 files, 814 tests), `yarn build` pass; `npx playwright test --list` web 94, Zalo 39.
 - [x] No secrets or personal data; no slot, hold or price stored on the client; no new dependency.
 

@@ -19,7 +19,7 @@
 
 ## Tasks
 
-- [ ] **E03-T01: Feedback adapters and mocks (ADR-015 D2, D9, D11).** `shared-logic/src/feedback/`: store and product rating summaries, seller rating read/write/edit/withdraw, product reviews, review write/edit/withdraw, helpful vote, report; defensive adapters (numbers, nulls, `reason` reading); query keys; `feedback.mock.js` on the plan §3 keys; unit tests.
+- [x] **E03-T01: Feedback adapters and mocks (ADR-015 D2, D9, D11).** **Approved (autopilot, 2026-12-02):** [brief](completed/E03-T01-feedback-adapters.md); 16 new tests. `shared-logic/src/feedback/`: store and product rating summaries, seller rating read/write/edit/withdraw, product reviews, review write/edit/withdraw, helpful vote, report; defensive adapters (numbers, nulls, `reason` reading); query keys; `feedback.mock.js` on the plan §3 keys; unit tests.
 - [ ] **E03-T02: Stall rating (ADR-015 D3).** `Rating` stars and `RatingSummary` in `packages/ui`; the stall page of both apps reads `GET /stores/{storeId}/rating-summary`; empty and failure states; unit and e2e tests.
 - [ ] **E03-T03: Seller rating on the order (ADR-015 D4, D6, D9).** "Đánh giá quán" on a completed order's detail in both apps: create, edit, withdraw, hidden state, refusals; unit and e2e tests.
 - [ ] **E03-T04: Line reviews (ADR-015 D5, D6, D9; provisional until R25).** "Viết đánh giá" on each line of a completed order: form, edit, withdraw, counters; mock carries `items[].id` and `items[].review`; unit and e2e tests.

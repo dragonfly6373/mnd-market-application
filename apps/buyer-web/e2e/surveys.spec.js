@@ -5,12 +5,17 @@ import { serveOidcIssuer } from './oidc-issuer.js';
 // Pending surveys (E04-T02, ADR-016 D2, D3, D8): signed out → sign in from the page's own link (the session lives in
 // memory, so no reload after sign-in) → the list with the stall names → skip one behind the confirmation. The mock
 // seeds two invitations for the buyer's delivered orders.
+// An order with no seller rating yet answers 404, by the built contract (E03-T03).
+const EXPECTED_404 = /^Failed to load resource: .* 404 .*\/api\/orders\/[^/]+\/seller-rating$/;
 const LUNCH = new Date('2026-11-23T12:30:00+07:00');
 
 test.beforeEach(async ({ page }, testInfo) => {
   testInfo.api = [];
   testInfo.consoleErrors = [];
-  page.on('console', (message) => message.type() === 'error' && testInfo.consoleErrors.push(message.text()));
+  page.on('console', (message) => {
+    const text = `${message.text()} ${message.location().url}`;
+    if (message.type() === 'error' && !EXPECTED_404.test(text)) testInfo.consoleErrors.push(text);
+  });
   page.on('pageerror', (error) => testInfo.consoleErrors.push(String(error)));
   await page.clock.setFixedTime(LUNCH);
   await serveMockApi(page, testInfo.api, { now: () => LUNCH });
@@ -54,4 +59,48 @@ test('signed out on the surveys page → sign in → the pending list → skip o
   await page.getByRole('banner').getByRole('link', { name: 'Khảo sát' }).click();
   await expect(page).toHaveURL(/\/surveys$/);
   await expect(page.getByRole('list', { name: 'Khảo sát' }).getByRole('listitem')).toHaveCount(1);
+});
+
+// E04-T03 (ADR-016 D4–D7): answer a survey from the pending list: a required question, a condition, the profile
+// screen with the notice, and the one-time receipt code. Navigation stays inside the app after sign-in.
+test('answer a survey: pages, a required question, a condition, the receipt', async ({ page }, testInfo) => {
+  await page.goto('/surveys');
+  await page.getByRole('region', { name: 'Khảo sát' }).getByRole('link', { name: 'Đăng nhập' }).click();
+  await page.getByRole('button', { name: 'Tiếp tục với Google' }).click();
+  await page.getByRole('list', { name: 'Khảo sát' }).getByRole('link', { name: 'Trả lời' }).first().click();
+  await expect(page).toHaveURL(/\/surveys\/sv_mock_csat\?invitation=inv_mock_1$/);
+  const form = page.getByRole('form', { name: 'Khảo sát sau giao hàng' });
+  await expect(form.getByText('Bước 1/3')).toBeVisible();
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await form.getByRole('button', { name: 'Tiếp' }).click();
+  await expect(form.getByRole('alert')).toHaveText('Vui lòng trả lời câu hỏi này.');
+
+  const nps = form.getByRole('radiogroup', { name: 'Bạn có sẵn lòng giới thiệu quán này không?' });
+  await nps.getByText('10', { exact: true }).click();
+  await form.getByRole('button', { name: 'Tiếp' }).click();
+  await expect(form.getByText('Điều gì khiến bạn chưa hài lòng?')).toHaveCount(0);
+  await form.getByRole('checkbox', { name: 'Hương vị' }).check();
+  await form.getByRole('button', { name: 'Tiếp' }).click();
+  await form.getByRole('textbox', { name: 'Bạn muốn nhắn gì cho quán?' }).fill('Ngon lắm');
+  await form.getByRole('button', { name: 'Tiếp' }).click();
+  await expect(form.getByText('Câu trả lời giúp gian hàng cải thiện món ăn.')).toBeVisible();
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await form.getByRole('button', { name: 'Gửi' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Cảm ơn bạn đã trả lời khảo sát' })).toBeVisible();
+  await expect(page.getByLabel('Mã biên nhận')).toHaveText('RC-MOCK-0001');
+  expect(await axeViolations(page)).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath('survey-receipt.png'), fullPage: true });
+  await page.getByRole('link', { name: 'Về danh sách khảo sát' }).click();
+  await expect(page.getByRole('list', { name: 'Khảo sát' }).getByRole('listitem')).toHaveCount(1);
+});
+
+test('the card "Khảo sát về đơn này" on a delivered order opens the form', async ({ page }) => {
+  await page.goto('/orders/order_mock_past_1');
+  await page.getByRole('region', { name: 'Chi tiết đơn hàng' }).getByRole('link', { name: 'Đăng nhập' }).click();
+  await page.getByRole('button', { name: 'Tiếp tục với Google' }).click();
+  await page.getByRole('region', { name: 'Khảo sát về đơn này' }).getByRole('link', { name: 'Trả lời' }).click();
+  await expect(page.getByRole('form', { name: 'Khảo sát sau giao hàng' })).toBeVisible();
 });

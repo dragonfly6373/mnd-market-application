@@ -3,8 +3,8 @@
 // payment links to its instructions (ADR-007). There is no cancel button. Needs the buyer's session.
 // "Liên hệ qua Zalo" opens a chat with the stall when it has a Zalo contact, pre-filled with the order number
 // only (ADR-003 D6; E02-T11).
-import { SessionStatus, needsPaymentInstructions, useLineReviewFlow, useMyReviews, useOrderDetail, useSellerRatingFlow, useSessionStore, zaloContactMessage } from '@mnd-market/shared-logic';
-import { ErrorState, Icon, LineReview, LoadingState, OrderDetail, SellerRating, ZaloContactButton } from '@mnd-market/ui';
+import { SessionStatus, needsPaymentInstructions, useLineReviewFlow, useMyReviews, useOrderDetail, useOrderSurvey, useSellerRatingFlow, useSessionStore, surveyPath, zaloContactMessage } from '@mnd-market/shared-logic';
+import { ErrorState, Icon, LineReview, LoadingState, OrderDetail, SellerRating, SurveyOrderCard, ZaloContactButton } from '@mnd-market/ui';
 import { Link, useParams } from 'react-router';
 import { useZalo } from '../app/zalo.js';
 import { useUnknownStatusWarning } from '../app/use-unknown-status-warning.js';
@@ -21,6 +21,8 @@ export function OrderDetailPage() {
   const ratingFlow = useSellerRatingFlow({ orderId, storeId: order.data?.storeId ?? null, completed });
   // ADR-015 D5, ADR-018 D2: the buyer's reviews of this order, by line, only for a completed order.
   const myReviews = useMyReviews(orderId, { enabled: completed });
+  // ADR-016 D2: the pending survey of this order, when there is one (a delivered order).
+  const survey = useOrderSurvey(orderId, { enabled: completed && status === SessionStatus.SIGNED_IN });
 
   let body;
   if (status !== SessionStatus.SIGNED_IN || needsSignIn(order.error)) body = <SignInRequired returnTo={orderPath(orderId)} />;
@@ -36,7 +38,12 @@ export function OrderDetailPage() {
     ) : null;
     const zaloUserId = stall?.contact?.zaloUserId;
     const contact = zaloUserId ? <ZaloContactButton onOpen={() => zalo.openChat(zaloUserId, zaloContactMessage(order.data.displayId))} /> : null;
-    body = <OrderDetail order={order.data} stall={stall} paymentAction={payment} contact={contact} renderLineAction={completed ? (line) => <OrderLineReview orderId={orderId} line={line} reviews={myReviews} /> : null} feedback={<SellerRating flow={ratingFlow} delivery={order.data.fulfillmentMode === 'DELIVERY'} />} />;
+    body = <OrderDetail order={order.data} stall={stall} paymentAction={payment} contact={contact} renderLineAction={completed ? (line) => <OrderLineReview orderId={orderId} line={line} reviews={myReviews} /> : null} feedback={
+      <>
+        <SellerRating flow={ratingFlow} delivery={order.data.fulfillmentMode === 'DELIVERY'} />
+        <SurveyOrderCard item={survey} renderAnswerLink={(item, label) => <Link to={surveyPath(item.surveyId, item.invitationId)} className="button button--primary">{label}</Link>} />
+      </>
+    } />;
   }
 
   return (

@@ -1,11 +1,9 @@
 // The buyer's pending surveys (Storefront SAD §4 J10, ADR-016 D2, D3, D8; E04-T02). Needs the buyer's session.
-import { SessionStatus, signInPath, usePendingSurveyList, useSessionStore } from '@mnd-market/shared-logic';
+import { SessionStatus, signInPath, surveyPath, usePendingSurveyList, useSessionStore } from '@mnd-market/shared-logic';
 import { EmptyState, SurveyList } from '@mnd-market/ui';
 import { Link } from 'react-router';
 import { needsSignIn, HomeLink } from './order-states.jsx';
 
-/** The answering page of one survey; the invitation ID is the only thing in the query string (ADR-016 D13). */
-export const surveyPath = (surveyId, invitationId) => `/surveys/${encodeURIComponent(surveyId)}${invitationId ? `?invitation=${encodeURIComponent(invitationId)}` : ''}`;
 
 const renderAnswerLink = (item, label) => (
   <Link to={surveyPath(item.surveyId, item.invitationId)} className="button button--primary">

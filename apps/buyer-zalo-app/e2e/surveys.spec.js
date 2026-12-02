@@ -7,13 +7,15 @@ import { APP_ID, ORIGIN, serveMiniApp } from './zalo-host.js';
 // `returnTo` (the session lives in memory, so no reload after sign-in), see the list, skip one behind the confirmation,
 // and reach the page again from the account bar.
 const BASE = `${ORIGIN}/zapps/${APP_ID}`;
+// An order with no seller rating yet answers 404, by the built contract (E03-T03); Chromium names only the status.
+const EXPECTED_404 = (message) => / 404 /.test(message.text()) && /\/api\/orders\/[^/]+\/seller-rating$/.test(message.location().url);
 const EHOME3 = { id: 'cl_mock_ehome3', name: 'Ehome 3', salesChannelId: 'sc_mock_ehome3', regionId: 'reg_mock_vn' };
 
 test.beforeEach(async ({ page }, testInfo) => {
   testInfo.offOrigin = [];
   testInfo.api = [];
   testInfo.consoleErrors = [];
-  page.on('console', (message) => message.type() === 'error' && testInfo.consoleErrors.push(message.text()));
+  page.on('console', (message) => message.type() === 'error' && !EXPECTED_404(message) && testInfo.consoleErrors.push(message.text()));
   page.on('pageerror', (error) => testInfo.consoleErrors.push(String(error)));
   await page.addInitScript((cluster) => {
     if (!localStorage.getItem('mnd-market.cluster')) localStorage.setItem('mnd-market.cluster', JSON.stringify({ state: { cluster }, version: 2 }));
@@ -48,4 +50,38 @@ test('pending surveys: sign in, the list, skip one, and the account bar', async 
   await bar.getByText('Tài khoản').click();
   await bar.getByRole('link', { name: 'Khảo sát' }).click();
   await expect(page).toHaveURL(`${BASE}/surveys`);
+});
+
+// E04-T03 (ADR-016 D4–D7) in the Mini App at 360 px: answer from the pending list and see the one-time receipt.
+test('answer a survey: pages, a required question, a condition, the receipt', async ({ page }, testInfo) => {
+  await page.goto(`${BASE}/sign-in?returnTo=%2Fsurveys`);
+  await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
+  await page.getByRole('list', { name: 'Khảo sát' }).getByRole('link', { name: 'Trả lời' }).first().click();
+  await expect(page).toHaveURL(`${BASE}/surveys/sv_mock_csat?invitation=inv_mock_1`);
+  const form = page.getByRole('form', { name: 'Khảo sát sau giao hàng' });
+  await expect(form.getByText('Bước 1/3')).toBeVisible();
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await form.getByRole('button', { name: 'Tiếp' }).click();
+  await expect(form.getByRole('alert')).toHaveText('Vui lòng trả lời câu hỏi này.');
+
+  const nps = form.getByRole('radiogroup', { name: 'Bạn có sẵn lòng giới thiệu quán này không?' });
+  await nps.getByText('10', { exact: true }).click();
+  await form.getByRole('button', { name: 'Tiếp' }).click();
+  await form.getByRole('checkbox', { name: 'Hương vị' }).check();
+  await form.getByRole('button', { name: 'Tiếp' }).click();
+  await form.getByRole('textbox', { name: 'Bạn muốn nhắn gì cho quán?' }).fill('Ngon lắm');
+  await form.getByRole('button', { name: 'Tiếp' }).click();
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await form.getByRole('button', { name: 'Gửi' }).click();
+  await expect(page.getByLabel('Mã biên nhận')).toHaveText('RC-MOCK-0001');
+  await page.screenshot({ path: testInfo.outputPath('survey-receipt.png'), fullPage: true });
+});
+
+test('the card "Khảo sát về đơn này" on a delivered order opens the form', async ({ page }) => {
+  await page.goto(`${BASE}/sign-in?returnTo=%2Forders%2Forder_mock_past_1`);
+  await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
+  await page.getByRole('region', { name: 'Khảo sát về đơn này' }).getByRole('link', { name: 'Trả lời' }).click();
+  await expect(page.getByRole('form', { name: 'Khảo sát sau giao hàng' })).toBeVisible();
 });

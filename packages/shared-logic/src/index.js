@@ -227,3 +227,12 @@ export {
   visibleQuestions,
   withdrawResponseByReceipt,
 } from './surveys/surveys.js';
+export {
+  askableProfileFields,
+  pendingForOrder,
+  surveyPath,
+  surveySteps,
+  useOrderSurvey,
+  useSurveyAnswering,
+  validateProfile,
+} from './surveys/answering.js';

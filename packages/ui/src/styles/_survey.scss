@@ -35,3 +35,121 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
+
+.survey-form,
+.survey-receipt,
+.survey-order-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.survey-order-card {
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.survey-order-card__title,
+.survey-form__step,
+.survey-form__notice-title {
+  margin: 0;
+  font-size: var(--font-size-md);
+}
+
+.survey-form__progress {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.survey-form__question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.survey-form__legend {
+  padding: 0;
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.survey-form__required {
+  color: var(--color-danger);
+  font-weight: var(--font-weight-regular);
+}
+
+.survey-form__scale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.survey-form__point {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.survey-form__point--on {
+  border-color: var(--color-primary-strong);
+  background: var(--color-primary-strong);
+  color: var(--color-on-primary);
+}
+
+.survey-form__radio {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.survey-form__point:focus-within {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.survey-form__options,
+.survey-form__profile,
+.survey-form__contact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.survey-form__option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+}
+
+.survey-form__notice {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: var(--font-size-sm);
+}
+
+.survey-receipt__code {
+  margin: 0;
+  padding: var(--space-3);
+  border: var(--border-width) dashed var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-lg);
+  overflow-wrap: anywhere;
+}

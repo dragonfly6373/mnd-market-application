@@ -1,0 +1,38 @@
+# E04-T03 Answering form
+
+## Metadata
+- **Owner:** not assigned and autopilot (`sandbox-autopilot`)
+- **Branch:** `sandbox/main`
+- **Parent Epic:** [04-post-delivery-surveys.md](../04-post-delivery-surveys.md); master index [README](../README.md)
+- **Specs & ADRs:** [ADR-016](../../adr/016-post-delivery-surveys-client.md) D2, D4–D7, D9, D12, D13; [ADR-018](../../adr/018-backend-answers-2026-12-02.md) D4; [Storefront SAD](../../specs/02-1_SAD_Storefront.md) §4 J10
+- **Backend Contracts:** built `GET /feedback/surveys/{id}`, `POST /feedback/surveys/{id}/responses` (backend E16-T13); survey `reason`s (E16-T25) not built, read first when present
+- **Prerequisites:** E04-T01, E04-T02 (approved)
+- **Status:** approved (autopilot, 2026-12-02), e2e criterion open
+
+## Objective
+`/surveys/:surveyId?invitation=` in both apps: one screen per survey page, required questions, every question type, `showIf` conditions, the collection notice with the profile fields, refusals, the thanks with the one-time receipt code; the card "Khảo sát về đơn này" on a delivered order's page; the "Trả lời" link of the pending list lands on the form. Exclusions: the answered history, results and "my answers by receipt" (E04-T04).
+
+## Acceptance Criteria
+- [x] Pages and conditions: a screen per page that still has a shown question; a hidden question is neither required nor sent; a changed condition drops the stored answer (`answering.test.js`, `SurveyAnswer.test.jsx` in both apps).
+- [x] Required questions block "Tiếp" with a message; the profile fields are optional unless `required`; a religion needs its own consent; `time` is never asked.
+- [x] Submission sends `surveyVersion`, `noticeHash`, `invitationId`, the wire answers, `profile` only for collected fields, `contactRequested` only when ticked in `identified` mode, one `Idempotency-Key` per attempt (kept across an offline retry).
+- [x] The receipt code is shown once with a copy button and is not in `localStorage` or `sessionStorage`; a `confidential` survey says it is the only way back.
+- [x] Refusals: `409` reloads the survey and keeps the typed answers with a notice; `422` says the survey ended; closed survey shows "Khảo sát đã kết thúc"; not found; sign-in gate returns to the same survey and invitation.
+- [x] Leaving with typed answers asks first (router blocker and `beforeunload`; ADR-016 D9).
+- [x] The order page shows the card for a delivered order with a pending survey, and not otherwise; the pending list's "Trả lời" lands on the form.
+- [x] Gates: `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2` (69 files, 699 tests), `yarn build`, `npx playwright test --list` (web 80 across two projects, Zalo 33).
+- [ ] Platform coverage: `surveys.spec.js` in both apps (answer end to end, the order card; overflow and axe at 360 px); **host-only, not run here: open until the orchestrator confirms**.
+- [x] No secrets or personal data stored or logged (answers, profile and receipt live in component state only).
+
+## Implementation Steps
+- [x] Read ADR-016, E04-T01 adapters and mock, the order pages.
+- [x] `shared-logic/src/surveys/answering.js` (steps, profile check, `useSurveyAnswering`, `useOrderSurvey`, `surveyPath`); `ui` `SurveyForm`, `SurveyReceipt`, `SurveyOrderCard`, styles; both apps' `SurveyAnswerPage`, route, `use-leave-guard.js`, order-page card; tests; e2e.
+- [x] Run the gates.
+
+## Session Notes & Progress Ledger
+### 2026-12-02 (Session 1, autopilot run 9)
+- **Verified:** lint, deps, vitest (69 files, 699 tests), build clean; `playwright test --list` web 80, Zalo 33; MemAvailable 6.2 GiB. No browser: **the orchestrator runs the host e2e gate**.
+- **References Consulted:** ADR-016, ADR-018, the built `SurveySubmissionRequest` (profile values: gender `female|male|other|prefer_not_to_say`, contact type `email|phone`, name max 100).
+- **Changes:** see Implementation Steps; `surveyPath` moved from `SurveysPage` to shared-logic.
+- **Blockers/Decisions:** the receipt screen (epic text put it in E04-T04) is built here because a submission needs an outcome; E04-T04 keeps the history, results and "my answers by receipt". ASSUMPTION (needs user confirmation): the profile screen is one step placed by `profilePlacement` (`first` or `last`), and the collection notice appears on it (or on the last question screen when no profile field is asked). ASSUMPTION (needs user confirmation): "Về bạn" is the profile step heading; gender choices are labelled Nữ, Nam, Khác, Không muốn nói; contact types Email and Số điện thoại. The step count changes as conditions show or hide pages. Refusal `reason`s (E16-T25) are not built: `409` is worded "changed or already answered" until then.
+- **Next:** E04-T04.

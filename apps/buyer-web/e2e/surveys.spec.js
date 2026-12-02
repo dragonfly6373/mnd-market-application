@@ -77,7 +77,7 @@ test('answer a survey: pages, a required question, a condition, the receipt', as
   await expect(form.getByRole('alert')).toHaveText('Vui lòng trả lời câu hỏi này.');
 
   const nps = form.getByRole('radiogroup', { name: 'Bạn có sẵn lòng giới thiệu quán này không?' });
-  await nps.getByText('10', { exact: true }).click();
+  await nps.getByRole('radio', { name: '10', exact: true }).check();
   await form.getByRole('button', { name: 'Tiếp' }).click();
   await expect(form.getByText('Điều gì khiến bạn chưa hài lòng?')).toHaveCount(0);
   await form.getByRole('checkbox', { name: 'Hương vị' }).check();
@@ -113,7 +113,7 @@ test('answered history and my answers by receipt code', async ({ page }) => {
   await page.getByRole('button', { name: 'Tiếp tục với Google' }).click();
   await page.getByRole('list', { name: 'Khảo sát' }).getByRole('link', { name: 'Trả lời' }).nth(1).click();
   const form = page.getByRole('form', { name: 'Góp ý nhanh' });
-  await form.getByText('5', { exact: true }).click();
+  await form.getByRole('radio', { name: '5', exact: true }).check();
   await form.getByRole('button', { name: 'Gửi' }).click();
   const code = (await page.getByLabel('Mã biên nhận').textContent()).trim();
   expect(code).toMatch(/^RC-MOCK-/);

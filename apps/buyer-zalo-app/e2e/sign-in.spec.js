@@ -69,16 +69,36 @@ test('signs in from the account bar, then again on the same device without the p
   expect(await storedKeys(page)).not.toContain('mnd-market.zalo-device');
 });
 
-test('a phone that belongs to another account: signed in, with the notice', async ({ page }, testInfo) => {
+test('a phone that belongs to another account: signed in, the identity link offer, then "Để sau" returns', async ({ page }, testInfo) => {
   await page.addInitScript(() => {
     window.__zaloStandIn = { accessToken: 'zat_minh', phoneToken: 'pht_900000001' };
   });
   await page.goto(`${BASE}/sign-in?returnTo=%2Fcart`);
   await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
-  await expect(page.getByText('Số điện thoại đã gắn với tài khoản khác')).toBeVisible();
+  // E02-T36, ADR-014: the offer replaces the old "belongs to another account" notice.
+  await expect(page.getByText('Bạn đã đăng nhập bằng Zalo.')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Liên kết với tài khoản MND Market của bạn' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Gửi mã xác nhận' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Để sau' })).toBeVisible();
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   expect(await axeViolations(page)).toEqual([]);
-  await page.screenshot({ path: testInfo.outputPath('sign-in-link-notice.png'), fullPage: true });
-  await page.getByRole('link', { name: 'Tiếp tục' }).click();
+  await page.screenshot({ path: testInfo.outputPath('sign-in-link-offer.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Để sau' }).click();
+  await expect(page).toHaveURL(`${BASE}/cart`);
+});
+
+test('a phone that belongs to another account: "Gửi mã xác nhận" reaches the code step', async ({ page }, testInfo) => {
+  await page.addInitScript(() => {
+    window.__zaloStandIn = { accessToken: 'zat_minh', phoneToken: 'pht_900000001' };
+  });
+  await page.goto(`${BASE}/sign-in?returnTo=%2Fcart`);
+  await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
+  await page.getByRole('button', { name: 'Gửi mã xác nhận' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Nhập mã xác nhận' })).toBeVisible();
+  await expect(page.getByLabel('Mã xác nhận')).toBeVisible();
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath('sign-in-link-code.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Để sau' }).click();
   await expect(page).toHaveURL(`${BASE}/cart`);
 });

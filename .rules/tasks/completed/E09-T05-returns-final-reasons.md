@@ -23,7 +23,7 @@
 - **Verified:** `yarn lint` clean; `yarn check:deps` OK; vitest (`--maxWorkers=2`) `returns.test.js`, `Returns.test.jsx`, `Orders.test.jsx` pass (19 + new file); `yarn build` OK; e2e: host only (the stubbed specs use the mock, which now sends the final codes; the closed-window 409 is unchanged). Full suite: not run (scoped per testing plan).
 - **References Consulted:** the backend note's reason table; `returns.js`, `returns.mock.js`, `Returns.jsx`.
 - **Changes:** `returns.js`, `returns.mock.js`, `returns.test.js`, `Returns.jsx` (new words `alreadyInspected`, `canceled`, `notActionable`), new `Returns.test.jsx`.
-- **Blockers/Decisions:** the ADR-029 markers (D1, D3, D4, D6) stay unconfirmed. The Vietnamese words for `returnCanceled` and `returnNotActionable` are the client's own wording (ASSUMPTION).
+- **Blockers/Decisions:** the ADR-029 markers (D1, D3, D4, D6) are confirmed by user decision 2026-12-03 (H). The Vietnamese words for `returnCanceled` and `returnNotActionable` are the client's own wording (confirmed by user decision 2026-12-03 (H)).
 - **Next:** none.
 
 ### 2026-12-04 (run 26)

@@ -74,4 +74,4 @@ Check each outcome in the backend `adr/INDEX.md` at session start when a depende
 
 ## Blocked Backend Work (not a request)
 
-- **Wallet credit (backend E07-T04, `PUT`/`DELETE /carts/{id}/wallet-credit`, 15-minute hold; note `2026-12-04-cart-wallet-credit.md`):** no wallet UI is built. There is no customer wallet balance read route, and a cart fully covered by credit cannot check out yet (open user decision). Recorded by ADR-029 D9 (autopilot run 24); revisit when both are answered.
+- **Wallet credit (backend E07-T04):** UNBLOCKED by user decision 2026-12-03 (Q10 = a): store-api adds a signed-in balance read route and provider-free placement for a fully covered cart. Built by [Epic 11](11-wallet-credit.md) under [ADR-031](../adr/031-wallet-credit.md). Q11 (IAM `store-api` audience) is a backend/IAM matter: nothing to build in the storefront.

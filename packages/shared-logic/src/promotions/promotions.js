@@ -8,7 +8,7 @@
 // The cart read carries the stored code (backend ADR-081 D6, E07-T30; ADR-021 note 2026-12-03): `promotionCode`,
 // `promotionCodeApplied`, `promotionCodeReason` (toCartPromotion), so the applied code, "Bỏ mã" and the "no longer applies"
 // state with its reason come from the read and survive a reload. The `PUT`/`DELETE` answers only give immediate totals.
-// A code that stops applying stays on the cart with its reason until the buyer removes it (backend ASSUMPTION).
+// A code that stops applying stays on the cart with its reason until the buyer removes it (backend rule, confirmed by user decision 2026-12-03 (E)).
 // A reward code is single-use but not bound to a customer (user decision 2026-12-03).
 import { useCallback, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -29,7 +29,7 @@ export const PromotionReason = Object.freeze({
   BETTER_DISCOUNT: 'betterDiscountApplied',
 });
 
-// ASSUMPTION (needs user confirmation): buyer-facing wording of each refusal (the backend gives only the reason).
+// confirmed by user decision 2026-12-03 (E): buyer-facing wording of each refusal (the backend gives only the reason).
 const REASON_COPY = Object.freeze({
   [PromotionReason.NOT_FOUND]: 'Mã giảm giá không đúng. Kiểm tra lại cách viết rồi thử lại.',
   [PromotionReason.USAGE_LIMIT_REACHED]: 'Mã này đã được dùng hết lượt.',

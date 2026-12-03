@@ -55,7 +55,7 @@ export function refundStateText(refund) {
 }
 
 /**
- * The note after a refund amount (backend ADR-082 D5). ASSUMPTION (backend, needs user confirmation): the amount is the order line's
+ * The note after a refund amount (backend ADR-082 D5). (confirmed by user decision 2026-12-03 (E)): the amount is the order line's
  * unit price times quantity, before order-level discounts, so the store confirms the final sum.
  */
 export const REFUND_AMOUNT_NOTE = 'Số tiền theo giá đặt, chưa trừ ưu đãi của đơn; gian hàng xác nhận số hoàn.';

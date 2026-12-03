@@ -14,7 +14,7 @@ const SIGN_IN = () => failure(401, 'UNAUTHORIZED', 'A signed-in buyer is require
 /** The mock's one price per booking hour (`MOCK_BOOKING_VARIANT.amount`, 150000 VND); a markdown slot costs less (priceDiffers). */
 const BOOKED_PRICE = 150000;
 
-/** The backend's cap of live waitlist entries per person (backend ADR-082, notice D). ASSUMPTION (backend, needs user confirmation). */
+/** The backend's cap of live waitlist entries per person (backend ADR-082, notice D). confirmed by user decision 2026-12-03 (E). */
 export const WAITLIST_LIMIT = 20;
 const LIVE = ['WAITING', 'NOTIFIED', 'OFFERED'];
 

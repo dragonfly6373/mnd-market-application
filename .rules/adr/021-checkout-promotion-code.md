@@ -1,6 +1,6 @@
 # ADR-021: Promotion Code at Checkout
 
-**Status:** APPROVED (autopilot, 2026-12-03). The backend decisions it follows are the user's (backend ADR-079 D1–D4, 2026-12-03) and autopilot's (backend ADR-081, with ASSUMPTIONs); the client choices below are autopilot design choices, and the buyer-facing wording is marked ASSUMPTION (needs user confirmation).
+**Status:** APPROVED (autopilot, 2026-12-03). The backend decisions it follows are the user's (backend ADR-079 D1–D4, 2026-12-03) and autopilot's (backend ADR-081, with ASSUMPTIONs); the client choices below are autopilot design choices, and the buyer-facing wording is confirmed by user decision 2026-12-03 (E).
 **Date:** 2026-12-03
 **Scope:** How both apps let a buyer enter, replace and remove a promotion code on the cart and the checkout summary, show the discount, and handle a code that stops applying or is used up first. Resolves the proposal of [ADR-020](020-survey-reward-code-client.md) §3 (ADR-020 stays as written; this ADR replaces its D5 "no checkout change").
 **Backend records relied on** (read in the backend `sandbox/main` code and ADRs, merged at backend `f9251adb`): backend ADR-081 D1–D5 (E07-T27): `PUT /carts/{cartId}/promotion-code` `{code}` and `DELETE /carts/{cartId}/promotion-code`, both answering `{code, applied, totals}` with `totals` = `CartTotalsResponse` of `POST /carts/{cartId}/recalculate`; same access as the other cart routes; `CartController.applyPromotionCode`, `CartPromotionCodeResponse`, `ApplyPromotionCodeRequest`; one code per cart (a new `PUT` replaces it); exact match after trimming, at most 64 characters; the code is checked again at every recalculation; refusals carry `errors[0].reason`: `promotionCodeNotFound` (400), `promotionUsageLimitReached`, `promotionNotActive`, `promotionBudgetReached`, `betterDiscountApplied`, `promotionNotApplicable` (409), a blank or over-long code is a plain 400. Backend ADR-079 D1–D6 (E05-T12): the use is reserved at order placement; a limit reached between cart and placement refuses completion with `409` `promotionUsageLimitReached` and the order is not created; a cancel before completion gives the use back, a refund does not. The notice `MARKET-NOTICE-2026-12-03-cart-promotion-codes.md` (in `/contracts/backend-requests/processed/`).
@@ -30,9 +30,9 @@
 
 - The reward code is single-use but not bound to a customer: whoever applies it first and places the order uses it. The field never claims otherwise. (Confirmed by user decision 2026-12-03: first to use it wins; not bound in the MVP.)
 - The cart read never shows the code. A buyer who reloads sees the discount but not the code; "Bỏ mã" is shown only when this session kept the code (an unnamed discount may come from an automatic promotion).
-- The refusal copy and the wording of D4–D7 are ASSUMPTIONS (needs user confirmation); the behavior follows the backend's ASSUMPTIONs (one code, `BEST` strategy, refusal reasons).
+- The refusal copy and the wording of D4–D7 are confirmed by user decision 2026-12-03 (E); the behavior follows the backend's ASSUMPTIONs (one code, `BEST` strategy, refusal reasons).
 
-## 4. ASSUMPTIONS (need user confirmation)
+## 4. Assumptions (items 1 and 2 confirmed by user decision 2026-12-03 (E); item 3 still needs confirmation)
 
 1. The Vietnamese wording of the six refusals, the "no longer applies" state, the checkout completion notice, and the single-use hint ("Mã dùng một lần sẽ hết hiệu lực sau khi bạn đặt hàng.").
 2. The control is shown on both the cart page and the checkout summary (not checkout only).
@@ -53,4 +53,4 @@ Backend ADR-081 D6 (E07-T30, backend store run 22 at `6524080c`, additive) adds 
 | D7 (spent code forgotten at completion) | The spent code stays on the cart with `promotionUsageLimitReached` (backend D6); the client still asks `POST …/recalculate` and re-reads, and the field shows the reason "Mã này đã được dùng hết lượt." |
 | §3 first two bullets, §4 item 3 ("code forgotten on reload") | No longer true. A code from an automatic promotion alone is not shown as a code (the read has `promotionCode: null`). |
 
-§4 items 1 and 2 stay ASSUMPTIONS (needs user confirmation). New ASSUMPTION (needs user confirmation): a code that stops applying stays visible with its reason until the buyer removes it (follows the backend's own ASSUMPTION).
+§4 items 1 and 2 are confirmed by user decision 2026-12-03 (E). The §5 rule: a code that stops applying stays visible with its reason until the buyer removes it (follows the backend's own rule), confirmed by user decision 2026-12-03 (E).

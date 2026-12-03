@@ -30,3 +30,7 @@ Both apps: adding a product from another stall keeps existing carts; the cart pa
 - **Changes:** `cart-store.js` (`selectStall`; `startNewCart` and `needsStallSwitchConfirmation` removed), `carts.js` (`useAllCarts`; `useAddToCart` without the dialog), `Cart.jsx` (`stallSwitchConfirmOptions` removed), both `CartPage.jsx`, `StallPage.jsx`, `AppLayout.jsx` (count = sum), `_cart.scss` (`.cart-card`), tests, web e2e.
 - **Blockers/Decisions:** R41 `MARKET-REQ-2026-12-03-open-carts-list.md` written (no route lists open carts). No provisional adapter: the list works from the local pointers and nothing visible needs the route, so the client makes no call to a route that does not exist. ASSUMPTION: the page title stays "Giỏ hàng" (not the cart page) so the navigation name and links stay the same.
 - **Next:** E08-T05.
+
+### 2026-12-03 (orchestrator, host evidence)
+- **Verified:** PASSED on host e2e (scoped gate) at 8f31fbe (orchestrator, 2026-12-03): lint clean, vitest (changed) 725/725, build OK, buyer-web cart/chat/inbox 6/6, buyer-zalo-app chat/inbox 2/2 (`logs/host-gate-market-scoped-8f31fbe.log`). Full suite: not run (scoped per testing plan).
+- **Lessons:** below the mobile breakpoint the account toggle shows only its icon, so open the menu with `page.getByRole('banner').locator('summary')`; the open account menu covers the page on desktop, so close it before acting and reopen it to check its link; a server-confirmed control (promotions opt-in) is clicked and awaited with `toBeChecked()`, never `check()` (70d60ce).

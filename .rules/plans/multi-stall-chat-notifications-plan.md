@@ -21,7 +21,8 @@
 - [x] E08-T02: the carts of every stall listed together on the cart page (D4, D5)
 - [x] E08-T03: cancelled (M1 = M-A)
 - [x] E08-T05: notification inbox and promotions opt-in (D7)
-- [ ] E08-T04: chat on the order detail (D6)
+- [x] E08-T04: chat on the order detail (D6), provisional mock
+- [ ] E08-T06: adopt the real R39 chat contract (blocked: backend E21-T02)
 
 ## 4. Phase Verification Gates
 - **Entry Criteria:** Epic 07 complete; ADR-025 approved.
@@ -30,3 +31,4 @@
 ## 5. Decisions & Progress
 - 2026-12-03 (run 19): plan and ADR-025 written; E08-T01 built; R-requests written; M1–M7 OPEN.
 - 2026-12-03 (run 20): user decision 2026-12-03 (decision 24) approves M1–M7 as recommended; T03 cancelled; T02, T05, T04 staged.
+- 2026-12-03 (run 20): T02, T05 built; T04 built behind a provisional mock; T06 added.

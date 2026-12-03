@@ -1,6 +1,6 @@
 # Epic 08: Multi-Stall Cart, Chat and Notifications (Option 7)
 
-**Status:** ACTIVE: T01 done; M1–M7 decided by user decision 2026-12-03 (decision 24, [ADR-025](../adr/025-multi-stall-chat-notifications.md) D4–D7); T02, T05, T04 unblocked (R39, R40 built in parallel by the backend; provisional mock until committed); T03 cancelled
+**Status:** ACTIVE: T01, T02, T04 (provisional), T05 done; T03 cancelled (M-A); T06 open (adopt the real chat contract once the backend commits it). M1–M7 decided by user decision 2026-12-03 (decision 24, [ADR-025](../adr/025-multi-stall-chat-notifications.md) D4–D7)
 **Phase:** F
 **Goal and ownership:** shop several stalls, chat with a stall, and be notified, in both apps. Unparked by user decision 2026-12-03 (decision 16, Option 7).
 **Reading list:** [ADR-025](../adr/025-multi-stall-chat-notifications.md); [plan](../plans/multi-stall-chat-notifications-plan.md); [ADR-001](../adr/001-storefront-architecture.md) D5, D6, D9; requests `/contracts/backend-requests/MARKET-REQ-2026-12-03-{multi-stall-checkout,buyer-seller-chat,notification-inbox-and-events}.md`.
@@ -12,7 +12,8 @@
 - [x] E08-T02: the cart page lists the carts of every stall, one card and one checkout button each; the header count is the sum (M1 = M-A, ADR-025 D4, D5). [brief](completed/E08-T02-multi-stall-cart-list.md)
 - [x] ~~E08-T03: one checkout action for several stalls~~ **cancelled** (M1 = M-A, no batch checkout; R38 not needed).
 - [x] E08-T05: notification inbox in both apps and the promotions opt-in (M6, M7; ADR-025 D7; R40). [brief](completed/E08-T05-notification-inbox.md)
-- [ ] E08-T04: chat on the order detail (M2–M5; ADR-025 D6; R39). [brief](backlog/E08-T04-order-chat.md)
+- [x] E08-T04: chat on the order detail (M2–M5; ADR-025 D6; R39), built behind a **provisional** mock. [brief](completed/E08-T04-order-chat.md)
+- [ ] E08-T06: adopt the real R39 chat contract (backend ADR-084, E21-T02/T03) in both apps; replace `chat.js` shapes and the mock (blocked: the backend has not committed the buyer chat routes; run 21).
 
 ## Verification Gates
 `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2`, `yarn build`; e2e host only.

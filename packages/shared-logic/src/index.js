@@ -186,6 +186,19 @@ export {
   PushChannelOffError,
 } from './notifications/web-push.js';
 export {
+  CHAT_NOTE_MAX,
+  CHAT_POLL_MS,
+  CHAT_REPORT_REASONS,
+  CHAT_RETENTION_DAYS,
+  CHAT_TEXT_MAX,
+  chatKeys,
+  chatProblem,
+  toChatMessage,
+  toConversation,
+  useChatCacheReset,
+  useOrderChat,
+} from './chat/chat.js';
+export {
   INBOX_PAGE_SIZE,
   PROMOTIONS_CHANNEL,
   fetchInboxPage,

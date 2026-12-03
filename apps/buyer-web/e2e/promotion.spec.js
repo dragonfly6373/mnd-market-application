@@ -81,7 +81,7 @@ test('cart: apply, refusals in Vietnamese, a code that stops applying, check aga
 
   // Back to two portions: the backend checks the code again and it applies; a reload keeps it; another code replaces it; then it is removed.
   await page.getByRole('button', { name: 'Tăng số lượng Cơm gà xối mỡ' }).click();
-  await expect(totalRow(page, 'Tổng cộng')).toContainText('90.000');
+  await expect(totalRow(page, 'Tổng cộng')).toContainText('81.000');
   await expect(totalRow(page, 'Giảm giá')).toContainText('9.000');
   await page.reload();
   await expect(page.getByText(/Đã áp dụng mã/)).toBeVisible();

@@ -9,6 +9,8 @@ import { useSessionStore } from '../stores/session-store.js';
 import {
   PROMOTION_CODE_MAX_LENGTH,
   PromotionReason,
+  SURVEY_REWARD_BOUND_COPY,
+  SURVEY_REWARD_NEEDS_ACCOUNT_COPY,
   applyPromotionCode,
   checkPromotionCode,
   promotionErrorText,
@@ -111,6 +113,13 @@ describe('refusals in Vietnamese (backend ADR-081 refusal table)', () => {
     expect(promotionErrorText(plain)).toBe(generic);
     expect(promotionErrorText({ hasReason: () => false })).toBe(generic);
     expect(promotionErrorText(null)).toBe(generic);
+  });
+
+  it('has Vietnamese copy for the survey reward binding refusals (placement only, backend E05-T13)', () => {
+    const refused = (reason) => ({ hasReason: (name) => name === reason });
+    expect(promotionErrorText(refused(PromotionReason.SURVEY_REWARD_BOUND))).toBe(SURVEY_REWARD_BOUND_COPY);
+    expect(promotionErrorText(refused(PromotionReason.SURVEY_REWARD_NEEDS_ACCOUNT))).toBe(SURVEY_REWARD_NEEDS_ACCOUNT_COPY);
+    expect(promotionReasonText('surveyRewardNeedsAccount')).toContain('đăng nhập');
   });
 
   it('knows every refusal the mock offers', () => {

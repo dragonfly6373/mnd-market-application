@@ -9,7 +9,7 @@
 // `promotionCodeApplied`, `promotionCodeReason` (toCartPromotion), so the applied code, "Bỏ mã" and the "no longer applies"
 // state with its reason come from the read and survive a reload. The `PUT`/`DELETE` answers only give immediate totals.
 // A code that stops applying stays on the cart with its reason until the buyer removes it (backend rule, confirmed by user decision 2026-12-03 (E)).
-// A reward code is single-use but not bound to a customer (user decision 2026-12-03).
+// A reward code is single-use; since backend E05-T13 (user decision 26f) it is bound to the first customer who orders with it.
 import { useCallback, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { create } from 'zustand';
@@ -27,10 +27,19 @@ export const PromotionReason = Object.freeze({
   BUDGET_REACHED: 'promotionBudgetReached',
   NOT_APPLICABLE: 'promotionNotApplicable',
   BETTER_DISCOUNT: 'betterDiscountApplied',
+  /** Refused at placement only (backend E05-T13, user decision 26f): a survey reward code belongs to the first customer who orders with it. */
+  SURVEY_REWARD_BOUND: 'surveyRewardBoundToAnotherCustomer',
+  SURVEY_REWARD_NEEDS_ACCOUNT: 'surveyRewardNeedsAccount',
 });
+
+// ASSUMPTION (needs user confirmation): the cart does not refuse a survey reward code earlier, only placement does, and a cancelled first order keeps the binding.
+export const SURVEY_REWARD_BOUND_COPY = 'Mã quà tặng này đã gắn với một tài khoản khác nên không dùng được cho tài khoản của bạn. Hãy bỏ mã khỏi giỏ hàng để tiếp tục đặt hàng.';
+export const SURVEY_REWARD_NEEDS_ACCOUNT_COPY = 'Mã quà tặng khảo sát chỉ dùng được khi đã đăng nhập. Hãy đăng nhập rồi đặt hàng lại.';
 
 // confirmed by user decision 2026-12-03 (E): buyer-facing wording of each refusal (the backend gives only the reason).
 const REASON_COPY = Object.freeze({
+  [PromotionReason.SURVEY_REWARD_BOUND]: SURVEY_REWARD_BOUND_COPY,
+  [PromotionReason.SURVEY_REWARD_NEEDS_ACCOUNT]: SURVEY_REWARD_NEEDS_ACCOUNT_COPY,
   [PromotionReason.NOT_FOUND]: 'Mã giảm giá không đúng. Kiểm tra lại cách viết rồi thử lại.',
   [PromotionReason.USAGE_LIMIT_REACHED]: 'Mã này đã được dùng hết lượt.',
   [PromotionReason.NOT_ACTIVE]: 'Mã này chưa đến hạn hoặc đã hết hạn sử dụng.',

@@ -30,6 +30,11 @@ function renderAt(path, { mock = createStorefrontMockFetch({ now: () => LUNCH })
   return { ...view, router, calls, zalo };
 }
 
+const refuseCompletion = (mock, reason, status) => async (url, init) =>
+  String(url).endsWith('/checkout/complete')
+    ? new Response(JSON.stringify({ data: null, meta: null, errors: [{ code: 'DOMAIN_CONFLICT', message: 'x', reason }] }), { status, headers: { 'Content-Type': 'application/json' } })
+    : mock(url, init);
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(LUNCH);
@@ -43,6 +48,27 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('buyer-zalo-app checkout (E02-T09)', () => {
+  it.each([
+    ['surveyRewardBoundToAnotherCustomer', /đã gắn với một tài khoản khác/, 'Về giỏ hàng để bỏ mã', '/zapps/42/cart'],
+    ['surveyRewardNeedsAccount', /chỉ dùng được khi đã đăng nhập/, 'Đăng nhập', '/zapps/42/sign-in'],
+  ])('a survey reward refusal at placement (%s) shows its copy and the way on', async (reason, copy, linkName, target) => {
+    const user = userEvent.setup();
+    const base = createStorefrontMockFetch({ now: () => LUNCH });
+    const { router } = renderAt('/stalls/stl_mock_lunch', { mock: refuseCompletion(base, reason, 409) });
+    await user.click(await screen.findByRole('button', { name: 'Thêm Cơm gà xối mỡ vào giỏ' }));
+    await user.click(await screen.findByRole('link', { name: /^Giỏ hàng/ }));
+    await user.click(await screen.findByRole('link', { name: 'Đặt hàng' }));
+    await user.type(await screen.findByRole('textbox', { name: 'Block hoặc toà nhà' }), 'Block B1');
+    await user.type(screen.getByRole('textbox', { name: 'Số căn hộ' }), '12.03');
+    await user.click(screen.getByRole('radio', { name: 'Tiền mặt khi nhận hàng' }));
+    useSessionStore.getState().signIn('id-token-1');
+    useSessionStore.getState().setCustomerId('cus_1');
+    await user.click(screen.getByRole('button', { name: 'Đặt hàng' }));
+    expect(await screen.findByText(copy)).toBeTruthy();
+    await user.click(screen.getByRole('link', { name: linkName }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(target));
+  });
+
   it('as a guest: "Đặt hàng" → sign in with Zalo on 403 → back on the filled form → one order → VietQR instructions', async () => {
     const user = userEvent.setup();
     const { router, calls, container, zalo } = renderAt('/stalls/stl_mock_lunch');

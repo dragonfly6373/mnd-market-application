@@ -46,6 +46,10 @@ export const CheckoutProblem = Object.freeze({
   HOLD_LAPSED: 'hold-lapsed',
   /** The last use of the promotion code was taken first (`409` `promotionUsageLimitReached`, backend ADR-079 D6): the cart stays open without the discount. */
   PROMOTION_USAGE_LIMIT: 'promotion-usage-limit',
+  /** A survey reward code (`SR...`) is bound to another customer (`409` `surveyRewardBoundToAnotherCustomer`, backend E05-T13). */
+  SURVEY_REWARD_BOUND: 'survey-reward-bound',
+  /** A guest placed an order with a survey reward code (`surveyRewardNeedsAccount`): sign in, then place the order again. */
+  SURVEY_REWARD_NEEDS_ACCOUNT: 'survey-reward-needs-account',
   INVALID: 'invalid',
   FAILED: 'failed',
 });
@@ -175,6 +179,8 @@ export function toCheckoutProblem(error) {
   if (booking === BookingProblem.SLOT_FULL || booking === BookingProblem.SLOT_CLOSED || booking === BookingProblem.NOT_FOUND) return { problem: CheckoutProblem.SLOT_UNAVAILABLE };
   if (isStallNotOperating(error)) return { problem: CheckoutProblem.STALL_NOT_OPERATING };
   if (refused(error, PromotionReason.USAGE_LIMIT_REACHED)) return { problem: CheckoutProblem.PROMOTION_USAGE_LIMIT };
+  if (refused(error, PromotionReason.SURVEY_REWARD_BOUND)) return { problem: CheckoutProblem.SURVEY_REWARD_BOUND };
+  if (refused(error, PromotionReason.SURVEY_REWARD_NEEDS_ACCOUNT)) return { problem: CheckoutProblem.SURVEY_REWARD_NEEDS_ACCOUNT };
   if (refused(error, 'fulfillmentModeUnavailable') || refused(error, 'fulfillmentNotSupported')) return { problem: CheckoutProblem.INVALID, fieldErrors: { mode: MODE_UNAVAILABLE } };
   if (error?.kind === ErrorKind.CONFLICT) return { problem: CheckoutProblem.CART_CHANGED, error };
   const fieldErrors = Object.fromEntries(Object.entries(error?.kind === ErrorKind.VALIDATION ? error.fieldErrors : {}).map(([field, message]) => [field, BACKEND_FIELD_COPY[field] ?? message]));

@@ -13,6 +13,11 @@ import { routes } from '../app/routes.jsx';
 const LUNCH = new Date('2026-11-23T12:30:00+07:00');
 const json = (data, status = 200) => new Response(JSON.stringify({ data, meta: null, errors: [] }), { status, headers: { 'Content-Type': 'application/json' } });
 
+const refuseCompletion = (mock, reason, status) => async (url, init) =>
+  String(url).endsWith('/checkout/complete')
+    ? new Response(JSON.stringify({ data: null, meta: null, errors: [{ code: 'DOMAIN_CONFLICT', message: 'x', reason }] }), { status, headers: { 'Content-Type': 'application/json' } })
+    : mock(url, init);
+
 let clock;
 function renderAt(path, { mock, signIn, callbackUrl, intercept } = {}) {
   const calls = [];
@@ -58,6 +63,25 @@ afterEach(() => {
 });
 
 describe('buyer-web checkout (ADR-006)', () => {
+  it.each([
+    ['surveyRewardBoundToAnotherCustomer', 409, /đã gắn với một tài khoản khác/, 'Về giỏ hàng để bỏ mã', '/cart'],
+    ['surveyRewardNeedsAccount', 409, /chỉ dùng được khi đã đăng nhập/, 'Đăng nhập', '/sign-in'],
+  ])('a survey reward refusal at placement (%s) shows its copy and the way on', async (reason, status, copy, linkName, target) => {
+    const user = userEvent.setup();
+    const mock = createStorefrontMockFetch({ now: () => clock });
+    signedIn();
+    await addLunchDish(user, mock);
+    const { router } = renderAt('/checkout', { mock: (url, init) => (String(url).endsWith('/checkout/complete') ? refuseCompletion(mock, reason, status)(url, init) : mock(url, init)) });
+    await user.type(await screen.findByRole('textbox', { name: 'Block hoặc toà nhà' }), 'A');
+    await user.type(screen.getByRole('textbox', { name: 'Số căn hộ' }), '1');
+    await user.click(screen.getByRole('radio', { name: 'Tiền mặt khi nhận hàng' }));
+    await user.click(screen.getByRole('button', { name: 'Đặt hàng' }));
+    expect(await screen.findByText(copy)).toBeTruthy();
+    expect(useCartStore.getState().entryFor('stl_mock_lunch')).not.toBeNull();
+    await user.click(screen.getByRole('link', { name: linkName }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(target));
+  });
+
   it('signed in: from the cart to the order, saving the details, preparing, and completing once', async () => {
     const user = userEvent.setup();
     const mock = createStorefrontMockFetch({ now: () => clock });

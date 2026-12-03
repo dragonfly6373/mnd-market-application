@@ -178,6 +178,9 @@ describe('placeOrder (ADR-006 D6, D7)', () => {
     const withReason = (status, reason) => new ApiRequestError({ status, errors: [{ code: status === 403 ? 'VALIDATION_ERROR' : 'DOMAIN_CONFLICT', message: 'x', reason }] });
     expect(toCheckoutProblem(withReason(403, 'signInRequired'))).toEqual({ problem: CheckoutProblem.SIGN_IN_REQUIRED });
     expect(toCheckoutProblem(withReason(409, 'stallNotOperating'))).toEqual({ problem: CheckoutProblem.STALL_NOT_OPERATING });
+    expect(toCheckoutProblem(withReason(409, 'surveyRewardBoundToAnotherCustomer'))).toEqual({ problem: CheckoutProblem.SURVEY_REWARD_BOUND });
+    expect(toCheckoutProblem(withReason(403, 'surveyRewardNeedsAccount'))).toEqual({ problem: CheckoutProblem.SURVEY_REWARD_NEEDS_ACCOUNT });
+    expect(toCheckoutProblem(withReason(409, 'surveyRewardNeedsAccount'))).toEqual({ problem: CheckoutProblem.SURVEY_REWARD_NEEDS_ACCOUNT });
     expect(toCheckoutProblem(withReason(409, 'fulfillmentModeUnavailable'))).toMatchObject({ problem: CheckoutProblem.INVALID, fieldErrors: { mode: expect.any(String) } });
     expect(toCheckoutProblem(withReason(409, 'fulfillmentNotSupported'))).toMatchObject({ problem: CheckoutProblem.INVALID, fieldErrors: { mode: expect.any(String) } });
     expect(toCheckoutProblem(withReason(409, 'providerNotOffered'))).toMatchObject({ problem: CheckoutProblem.INVALID, fieldErrors: { providerId: expect.any(String) } });

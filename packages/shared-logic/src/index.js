@@ -72,6 +72,8 @@ export {
   PROMOTION_CODE_MAX_LENGTH,
   PromotionReason,
   USAGE_LIMIT_AT_CHECKOUT_COPY,
+  SURVEY_REWARD_BOUND_COPY,
+  SURVEY_REWARD_NEEDS_ACCOUNT_COPY,
   DROPPED_COPY,
   promotionReasonOf,
   checkPromotionCode,

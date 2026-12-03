@@ -26,6 +26,7 @@
 - [x] **E04-T04: Result screen, history and shared results (ADR-016 D6, D10, D11).** **Approved (autopilot, 2026-12-02); host e2e passed at 5a6c4bd:** [brief](E04-T04-history-results-own-answers.md); history, results page, own answers (provisional by account, E16-T27) and by receipt code. One-time receipt code, answered history, results page, "my answers by receipt".
 - [x] **E04-T05: Epic gate (partial, autopilot 2026-12-02).** [brief](E04-T05-epic-gate.md); R28, R29 built and aligned, SAD rows updated. Host e2e confirmed at 5a6c4bd (run 11); epic archived.
 - [x] **E04-T06: Survey reward code (ADR-020; backend E16-T20, E05-T08).** **Approved (autopilot, 2026-12-03):** [brief](E04-T06-survey-reward-code.md); the reward line, the code on the receipt and the answered list, a pending state with one re-read; e2e written, host run pending. Follow-up added after archive.
+- [x] **E04-T07: Checkout promotion code (ADR-021; backend ADR-081, ADR-079).** **Approved (autopilot, 2026-12-03):** [brief](E04-T07-checkout-promotion-code.md); the code field on the cart and checkout summary in both apps, Vietnamese refusals, the dropped-code state, the completion `409 promotionUsageLimitReached` path and the reward shortcut; host e2e pending.
 
 ## Verification Gates
 As Epic 03.
@@ -37,4 +38,5 @@ As Epic 03.
 - 2026-12-02 (run 9): E04-T03 approved; the answering route, the receipt screen and the order-page card exist; host e2e of E04-T03 open.
 - 2026-12-02 (run 9): E04-T04 approved. The backend built E16-T25 and E16-T27 the same day: the client and mock are aligned (E04-T05), no provisional contract is left in this epic.
 - 2026-12-02 (run 11): host e2e passed at 5a6c4bd (orchestrator): T03, T04 criteria ticked; every task approved; epic archived.
+- 2026-12-03 (run 16): E04-T07 added as a follow-up (promotion codes built in the backend); the epic stays archived.
 - 2026-12-03 (run 15): E04-T06 added as a follow-up (survey rewards built in the backend, user decision 2026-12-03); the epic stays archived.

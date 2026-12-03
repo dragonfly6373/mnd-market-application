@@ -1,0 +1,42 @@
+// Promotion code field (src/components/PromotionCode.jsx; ADR-021). Tokens only.
+.promotion-code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.promotion-code__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.promotion-code__row {
+  display: flex;
+  gap: var(--space-2);
+
+  .field__input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.promotion-code__status,
+.promotion-code__hint {
+  margin: 0;
+}
+
+.promotion-code__hint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.promotion-code__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

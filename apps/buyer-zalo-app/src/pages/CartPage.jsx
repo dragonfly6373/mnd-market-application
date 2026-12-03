@@ -1,7 +1,7 @@
 // The current stall's cart (Storefront SAD §4 J4; ADR-005 D3, D7, D8). Lines and totals come from the backend
 // read after every change; "Đặt hàng" opens checkout (E02-T09, as ADR-006 D1 on the web).
-import { stallPath, useCart, useCartLineActions, useStall } from '@mnd-market/shared-logic';
-import { CartView } from '@mnd-market/ui';
+import { stallPath, useCart, useCartLineActions, usePromotionCode, useStall } from '@mnd-market/shared-logic';
+import { CartView, PromotionCode } from '@mnd-market/ui';
 import { Link, useNavigate } from 'react-router';
 
 export function CartPage() {
@@ -27,6 +27,7 @@ export function CartPage() {
 function CartLines({ cart }) {
   const actions = useCartLineActions(cart.entry);
   const navigate = useNavigate();
+  const promotion = usePromotionCode(cart.entry, cart.data ?? null);
   // "Chọn lại giờ" (ADR-017 D5): release the held slot, then choose another on the stall's page; the line stays if the removal fails.
   const reselect = async (line) => {
     if (cart.stallId && (await actions.remove(line.id))) navigate(stallPath(cart.stallId));
@@ -44,6 +45,7 @@ function CartLines({ cart }) {
         pendingLineId={actions.pendingLineId}
         actionError={actions.error}
       />
+      {cart.data?.items.length > 0 && !cart.error && <PromotionCode code={promotion.code} state={promotion.state} pending={promotion.pending} error={promotion.error} onApply={promotion.apply} onRemove={promotion.remove} onRecheck={promotion.recheck} initialValue={promotion.prefill ?? ''} />}
       {cart.data?.items.length > 0 && !cart.error && (
         <Link to="/checkout" className="button button--primary cart-page__checkout">
           Đặt hàng

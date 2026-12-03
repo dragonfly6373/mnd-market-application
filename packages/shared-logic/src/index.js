@@ -51,6 +51,7 @@ export {
   cartKeys,
   CART_TOKEN_HEADER,
   toCart,
+  toTotals,
   fetchCart,
   openCart,
   addToStallCart,
@@ -63,6 +64,22 @@ export {
   useGuestCartClaim,
   isStallNotOperating,
 } from './carts/carts.js';
+export {
+  PROMOTION_CODE_MAX_LENGTH,
+  PromotionReason,
+  USAGE_LIMIT_AT_CHECKOUT_COPY,
+  DROPPED_COPY,
+  promotionReasonOf,
+  checkPromotionCode,
+  promotionErrorText,
+  promotionState,
+  applyPromotionCode,
+  removePromotionCode,
+  recalculateCart,
+  usePromotionStore,
+  queuePromotionCode,
+  usePromotionCode,
+} from './promotions/promotions.js';
 export {
   PaymentMethod,
   ADDRESS_MAX_LENGTH,

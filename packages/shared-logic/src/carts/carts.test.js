@@ -181,7 +181,7 @@ describe('the built cart read (Cart SAD §14, backend E07-T21)', () => {
       items: [{ id: 'li_1', productId: 'prod_31', variantId: 'var_31a', title: 'Cơm tấm sườn bì chả', variantTitle: 'Phần thường', imageUrl: 'https://…/com-tam.jpg', quantity: 2, unitPrice: 45000, booking: null }],
       hasBooking: false,
       lineCount: 2,
-      totals: { subtotal: 90000, total: 90000, complete: false, incompleteReasons: ['fulfillment_missing'] },
+      totals: { subtotal: 90000, discount: 0, total: 90000, complete: false, incompleteReasons: ['fulfillment_missing'] },
     });
   });
 

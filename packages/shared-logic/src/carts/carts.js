@@ -40,14 +40,13 @@ const quantity = (value) => (whole(value) > 0 ? whole(value) : null);
 /**
  * One cart read (Cart SAD §14) → `{ id, storeId, customerId, completed, items, lineCount, totals, paymentMethods,
  * fulfillment }`, or null. `items[]` is `{ id, productId, variantId, title, variantTitle, imageUrl, quantity,
- * unitPrice }`; `totals` is `{ subtotal, total, complete, incompleteReasons }`. Amounts in another currency are left
+ * unitPrice }`; `totals` is `{ subtotal, discount, total, complete, incompleteReasons }` (toTotals). Amounts in another currency are left
  * out (phase 1 is VND). `paymentMethods` lists the known provider IDs checkout accepts, in the backend's order
  * (empty for a completed cart, or when none is offered). PROVISIONAL (backend ADR-058 D5): `fulfillment` is
  * `{ mode, address: { block, unit } | null, note }` or null.
  */
 export function toCart(raw) {
   if (raw === null || typeof raw !== 'object' || !nonEmpty(raw.id)) return null;
-  const isVnd = raw.currencyCode === 'VND';
   const items = (Array.isArray(raw.items) ? raw.items : [])
     .filter((i) => nonEmpty(i?.id) && nonEmpty(i?.variantId) && quantity(i?.quantity) !== null)
     .map((i) => {
@@ -67,7 +66,6 @@ export function toCart(raw) {
         booking: toLineBooking(i.booking),
       };
     });
-  const totals = raw.totals && typeof raw.totals === 'object' ? raw.totals : {};
   const f = raw.fulfillment && typeof raw.fulfillment === 'object' ? raw.fulfillment : null;
   const mode = f && (f.mode === 'SELF_DELIVERY' || f.mode === 'PICKUP') ? f.mode : null;
   return {
@@ -86,12 +84,24 @@ export function toCart(raw) {
     items,
     hasBooking: items.some((i) => i.booking !== null),
     lineCount: items.reduce((sum, i) => sum + i.quantity, 0),
-    totals: {
-      subtotal: isVnd ? vnd(totals.merchandiseSubtotal) : null,
-      total: isVnd ? vnd(totals.total) : null,
-      complete: totals.totalsComplete === true,
-      incompleteReasons: Array.isArray(totals.incompleteReasons) ? totals.incompleteReasons.filter((r) => typeof r === 'string') : [],
-    },
+    totals: toTotals(raw.totals, raw.currencyCode),
+  };
+}
+
+/**
+ * `CartTotalsResponse` (the cart read's `totals`, `POST …/recalculate`, and the `totals` of the promotion-code routes,
+ * backend ADR-081 D1) → `{ subtotal, discount, total, complete, incompleteReasons }`. `discount` is the merchandise
+ * discount (0 when none or unreadable). Amounts in another currency are null (phase 1 is VND).
+ */
+export function toTotals(raw, currencyCode = 'VND') {
+  const totals = raw && typeof raw === 'object' ? raw : {};
+  const isVnd = (totals.currencyCode ?? currencyCode) === 'VND';
+  return {
+    subtotal: isVnd ? vnd(totals.merchandiseSubtotal) : null,
+    discount: isVnd ? (vnd(totals.merchandiseDiscount) ?? 0) : 0,
+    total: isVnd ? vnd(totals.total) : null,
+    complete: totals.totalsComplete === true,
+    incompleteReasons: Array.isArray(totals.incompleteReasons) ? totals.incompleteReasons.filter((r) => typeof r === 'string') : [],
   };
 }
 

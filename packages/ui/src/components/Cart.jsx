@@ -155,6 +155,12 @@ export function CartView({ cart, isLoading, error, onRetry, onQuantity, onRemove
             <dd>{formatVnd(cart.totals.subtotal)}</dd>
           </div>
         )}
+        {cart.totals.discount > 0 && (
+          <div className="cart-totals__row">
+            <dt>Giảm giá</dt>
+            <dd>{`-${formatVnd(cart.totals.discount)}`}</dd>
+          </div>
+        )}
         {cart.totals.total !== null && (
           <div className="cart-totals__row cart-totals__row--total">
             <dt>Tổng cộng</dt>

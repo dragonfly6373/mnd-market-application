@@ -1,4 +1,4 @@
-import { createQueryClient, createStorefrontApiClient, useSessionStore } from '@mnd-market/shared-logic';
+import { createQueryClient, createStorefrontApiClient, useSessionStore, usePromotionStore } from '@mnd-market/shared-logic';
 import { createStorefrontMockFetch } from '@mnd-market/shared-logic/mocks';
 import { axeViolations } from '@mnd-market/ui/testing';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -208,6 +208,12 @@ describe('survey answering page', () => {
       await user.click(screen.getByRole('button', { name: 'Sao chép mã thưởng' }));
       expect(await screen.findByRole('button', { name: 'Sao chép mã thưởng' })).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Sao chép mã thưởng' }).textContent).toBe('Đã sao chép');
+      // ADR-021 D6: the shortcut hands the code to the checkout field through memory only.
+      await user.click(screen.getByRole('button', { name: 'Dùng mã thưởng khi đặt hàng' }));
+      expect(await screen.findByText(/Mã đã được điền sẵn/)).toBeTruthy();
+      expect(usePromotionStore.getState().prefill).toBe('THUONG-MOCK-0001');
+      expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain('THUONG-MOCK-0001');
+      usePromotionStore.getState().reset();
     });
 
     it('a re-read that fails keeps the pending state and says so', async () => {

@@ -9,12 +9,14 @@ import {
   formatVnd,
   offeredPaymentMethods,
   signInPath,
+  USAGE_LIMIT_AT_CHECKOUT_COPY,
   toCheckoutDetails,
   useCart,
   useCheckout,
+  usePromotionCode,
   useStall,
 } from '@mnd-market/shared-logic';
-import { CheckoutForm, EmptyState, ErrorState, LoadingState } from '@mnd-market/ui';
+import { CheckoutForm, EmptyState, ErrorState, LoadingState, PromotionCode } from '@mnd-market/ui';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { usePageTitle } from '../app/use-page-title.js';
@@ -57,6 +59,7 @@ export function CheckoutPage() {
 function Checkout({ cart, entry, stall, payment }) {
   const navigate = useNavigate();
   const { submit, pending, outcome } = useCheckout({ stallId: stall.id, entry });
+  const promotion = usePromotionCode(entry, cart);
   const [clientErrors, setClientErrors] = useState({});
   // A booking cart is prepaid only (ADR-017 D6): if the backend still refuses cash, it leaves the choices.
   const refusedCash = outcome?.problem === CheckoutProblem.BOOKING_PREPAID_ONLY;
@@ -81,6 +84,7 @@ function Checkout({ cart, entry, stall, payment }) {
         </p>
         <p>
           {cart.lineCount} món
+          {cart.totals.discount > 0 && ` · Giảm giá -${formatVnd(cart.totals.discount)}`}
           {cart.totals.total !== null && (
             <>
               {' · Tổng cộng '}
@@ -90,6 +94,7 @@ function Checkout({ cart, entry, stall, payment }) {
         </p>
         <Link to="/cart">Sửa giỏ hàng</Link>
       </div>
+      <PromotionCode code={promotion.code} state={promotion.state} pending={promotion.pending} error={promotion.error} onApply={promotion.apply} onRemove={promotion.remove} onRecheck={promotion.recheck} initialValue={promotion.prefill ?? ''} />
       <CheckoutForm
         stall={stall}
         paymentMethods={paymentMethods}
@@ -112,6 +117,13 @@ function CheckoutNotice({ outcome }) {
       return (
         <div className="checkout__notice" role="alert">
           <p>Giỏ hàng cần cập nhật trước khi đặt hàng.</p>
+          <Link to="/cart">Xem lại giỏ hàng</Link>
+        </div>
+      );
+    case CheckoutProblem.PROMOTION_USAGE_LIMIT:
+      return (
+        <div className="checkout__notice" role="alert">
+          <p>{USAGE_LIMIT_AT_CHECKOUT_COPY}</p>
           <Link to="/cart">Xem lại giỏ hàng</Link>
         </div>
       );

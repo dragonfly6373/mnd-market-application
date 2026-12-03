@@ -16,6 +16,7 @@
 // - Booking (ADR-017 D6, D9; backend ADR-069, E17-T12): a cart that holds a slot is prepaid only: the cart read does not
 //   offer cash for it (backend ADR-077), and a refusal `422` `bookingPrepaidOnly` is still handled if it arrives; `409` `slotFull`, `slotClosed`,
 //   `slotNotFound` (the slot is gone) and `holdLapsed` send the buyer back to the cart to choose another time.
+// - Promotion code (backend ADR-079 D6, ADR-081; our ADR-021): completion may refuse `409` `promotionUsageLimitReached`; the cart stays open.
 // The address and note are the buyer's personal data: never logged or stored, only sent (SAD §12).
 import { useCallback, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -23,6 +24,7 @@ import { ErrorKind } from '@mnd-market/api-client';
 import { useApiClient } from '../api/storefront-api.js';
 import { BookingProblem, bookingKeys, bookingReasonProblem } from '../booking/booking.js';
 import { CART_TOKEN_HEADER, cartKeys, fetchCart, isStallNotOperating } from '../carts/carts.js';
+import { PromotionReason, recalculateCart, usePromotionStore } from '../promotions/promotions.js';
 import { useCartStore } from '../stores/cart-store.js';
 
 export const PaymentMethod = Object.freeze({ COD: 'cod', VIETQR: 'vietqr_direct' });
@@ -42,6 +44,8 @@ export const CheckoutProblem = Object.freeze({
   SLOT_UNAVAILABLE: 'slot-unavailable',
   /** The hold on a slot ran out (`holdLapsed`). */
   HOLD_LAPSED: 'hold-lapsed',
+  /** The last use of the promotion code was taken first (`409` `promotionUsageLimitReached`, backend ADR-079 D6): the cart stays open without the discount. */
+  PROMOTION_USAGE_LIMIT: 'promotion-usage-limit',
   INVALID: 'invalid',
   FAILED: 'failed',
 });
@@ -139,7 +143,14 @@ export async function placeOrder(apiClient, { stallId, entry, details, providerI
     }
     throw lastError;
   } catch (error) {
-    return { ok: false, ...toCheckoutProblem(error) };
+    const result = toCheckoutProblem(error);
+    if (result.problem === CheckoutProblem.PROMOTION_USAGE_LIMIT) {
+      // The code is spent: forget it, and have the backend check the cart again so the next read shows the totals
+      // without the discount (the refusal leaves the cart open). A failed re-check is left to the next read.
+      usePromotionStore.getState().forget(entry.cartId);
+      await recalculateCart(apiClient, entry).catch(() => null);
+    }
+    return { ok: false, ...result };
   }
 }
 
@@ -164,6 +175,7 @@ export function toCheckoutProblem(error) {
   if (booking === BookingProblem.HOLD_LAPSED) return { problem: CheckoutProblem.HOLD_LAPSED };
   if (booking === BookingProblem.SLOT_FULL || booking === BookingProblem.SLOT_CLOSED || booking === BookingProblem.NOT_FOUND) return { problem: CheckoutProblem.SLOT_UNAVAILABLE };
   if (isStallNotOperating(error)) return { problem: CheckoutProblem.STALL_NOT_OPERATING };
+  if (refused(error, PromotionReason.USAGE_LIMIT_REACHED)) return { problem: CheckoutProblem.PROMOTION_USAGE_LIMIT };
   if (refused(error, 'fulfillmentModeUnavailable') || refused(error, 'fulfillmentNotSupported')) return { problem: CheckoutProblem.INVALID, fieldErrors: { mode: MODE_UNAVAILABLE } };
   if (error?.kind === ErrorKind.CONFLICT) return { problem: CheckoutProblem.CART_CHANGED, error };
   const fieldErrors = Object.fromEntries(Object.entries(error?.kind === ErrorKind.VALIDATION ? error.fieldErrors : {}).map(([field, message]) => [field, BACKEND_FIELD_COPY[field] ?? message]));

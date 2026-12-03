@@ -10,10 +10,16 @@
 // on a quantity increase, and at checkout preparation and completion, a guest cart refused at checkout, and only
 // `cod` and `vietqr_direct`. Refusals carry the additive `reason` of backend ADR-069 (E07-T24, our R21): a guest cart at checkout is
 // `403 VALIDATION_ERROR` `signInRequired`, and every cart `409` is `DOMAIN_CONFLICT` with its reason.
+// Promotion codes (backend ADR-081, E07-T27; counting by ADR-079, E05-T12): `PUT|DELETE /carts/{cartId}/promotion-code`
+// answering `{code, applied, totals}`; the refusals carry `errors[0].reason`; the stored code is NOT on the cart read; the discount
+// is re-checked at every totals computation (`GIAM10` needs a subtotal of 50.000 đ, so removing a line silently drops it); a
+// single-use code is spent when the order is placed, and `DUALUOT` is taken by another buyer first (completion `409`
+// `promotionUsageLimitReached`, the cart stays open). Fictional codes only.
 // State lives in the closure of each createStorefrontMockFetch() call. Fictional data only.
 import { toMarketTime } from '../utils/time-slot.js';
 import { MOCK_BOOKING_VARIANT, courtSlot } from './booking.mock.js';
 import { MOCK_STALLS, MOCK_VARIANTS, isOpen } from './listings.mock.js';
+import { MOCK_REWARD_CODE } from './surveys.mock.js';
 
 const envelope = (data) => ({ data, meta: null, errors: [] });
 const failure = (status, code, message, reason) => ({ status, body: { data: null, meta: null, errors: [{ code, message, ...(reason ? { reason } : {}) }] } });
@@ -23,6 +29,18 @@ const bearer = (headers) => /^Bearer \S+$/.test(headers.get('Authorization') ?? 
 const isId = (value) => typeof value === 'string' && value.trim() !== '';
 const fieldFailure = (fields) => ({ status: 400, body: { data: null, meta: null, errors: Object.entries(fields).map(([field, message]) => ({ code: 'VALIDATION', message, field })) } });
 const PAYMENT_METHODS = ['cod', 'vietqr_direct'];
+const PROMOTION_CODE_MAX = 64;
+/** Mock promotion codes: `percent` off the merchandise from `minimum`; `refusal` is the reason a PUT gets; `singleUse` is spent at placement. */
+export const MOCK_PROMOTION_CODES = Object.freeze({
+  GIAM10: { percent: 10, minimum: 50000 },
+  [MOCK_REWARD_CODE]: { percent: 10, minimum: 0, singleUse: true },
+  DUALUOT: { percent: 10, minimum: 0, singleUse: true, takenAtCheckout: true },
+  HETLUOT: { refusal: 'promotionUsageLimitReached' },
+  HETHAN: { refusal: 'promotionNotActive' },
+  HETNGANSACH: { refusal: 'promotionBudgetReached' },
+  KHONGAPDUNG: { refusal: 'promotionNotApplicable' },
+  UUDAI: { refusal: 'betterDiscountApplied' },
+});
 // The bookable variant of booking.mock.js (its lookup is R35, built), held with a `slotId` of `res_mock_court`.
 // The read carries the BUILT `booking {slotId, resourceId, startsAt, endsAt, holdExpiresAt}` on its line, `null` on the
 // others (backend E07-T25, ADR-075 D6). The hold lasts 15 minutes from the add (backend ADR-075 D6).
@@ -47,19 +65,29 @@ const addressPartError = (value) => {
 export function cartRoutes({ now = () => new Date(), orders = null, paymentMethods = PAYMENT_METHODS } = {}) {
   const carts = new Map();
   let sequence = 0;
+  const spent = new Set();
 
   const create = ({ storeId, regionId, salesChannelId }, customerId) => {
     sequence += 1;
-    const cart = { id: `cart_mock_${sequence}`, customerId, storeId, regionId, salesChannelId, token: customerId ? null : `tok_mock_${sequence}_${Math.random().toString(36).slice(2)}`, lines: [], completedAt: null, fulfillment: null, attempt: null, orderId: null };
+    const cart = { id: `cart_mock_${sequence}`, customerId, storeId, regionId, salesChannelId, token: customerId ? null : `tok_mock_${sequence}_${Math.random().toString(36).slice(2)}`, lines: [], completedAt: null, fulfillment: null, attempt: null, promo: null, orderId: null };
     carts.set(cart.id, cart);
     return cart;
   };
   const header = (c) => ({ id: c.id, customerId: c.customerId, storeId: c.storeId, regionId: c.regionId, salesChannelId: c.salesChannelId, currencyCode: 'VND', email: null, locale: 'vi', completedAt: c.completedAt });
+  /** The discount of the cart's code now: 0 once it no longer applies (the backend checks it at every recalculation). */
+  const promoDiscount = (c, subtotal) => {
+    const def = c.promo ? MOCK_PROMOTION_CODES[c.promo] : null;
+    if (!def || def.refusal || spent.has(c.promo) || subtotal < def.minimum) return 0;
+    return Math.floor((subtotal * def.percent) / 100);
+  };
   const totals = (c) => {
     const subtotal = c.lines.reduce((sum, l) => sum + l.quantity * variantOf(l.variantId).amount, 0);
+    const discount = promoDiscount(c, subtotal);
+    // Backend ADR-081 D5: a code that stops giving a discount loses its link at the recalculation, and does not come back by itself.
+    if (c.promo && discount === 0) c.promo = null;
     // ADR-058 D4: a stall cart's totals are complete once its fulfillment is set (no carrier quote needed).
     const incompleteReasons = c.lines.length === 0 ? ['empty_cart'] : c.fulfillment ? [] : ['fulfillment_missing'];
-    return { cartId: c.id, currencyCode: 'VND', currencyPrecision: 0, merchandiseSubtotal: subtotal, merchandiseDiscount: 0, merchandiseTax: 0, shippingSubtotal: 0, shippingDiscount: 0, shippingTax: 0, creditTotal: 0, total: subtotal, totalsComplete: incompleteReasons.length === 0, incompleteReasons };
+    return { cartId: c.id, currencyCode: 'VND', currencyPrecision: 0, merchandiseSubtotal: subtotal, merchandiseDiscount: discount, merchandiseTax: 0, shippingSubtotal: 0, shippingDiscount: 0, shippingTax: 0, creditTotal: 0, total: subtotal - discount, totalsComplete: incompleteReasons.length === 0, incompleteReasons };
   };
   /** A line of the read (Cart SAD §14; ADR-056 D2): `title` is the variant title, else the product title. */
   const item = (l) => {
@@ -188,6 +216,13 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       if (!stall.modes.includes(cart.fulfillment.mode)) return failure(409, 'DOMAIN_CONFLICT', 'The stall no longer offers this fulfillment mode; choose another one', 'fulfillmentModeUnavailable');
       const bookingRefused = bookingRefusal(cart, { renew: false });
       if (bookingRefused) return bookingRefused;
+      // Backend ADR-079 D6: the use is reserved here; another buyer took the last one first, so the order is not created.
+      if (cart.promo && MOCK_PROMOTION_CODES[cart.promo]?.takenAtCheckout && !spent.has(cart.promo)) {
+        spent.add(cart.promo);
+        cart.attempt = null;
+        return failure(409, 'DOMAIN_CONFLICT', 'The promotion code has no uses left', 'promotionUsageLimitReached');
+      }
+      if (cart.promo && MOCK_PROMOTION_CODES[cart.promo]?.singleUse && totals(cart).merchandiseDiscount > 0) spent.add(cart.promo);
       cart.orderId = `order_mock_${cart.id.slice(10)}`;
       cart.completedAt = new Date(0).toISOString();
       orders?.record({
@@ -253,6 +288,32 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       const index = cart.lines.findIndex((l) => l.id === request.params.lineItemId);
       if (index < 0) return failure(404, 'NOT_FOUND', 'Line item was not found');
       cart.lines.splice(index, 1);
+      return { body: envelope(totals(cart)) };
+    }),
+    'PUT /carts/:cartId/promotion-code': withKey((request) => {
+      const { cart, error } = access(request);
+      if (error) return error;
+      const code = typeof request.body?.code === 'string' ? request.body.code.trim() : '';
+      if (!code || code.length > PROMOTION_CODE_MAX) return failure(400, 'VALIDATION_ERROR', 'The promotion code must be 1 to 64 characters');
+      const def = MOCK_PROMOTION_CODES[code];
+      if (!def) return failure(400, 'VALIDATION_ERROR', 'No such promotion code', 'promotionCodeNotFound');
+      const subtotal = totals(cart).merchandiseSubtotal;
+      if (def.refusal) return failure(409, 'DOMAIN_CONFLICT', 'The promotion code is not accepted', def.refusal);
+      if (spent.has(code)) return failure(409, 'DOMAIN_CONFLICT', 'The promotion code has no uses left', 'promotionUsageLimitReached');
+      if (subtotal < def.minimum) return failure(409, 'DOMAIN_CONFLICT', 'The promotion code does not apply to this cart', 'promotionNotApplicable');
+      cart.promo = code;
+      return { body: envelope({ code, applied: true, totals: totals(cart) }) };
+    }),
+    'DELETE /carts/:cartId/promotion-code': withKey((request) => {
+      const { cart, error } = access(request);
+      if (error) return error;
+      cart.promo = null;
+      return { body: envelope({ code: null, applied: false, totals: totals(cart) }) };
+    }),
+    // Cart SAD: the totals computed again (a promotion code that stopped applying loses its discount).
+    'POST /carts/:cartId/recalculate': withKey((request) => {
+      const { cart, error } = access(request);
+      if (error) return error;
       return { body: envelope(totals(cart)) };
     }),
     'POST /carts/:cartId/claim': withKey(({ params, headers, body }) => {

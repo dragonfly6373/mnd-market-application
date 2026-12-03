@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned and autopilot agent (run 27)
 - **Branch:** sandbox/main
-- **Parent Epic:** [11-wallet-credit.md](../11-wallet-credit.md); master index [README](../README.md)
+- **Parent Epic:** [11-wallet-credit.md](11-wallet-credit.md); master index [README](../README.md)
 - **Specs & ADRs:** [ADR-031](../../adr/031-wallet-credit.md); Storefront SAD §7.1
 - **Backend Contracts:** backend note `2026-12-04-cart-wallet-credit.md`; store run 37 note (PROVISIONAL, ADR-031 §3)
 - **Prerequisites:** none open (user decision 2026-12-03 (Q10))

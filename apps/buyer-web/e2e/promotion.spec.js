@@ -35,7 +35,7 @@ test.afterEach(async ({}, testInfo) => {
 
 const applyCode = async (page, code) => {
   await page.getByRole('textbox', { name: /Mã giảm giá|Dùng mã khác/ }).fill(code);
-  await page.getByRole('button', { name: 'Áp dụng' }).click();
+  await page.getByRole('group', { name: 'Mã giảm giá' }).getByRole('button', { name: 'Áp dụng' }).click();
 };
 const totalRow = (page, label) => page.getByText(label, { exact: true }).locator('xpath=following-sibling::dd');
 

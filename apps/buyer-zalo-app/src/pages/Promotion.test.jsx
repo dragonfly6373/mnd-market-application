@@ -1,7 +1,7 @@
 import { createQueryClient, createStorefrontApiClient, toClusterSummary, useCartStore, useClusterStore, usePromotionStore, useSessionStore } from '@mnd-market/shared-logic';
 import { MOCK_CLUSTERS, createStorefrontMockFetch } from '@mnd-market/shared-logic/mocks';
 import { axeViolations } from '@mnd-market/ui/testing';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,7 +43,7 @@ const typeCode = async (user, code) => {
   const input = await field();
   await user.clear(input);
   await user.type(input, code);
-  await user.click(screen.getByRole('button', { name: 'Áp dụng' }));
+  await user.click(within(screen.getByRole('group', { name: 'Mã giảm giá' })).getByRole('button', { name: 'Áp dụng' }));
 };
 
 beforeEach(() => {
@@ -99,7 +99,7 @@ describe('buyer-zalo-app promotion code on the cart (ADR-021)', () => {
     await addDish(user, mock, 2);
     const { calls } = renderAt('/cart', { mock });
     await screen.findByText('Tổng cộng');
-    await user.click(screen.getByRole('button', { name: 'Áp dụng' }));
+    await user.click(within(screen.getByRole('group', { name: 'Mã giảm giá' })).getByRole('button', { name: 'Áp dụng' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Nhập mã giảm giá.');
     expect(calls.some((c) => c.method === 'PUT')).toBe(false);
 

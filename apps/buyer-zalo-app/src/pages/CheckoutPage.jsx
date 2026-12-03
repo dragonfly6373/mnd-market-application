@@ -10,15 +10,18 @@ import {
   offeredPaymentMethods,
   signInPath,
   USAGE_LIMIT_AT_CHECKOUT_COPY,
+  WALLET_LAPSED_COPY,
   SURVEY_REWARD_BOUND_COPY,
   SURVEY_REWARD_NEEDS_ACCOUNT_COPY,
   toCheckoutDetails,
   useCart,
   useCheckout,
   usePromotionCode,
+  useWalletCredit,
+  suggestedCredit,
   useStall,
 } from '@mnd-market/shared-logic';
-import { CheckoutForm, EmptyState, ErrorState, LoadingState, PromotionCode } from '@mnd-market/ui';
+import { CheckoutForm, EmptyState, ErrorState, LoadingState, PromotionCode, WalletCredit } from '@mnd-market/ui';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
@@ -60,6 +63,7 @@ function Checkout({ cart, entry, stall, payment }) {
   const navigate = useNavigate();
   const { submit, pending, outcome } = useCheckout({ stallId: stall.id, entry });
   const promotion = usePromotionCode(entry, cart);
+  const wallet = useWalletCredit(entry, cart);
   const [clientErrors, setClientErrors] = useState({});
   // A booking cart is prepaid only (ADR-017 D6): if the backend still refuses cash, it leaves the choices.
   const refusedCash = outcome?.problem === CheckoutProblem.BOOKING_PREPAID_ONLY;
@@ -70,7 +74,7 @@ function Checkout({ cart, entry, stall, payment }) {
     const { body, fieldErrors } = toCheckoutDetails(values, { modes: stall.fulfillmentModes, paymentMethods });
     setClientErrors(fieldErrors);
     if (Object.keys(fieldErrors).length) return;
-    const result = await submit({ details: body, providerId: values.paymentMethod });
+    const result = await submit({ details: body, providerId: values.paymentMethod, creditTotal: cart.totals.credit });
     if (result.ok) navigate(`/orders/${encodeURIComponent(result.orderId)}/payment`, { replace: true });
     else if (result.problem === CheckoutProblem.SIGN_IN_REQUIRED) navigate(signInPath(`/checkout?payment=${encodeURIComponent(values.paymentMethod)}`));
   };
@@ -85,9 +89,10 @@ function Checkout({ cart, entry, stall, payment }) {
         <p>
           {cart.lineCount} món
           {cart.totals.discount > 0 && ` · Giảm giá -${formatVnd(cart.totals.discount)}`}
+          {cart.totals.credit > 0 && ` · Số dư ví -${formatVnd(cart.totals.credit)}`}
           {cart.totals.total !== null && (
             <>
-              {' · Tổng cộng '}
+              {cart.totals.credit > 0 ? ' · Cần thanh toán ' : ' · Tổng cộng '}
               <strong>{formatVnd(cart.totals.total)}</strong>
             </>
           )}
@@ -95,6 +100,7 @@ function Checkout({ cart, entry, stall, payment }) {
         <Link to="/cart">Sửa giỏ hàng</Link>
       </div>
       <PromotionCode code={promotion.code} state={promotion.state} reason={promotion.reason} pending={promotion.pending} error={promotion.error} onApply={promotion.apply} onRemove={promotion.remove} initialValue={promotion.prefill ?? ''} />
+      {wallet.available && <WalletCredit credit={wallet.credit} suggested={suggestedCredit(cart.totals)} pending={wallet.pending} error={wallet.error} onApply={wallet.apply} onRemove={wallet.remove} />}
       <CheckoutForm
         stall={stall}
         paymentMethods={paymentMethods}
@@ -118,6 +124,12 @@ function CheckoutNotice({ outcome }) {
         <div className="checkout__notice" role="alert">
           <p>Giỏ hàng cần cập nhật trước khi đặt hàng.</p>
           <Link to="/cart">Xem lại giỏ hàng</Link>
+        </div>
+      );
+    case CheckoutProblem.WALLET_UNAVAILABLE:
+      return (
+        <div className="checkout__notice" role="alert">
+          <p>{WALLET_LAPSED_COPY}</p>
         </div>
       );
     case CheckoutProblem.PROMOTION_USAGE_LIMIT:

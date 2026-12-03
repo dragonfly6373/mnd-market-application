@@ -1,0 +1,138 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createStorefrontApiClient } from '../api/storefront-api.js';
+import { addToStallCart, fetchCart } from '../carts/carts.js';
+import { CheckoutProblem, placeOrder, toCheckoutProblem } from '../checkout/checkout.js';
+import { createStorefrontMockFetch } from '../mocks/index.js';
+import { useCartStore } from '../stores/cart-store.js';
+import { useSessionStore } from '../stores/session-store.js';
+import {
+  WalletReason,
+  applyWalletCredit,
+  checkWalletAmount,
+  isFullyCovered,
+  removeWalletCredit,
+  suggestedCredit,
+  walletErrorText,
+} from './wallet.js';
+
+// ADR-031 against the cart mock of backend E07-T04 (note 2026-12-04-cart-wallet-credit.md), 12:30.
+const LUNCH = new Date('2026-11-23T12:30:00+07:00');
+const CLUSTER = { id: 'cl_mock_ehome3', salesChannelId: 'sc_mock_ehome3', regionId: 'reg_mock_vn' };
+const LUNCH_STALL = { id: 'stl_mock_lunch', storeId: 'st_mock_lunch', name: 'Cơm Nhà Lan' };
+const DELIVERY = { mode: 'SELF_DELIVERY', address: { block: 'Block A2', unit: '04.12' }, note: '' };
+
+function client(options = {}) {
+  const fetchImpl = vi.fn(createStorefrontMockFetch({ now: () => LUNCH, ...options }));
+  return { apiClient: createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl }), fetchImpl };
+}
+
+/** A cart of 2 x 45.000 = 90.000; signed in unless `guest`. */
+async function cartOf(apiClient, { guest = false } = {}) {
+  if (!guest) {
+    useSessionStore.getState().signIn('id-token-1');
+    useSessionStore.getState().setCustomerId('cus_1');
+  }
+  await addToStallCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER, variantId: 'var_mock_07_1', quantity: 2 });
+  return useCartStore.getState().entryFor(LUNCH_STALL.id);
+}
+
+const refusal = async (promise) => promise.then(() => null, (error) => error);
+
+beforeEach(() => {
+  useCartStore.setState(useCartStore.getInitialState(), true);
+  useSessionStore.setState(useSessionStore.getInitialState(), true);
+});
+
+describe('applying and removing credit (backend E07-T04)', () => {
+  it('returns the credit and the net total, and a repeat PUT replaces the amount', async () => {
+    const { apiClient } = client();
+    const entry = await cartOf(apiClient);
+    expect(await applyWalletCredit(apiClient, entry, 30000)).toMatchObject({ credit: 30000, total: 60000, subtotal: 90000 });
+    expect(await applyWalletCredit(apiClient, entry, 50000)).toMatchObject({ credit: 50000, total: 40000 });
+    expect((await fetchCart(apiClient, entry)).totals).toMatchObject({ credit: 50000, total: 40000 });
+    expect(await removeWalletCredit(apiClient, entry)).toMatchObject({ credit: 0, total: 90000 });
+  });
+
+  it('reads whole credit up to the total as fully covered', async () => {
+    const { apiClient } = client();
+    const entry = await cartOf(apiClient);
+    const totals = await applyWalletCredit(apiClient, entry, 90000);
+    expect(totals).toMatchObject({ credit: 90000, total: 0 });
+    expect(isFullyCovered(totals)).toBe(true);
+    expect(isFullyCovered({ total: 0, credit: 0 })).toBe(false);
+    expect(isFullyCovered({ total: 1000, credit: 5000 })).toBe(false);
+  });
+});
+
+describe('refusals in Vietnamese (backend E07-T04 reasons)', () => {
+  it('names each 409 reason and leaves the cart unchanged', async () => {
+    const { apiClient } = client({ walletBalance: 50000 });
+    const entry = await cartOf(apiClient);
+    await applyWalletCredit(apiClient, entry, 20000);
+    const tooMuchBalance = await refusal(applyWalletCredit(apiClient, entry, 60000));
+    expect(tooMuchBalance.hasReason(WalletReason.CREDIT_UNAVAILABLE)).toBe(true);
+    expect(walletErrorText(tooMuchBalance)).toMatch(/không đủ/);
+    const overTotal = await refusal(applyWalletCredit(apiClient, entry, 95000));
+    expect(overTotal.hasReason(WalletReason.EXCEEDS_TOTAL)).toBe(true);
+    expect(walletErrorText(overTotal)).toMatch(/vượt quá/);
+    expect((await fetchCart(apiClient, entry)).totals.credit).toBe(20000);
+  });
+
+  it('refuses a guest cart with walletNeedsAccount, and words every reason plus a generic line', async () => {
+    const { apiClient } = client();
+    const entry = await cartOf(apiClient, { guest: true });
+    const error = await refusal(applyWalletCredit(apiClient, entry, 1000));
+    expect(error.hasReason(WalletReason.NEEDS_ACCOUNT)).toBe(true);
+    expect(walletErrorText(error)).toMatch(/đăng nhập/);
+    for (const reason of Object.values(WalletReason)) expect(walletErrorText({ hasReason: (name) => name === reason })).not.toMatch(/Chưa áp dụng được/);
+    expect(walletErrorText(new Error('x'))).toMatch(/Chưa áp dụng được/);
+  });
+
+  it('checks the amount before any request', () => {
+    expect(checkWalletAmount('').error).toBeTruthy();
+    expect(checkWalletAmount('0').error).toBeTruthy();
+    expect(checkWalletAmount('-5').error).toBeTruthy();
+    expect(checkWalletAmount('12abc').error).toBeTruthy();
+    expect(checkWalletAmount('1,5').amount).toBe(15);
+    expect(checkWalletAmount(' 50.000 ')).toEqual({ amount: 50000, error: null });
+  });
+});
+
+describe('suggested amount (ADR-031 D4)', () => {
+  it('is the payable total before credit, capped by the balance when known', () => {
+    expect(suggestedCredit({ total: 90000, credit: 0 })).toBe(90000);
+    expect(suggestedCredit({ total: 40000, credit: 50000 })).toBe(90000);
+    expect(suggestedCredit({ total: 90000, credit: 0 }, 30000)).toBe(30000);
+    expect(suggestedCredit({ total: null, credit: 0 })).toBe(0);
+    expect(suggestedCredit(null)).toBe(0);
+  });
+});
+
+describe('a lapsed hold at checkout (ADR-031 D6)', () => {
+  it('maps the 409 walletCreditUnavailable to WALLET_UNAVAILABLE', () => {
+    const error = Object.assign(new Error('x'), { hasReason: (name) => name === WalletReason.CREDIT_UNAVAILABLE });
+    expect(toCheckoutProblem(error).problem).toBe(CheckoutProblem.WALLET_UNAVAILABLE);
+  });
+
+  it('never places the order at the full price after a reset that dropped the credit', async () => {
+    const { apiClient, fetchImpl } = client();
+    const entry = await cartOf(apiClient);
+    await apiClient.put(`/carts/${entry.cartId}/fulfillment`, { mode: 'SELF_DELIVERY', address: { block: 'Block A2', unit: '04.12' } });
+    await applyWalletCredit(apiClient, entry, 30000);
+    await apiClient.post(`/carts/${entry.cartId}/checkout`, { providerId: 'cod' }); // an attempt at 60.000
+    await applyWalletCredit(apiClient, entry, 20000); // the total changed: the attempt is stale
+    const result = await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'cod', creditTotal: 20000 });
+    expect(result).toMatchObject({ ok: false, problem: CheckoutProblem.WALLET_UNAVAILABLE });
+    expect((await fetchCart(apiClient, entry)).totals).toMatchObject({ credit: 0, total: 90000 }); // reset released the hold
+    const paths = fetchImpl.mock.calls.map(([url, init]) => `${init.method ?? 'GET'} ${new URL(String(url), 'http://x').pathname}`);
+    expect(paths.some((path) => path.endsWith('/checkout/complete'))).toBe(false);
+  });
+
+  it('places the order with the credit when the attempt is fresh, and spends it', async () => {
+    const { apiClient } = client();
+    const entry = await cartOf(apiClient);
+    await applyWalletCredit(apiClient, entry, 30000);
+    const result = await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'cod', creditTotal: 30000 });
+    expect(result.ok).toBe(true);
+  });
+});

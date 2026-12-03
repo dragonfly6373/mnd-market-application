@@ -107,7 +107,7 @@ export function toCartPromotion(raw) {
 
 /**
  * `CartTotalsResponse` (the cart read's `totals`, `POST …/recalculate`, and the `totals` of the promotion-code routes,
- * backend ADR-081 D1) → `{ subtotal, discount, total, complete, incompleteReasons }`. `discount` is the merchandise
+ * backend ADR-081 D1) → `{ subtotal, discount, credit, total, complete, incompleteReasons }`. `credit` is the wallet credit (`creditTotal`, ADR-031; 0 when none). `discount` is the merchandise
  * discount (0 when none or unreadable). Amounts in another currency are null (phase 1 is VND).
  */
 export function toTotals(raw, currencyCode = 'VND') {
@@ -116,6 +116,7 @@ export function toTotals(raw, currencyCode = 'VND') {
   return {
     subtotal: isVnd ? vnd(totals.merchandiseSubtotal) : null,
     discount: isVnd ? (vnd(totals.merchandiseDiscount) ?? 0) : 0,
+    credit: isVnd ? (vnd(totals.creditTotal) ?? 0) : 0,
     total: isVnd ? vnd(totals.total) : null,
     complete: totals.totalsComplete === true,
     incompleteReasons: Array.isArray(totals.incompleteReasons) ? totals.incompleteReasons.filter((r) => typeof r === 'string') : [],

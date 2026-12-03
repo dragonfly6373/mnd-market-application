@@ -1,7 +1,7 @@
 import { createQueryClient, createStorefrontApiClient, toClusterSummary, useCartStore, useClusterStore, useSessionStore } from '@mnd-market/shared-logic';
 import { MOCK_CLUSTERS, createStorefrontMockFetch } from '@mnd-market/shared-logic/mocks';
 import { axeViolations } from '@mnd-market/ui/testing';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -186,6 +186,49 @@ describe('buyer-web checkout (ADR-006)', () => {
     release();
     expect(await screen.findByText('Gian hàng chưa mở bán')).toBeTruthy();
     expect(calls.filter((c) => c.path.endsWith('/fulfillment'))).toHaveLength(1);
+    expect(useCartStore.getState().entryFor('stl_mock_lunch')).not.toBeNull();
+  });
+
+  // ADR-031 (wallet credit): the control, the net total, and the re-apply guidance after a lapsed hold.
+  it('wallet credit: a signed-in buyer applies and removes credit and sees the net total; a guest has no control', async () => {
+    const user = userEvent.setup();
+    const mock = createStorefrontMockFetch({ now: () => clock });
+    signedIn();
+    await addLunchDish(user, mock);
+    const { calls, unmount } = renderAt('/checkout', { mock });
+    const field = await screen.findByRole('textbox', { name: 'Dùng số dư ví (đồng)' });
+    expect(field.value).toBe('45000'); // the suggestion: the payable total (one dish), below the 200.000 balance
+    await user.clear(field);
+    await user.type(field, '20000');
+    await user.click(within(screen.getByRole('group', { name: 'Số dư ví' })).getByRole('button', { name: 'Áp dụng' }));
+    expect(await screen.findByText(/Số dư ví -20\.000/)).toBeTruthy();
+    expect(screen.getByText(/Cần thanh toán/)).toBeTruthy();
+    expect(calls.find((c) => c.path.endsWith('/wallet-credit')).body).toEqual({ amount: 20000 });
+    await user.click(screen.getByRole('button', { name: 'Bỏ số dư' }));
+    await waitFor(() => expect(screen.queryByText(/Số dư ví -/)).toBeNull());
+    await user.clear(screen.getByRole('textbox', { name: 'Dùng số dư ví (đồng)' }));
+    await user.type(screen.getByRole('textbox', { name: 'Dùng số dư ví (đồng)' }), '999999');
+    await user.click(within(screen.getByRole('group', { name: 'Số dư ví' })).getByRole('button', { name: 'Áp dụng' }));
+    expect(await screen.findByText(/Số tiền vượt quá số cần thanh toán/)).toBeTruthy();
+    unmount();
+
+    useSessionStore.getState().signOut();
+    renderAt('/checkout', { mock });
+    await screen.findByRole('heading', { level: 1, name: 'Đặt hàng' });
+    expect(screen.queryByRole('group', { name: 'Số dư ví' })).toBeNull();
+  });
+
+  it('wallet credit: a lapsed hold at completion shows the re-apply guidance and keeps the cart', async () => {
+    const user = userEvent.setup();
+    const mock = createStorefrontMockFetch({ now: () => clock });
+    signedIn();
+    await addLunchDish(user, mock);
+    renderAt('/checkout', { mock: refuseCompletion(mock, 'walletCreditUnavailable', 409) });
+    await user.type(await screen.findByRole('textbox', { name: 'Block hoặc toà nhà' }), 'A');
+    await user.type(screen.getByRole('textbox', { name: 'Số căn hộ' }), '1');
+    await user.click(screen.getByRole('radio', { name: 'Tiền mặt khi nhận hàng' }));
+    await user.click(screen.getByRole('button', { name: 'Đặt hàng' }));
+    expect(await screen.findByText(/Hãy áp dụng lại số dư rồi đặt hàng/)).toBeTruthy();
     expect(useCartStore.getState().entryFor('stl_mock_lunch')).not.toBeNull();
   });
 });

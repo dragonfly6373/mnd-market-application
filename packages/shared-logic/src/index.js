@@ -89,6 +89,18 @@ export {
   usePromotionCode,
 } from './promotions/promotions.js';
 export {
+  WalletReason,
+  WALLET_LAPSED_COPY,
+  walletReasonOf,
+  walletErrorText,
+  checkWalletAmount,
+  suggestedCredit,
+  isFullyCovered,
+  applyWalletCredit,
+  removeWalletCredit,
+  useWalletCredit,
+} from './wallet/wallet.js';
+export {
   PaymentMethod,
   ADDRESS_MAX_LENGTH,
   NOTE_MAX_LENGTH,

@@ -1,7 +1,7 @@
 import { createQueryClient, createStorefrontApiClient, toClusterSummary, useCartStore, useClusterStore, useSessionStore } from '@mnd-market/shared-logic';
 import { MOCK_CLUSTERS, createStorefrontMockFetch } from '@mnd-market/shared-logic/mocks';
 import { axeViolations } from '@mnd-market/ui/testing';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -135,5 +135,58 @@ describe('buyer-zalo-app checkout (E02-T09)', () => {
     await user.click(await screen.findByRole('link', { name: 'Đặt hàng' }));
     expect(await screen.findByText('Gian hàng chưa nhận thanh toán lúc này. Vui lòng quay lại sau.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Đặt hàng' }).disabled).toBe(true);
+  });
+
+  // ADR-031 (wallet credit): a signed-in buyer's cart in the Mini App.
+  const toCheckout = async (user, mock) => {
+    useSessionStore.getState().signIn('id-token-1');
+    useSessionStore.getState().setCustomerId('cus_1');
+    const view = renderAt('/stalls/stl_mock_lunch', { mock });
+    await user.click(await screen.findByRole('button', { name: 'Thêm Cơm gà xối mỡ vào giỏ' }));
+    await user.click(await screen.findByRole('link', { name: /^Giỏ hàng/ }));
+    await user.click(await screen.findByRole('link', { name: 'Đặt hàng' }));
+    await screen.findByRole('heading', { level: 1, name: 'Đặt hàng' });
+    return view;
+  };
+
+  it('wallet credit: a signed-in buyer applies and removes credit and sees the net total', async () => {
+    const user = userEvent.setup();
+    const { calls } = await toCheckout(user, createStorefrontMockFetch({ now: () => LUNCH }));
+    const group = () => within(screen.getByRole('group', { name: 'Số dư ví' }));
+    const field = await screen.findByRole('textbox', { name: 'Dùng số dư ví (đồng)' });
+    expect(field.value).toBe('45000');
+    await user.clear(field);
+    await user.type(field, '20000');
+    await user.click(group().getByRole('button', { name: 'Áp dụng' }));
+    expect(await screen.findByText(/Số dư ví -20\.000/)).toBeTruthy();
+    expect(screen.getByText(/Cần thanh toán/)).toBeTruthy();
+    expect(calls.find((c) => c.path.endsWith('/wallet-credit')).body).toEqual({ amount: 20000 });
+    await user.click(group().getByRole('button', { name: 'Bỏ số dư' }));
+    await waitFor(() => expect(screen.queryByText(/Số dư ví -/)).toBeNull());
+    await user.clear(screen.getByRole('textbox', { name: 'Dùng số dư ví (đồng)' }));
+    await user.type(screen.getByRole('textbox', { name: 'Dùng số dư ví (đồng)' }), '999999');
+    await user.click(group().getByRole('button', { name: 'Áp dụng' }));
+    expect(await screen.findByText(/Số tiền vượt quá số cần thanh toán/)).toBeTruthy();
+  });
+
+  it('wallet credit: a guest has no control', async () => {
+    const user = userEvent.setup();
+    renderAt('/stalls/stl_mock_lunch');
+    await user.click(await screen.findByRole('button', { name: 'Thêm Cơm gà xối mỡ vào giỏ' }));
+    await user.click(await screen.findByRole('link', { name: /^Giỏ hàng/ }));
+    await user.click(await screen.findByRole('link', { name: 'Đặt hàng' }));
+    await screen.findByRole('heading', { level: 1, name: 'Đặt hàng' });
+    expect(screen.queryByRole('group', { name: 'Số dư ví' })).toBeNull();
+  });
+
+  it('wallet credit: a lapsed hold at completion shows the re-apply guidance and keeps the cart', async () => {
+    const user = userEvent.setup();
+    await toCheckout(user, refuseCompletion(createStorefrontMockFetch({ now: () => LUNCH }), 'walletCreditUnavailable', 409));
+    await user.type(await screen.findByRole('textbox', { name: 'Block hoặc toà nhà' }), 'Block B1');
+    await user.type(screen.getByRole('textbox', { name: 'Số căn hộ' }), '12.03');
+    await user.click(screen.getByRole('radio', { name: 'Tiền mặt khi nhận hàng' }));
+    await user.click(screen.getByRole('button', { name: 'Đặt hàng' }));
+    expect(await screen.findByText(/Hãy áp dụng lại số dư rồi đặt hàng/)).toBeTruthy();
+    expect(useCartStore.getState().entryFor('stl_mock_lunch')).not.toBeNull();
   });
 });

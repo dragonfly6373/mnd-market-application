@@ -17,6 +17,7 @@
 //   offer cash for it (backend ADR-077), and a refusal `422` `bookingPrepaidOnly` is still handled if it arrives; `409` `slotFull`, `slotClosed`,
 //   `slotNotFound` (the slot is gone) and `holdLapsed` send the buyer back to the cart to choose another time.
 // - Promotion code (backend ADR-079 D6, ADR-081; our ADR-021): completion may refuse `409` `promotionUsageLimitReached`; the cart stays open.
+// - Wallet credit (backend E07-T04; our ADR-031 D6): prepare and completion may refuse `409` `walletCreditUnavailable` (a lapsed hold); the buyer applies the credit again.
 // The address and note are the buyer's personal data: never logged or stored, only sent (SAD §12).
 import { useCallback, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -25,6 +26,7 @@ import { useApiClient } from '../api/storefront-api.js';
 import { BookingProblem, bookingKeys, bookingReasonProblem } from '../booking/booking.js';
 import { CART_TOKEN_HEADER, cartKeys, fetchCart, isStallNotOperating } from '../carts/carts.js';
 import { PromotionReason, recalculateCart } from '../promotions/promotions.js';
+import { WalletReason } from '../wallet/wallet.js';
 import { useCartStore } from '../stores/cart-store.js';
 
 export const PaymentMethod = Object.freeze({ COD: 'cod', VIETQR: 'vietqr_direct' });
@@ -50,6 +52,8 @@ export const CheckoutProblem = Object.freeze({
   SURVEY_REWARD_BOUND: 'survey-reward-bound',
   /** A guest placed an order with a survey reward code (`surveyRewardNeedsAccount`): sign in, then place the order again. */
   SURVEY_REWARD_NEEDS_ACCOUNT: 'survey-reward-needs-account',
+  /** The wallet hold lapsed or the balance went (`409` `walletCreditUnavailable`, ADR-031 D6): apply the credit again. */
+  WALLET_UNAVAILABLE: 'wallet-unavailable',
   INVALID: 'invalid',
   FAILED: 'failed',
 });
@@ -98,6 +102,13 @@ class IncompleteCart extends Error {
   }
 }
 
+/** A reset released the wallet hold the buyer had applied (backend E07-T04): they must apply it again before ordering. */
+class WalletLapsed extends Error {
+  constructor() {
+    super('The wallet credit was released');
+  }
+}
+
 /** The cart no longer offers the chosen provider (Cart SAD §14: checkout refuses it with `409`). */
 class ProviderNotOffered extends Error {
   constructor() {
@@ -118,7 +129,7 @@ async function prepare(apiClient, entry, providerId) {
  * backend replays into the same order. On success the stall's cart is forgotten (D7).
  * @returns {Promise<{ ok: true, orderId: string } | { ok: false, problem: string, fieldErrors?: object, error?: unknown }>}
  */
-export async function placeOrder(apiClient, { stallId, entry, details, providerId, completionAttempts = 3 }) {
+export async function placeOrder(apiClient, { stallId, entry, details, providerId, creditTotal = 0, completionAttempts = 3 }) {
   try {
     await apiClient.put(`${cartPath(entry)}/fulfillment`, details, { headers: headersFor(entry) });
     let sessionId;
@@ -132,6 +143,8 @@ export async function placeOrder(apiClient, { stallId, entry, details, providerI
       }
       if (!staleAttempt(error)) throw error;
       await apiClient.post(`${cartPath(entry)}/checkout/reset`, {}, { headers: headersFor(entry) });
+      // The reset also removed the credit line: never place the order at the full price without the buyer's say (ADR-031 D6).
+      if (creditTotal > 0) throw new WalletLapsed();
       sessionId = await prepare(apiClient, entry, providerId);
     }
     let lastError;
@@ -171,6 +184,7 @@ const PROVIDER_NOT_OFFERED = 'Gian hàng không còn nhận cách thanh toán n�
 /** A failure → `{ problem, fieldErrors, error }` for the form (ADR-006 D8). */
 export function toCheckoutProblem(error) {
   if (error instanceof IncompleteCart) return { problem: error.reasons.includes('fulfillment_missing') ? CheckoutProblem.DETAILS_REQUIRED : CheckoutProblem.CART_CHANGED };
+  if (error instanceof WalletLapsed) return { problem: CheckoutProblem.WALLET_UNAVAILABLE };
   if (error instanceof ProviderNotOffered || refused(error, 'providerNotOffered')) return { problem: CheckoutProblem.INVALID, fieldErrors: { providerId: PROVIDER_NOT_OFFERED } };
   if (refused(error, 'signInRequired')) return { problem: CheckoutProblem.SIGN_IN_REQUIRED };
   const booking = bookingReasonProblem(error);
@@ -179,6 +193,7 @@ export function toCheckoutProblem(error) {
   if (booking === BookingProblem.SLOT_FULL || booking === BookingProblem.SLOT_CLOSED || booking === BookingProblem.NOT_FOUND) return { problem: CheckoutProblem.SLOT_UNAVAILABLE };
   if (isStallNotOperating(error)) return { problem: CheckoutProblem.STALL_NOT_OPERATING };
   if (refused(error, PromotionReason.USAGE_LIMIT_REACHED)) return { problem: CheckoutProblem.PROMOTION_USAGE_LIMIT };
+  if (refused(error, WalletReason.CREDIT_UNAVAILABLE)) return { problem: CheckoutProblem.WALLET_UNAVAILABLE };
   if (refused(error, PromotionReason.SURVEY_REWARD_BOUND)) return { problem: CheckoutProblem.SURVEY_REWARD_BOUND };
   if (refused(error, PromotionReason.SURVEY_REWARD_NEEDS_ACCOUNT)) return { problem: CheckoutProblem.SURVEY_REWARD_NEEDS_ACCOUNT };
   if (refused(error, 'fulfillmentModeUnavailable') || refused(error, 'fulfillmentNotSupported')) return { problem: CheckoutProblem.INVALID, fieldErrors: { mode: MODE_UNAVAILABLE } };
@@ -201,13 +216,13 @@ export function useCheckout({ stallId, entry }) {
   const [outcome, setOutcome] = useState(null);
 
   const submit = useCallback(
-    async ({ details, providerId }) => {
+    async ({ details, providerId, creditTotal = 0 }) => {
       if (running.current) return { ok: false, problem: 'busy' };
       running.current = true;
       setPending(true);
       setOutcome(null);
       try {
-        const result = await placeOrder(apiClient, { stallId, entry, details, providerId });
+        const result = await placeOrder(apiClient, { stallId, entry, details, providerId, creditTotal });
         await queryClient.invalidateQueries({ queryKey: cartKeys.detail(entry.cartId) });
         if (!result.ok) {
           setOutcome(result);

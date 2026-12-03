@@ -13,7 +13,7 @@
 T01 (credit control, totals, refusals) → T02 (balance beside the control, caps the suggestion) → T03 (full-credit placement) → T04 (stubbed e2e). T03 needs store run 37's provider-free shape: built provisionally, aligned by the next run.
 
 ## 3. Work Breakdown Structure
-- [ ] E11-T01: wallet credit on cart and checkout
+- [x] E11-T01: wallet credit on cart and checkout
 - [ ] E11-T02: balance display
 - [ ] E11-T03: full-credit checkout
 - [ ] E11-T04: stubbed e2e

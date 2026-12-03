@@ -30,6 +30,8 @@ const isId = (value) => typeof value === 'string' && value.trim() !== '';
 const fieldFailure = (fields) => ({ status: 400, body: { data: null, meta: null, errors: Object.entries(fields).map(([field, message]) => ({ code: 'VALIDATION', message, field })) } });
 const PAYMENT_METHODS = ['cod', 'vietqr_direct'];
 const PROMOTION_CODE_MAX = 64;
+/** The mock wallet's opening balance (ADR-031). */
+export const MOCK_WALLET_BALANCE = 200000;
 /** Mock promotion codes: `percent` off the merchandise from `minimum`; `refusal` is the reason a PUT gets; `singleUse` is spent at placement. */
 export const MOCK_PROMOTION_CODES = Object.freeze({
   GIAM10: { percent: 10, minimum: 50000 },
@@ -62,14 +64,16 @@ const addressPartError = (value) => {
  *   the server clock, for the stall rule; the order book that completion writes to (orders.mock.js); the
  *   providers every open cart offers (default `cod`, `vietqr_direct`)
  */
-export function cartRoutes({ now = () => new Date(), orders = null, paymentMethods = PAYMENT_METHODS } = {}) {
+export function cartRoutes({ now = () => new Date(), orders = null, paymentMethods = PAYMENT_METHODS, walletBalance = MOCK_WALLET_BALANCE } = {}) {
+  // ADR-031: one customer wallet (whole VND); a cart's `credit` is its hold, spent at completion.
+  const wallet = { balance: walletBalance };
   const carts = new Map();
   let sequence = 0;
   const spent = new Set();
 
   const create = ({ storeId, regionId, salesChannelId }, customerId) => {
     sequence += 1;
-    const cart = { id: `cart_mock_${sequence}`, customerId, storeId, regionId, salesChannelId, token: customerId ? null : `tok_mock_${sequence}_${Math.random().toString(36).slice(2)}`, lines: [], completedAt: null, fulfillment: null, attempt: null, promo: null, orderId: null };
+    const cart = { id: `cart_mock_${sequence}`, customerId, storeId, regionId, salesChannelId, token: customerId ? null : `tok_mock_${sequence}_${Math.random().toString(36).slice(2)}`, lines: [], completedAt: null, fulfillment: null, attempt: null, promo: null, credit: 0, orderId: null };
     carts.set(cart.id, cart);
     return cart;
   };
@@ -94,7 +98,9 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
     c.promoReason = promoReason(c, subtotal);
     // ADR-058 D4: a stall cart's totals are complete once its fulfillment is set (no carrier quote needed).
     const incompleteReasons = c.lines.length === 0 ? ['empty_cart'] : c.fulfillment ? [] : ['fulfillment_missing'];
-    return { cartId: c.id, currencyCode: 'VND', currencyPrecision: 0, merchandiseSubtotal: subtotal, merchandiseDiscount: discount, merchandiseTax: 0, shippingSubtotal: 0, shippingDiscount: 0, shippingTax: 0, creditTotal: 0, total: subtotal - discount, totalsComplete: incompleteReasons.length === 0, incompleteReasons };
+    // Backend E07-T04: the credit is clamped when the cart shrinks (and removed at zero).
+    c.credit = Math.min(c.credit, subtotal - discount);
+    return { cartId: c.id, currencyCode: 'VND', currencyPrecision: 0, merchandiseSubtotal: subtotal, merchandiseDiscount: discount, merchandiseTax: 0, shippingSubtotal: 0, shippingDiscount: 0, shippingTax: 0, creditTotal: c.credit, total: subtotal - discount - c.credit, totalsComplete: incompleteReasons.length === 0, incompleteReasons };
   };
   /** A line of the read (Cart SAD §14; ADR-056 D2): `title` is the variant title, else the product title. */
   const item = (l) => {
@@ -204,6 +210,9 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       const t = totals(cart);
       if (!t.totalsComplete) return failure(409, 'DOMAIN_CONFLICT', `Cart totals are incomplete: ${t.incompleteReasons.join(', ')}`, 'incompleteTotals');
       if (!stall.modes.includes(cart.fulfillment.mode)) return failure(409, 'DOMAIN_CONFLICT', 'The stall no longer offers this fulfillment mode; choose another one', 'fulfillmentModeUnavailable');
+      // E07-T04: prepare renews the hold; a balance that is gone meanwhile refuses it.
+      if (cart.credit > wallet.balance) return failure(409, 'DOMAIN_CONFLICT', 'The wallet credit is no longer available', 'walletCreditUnavailable');
+      if (t.total <= 0) return failure(409, 'DOMAIN_CONFLICT', 'The cart has no payable balance', 'noPayableBalance');
       if (cart.attempt && (cart.attempt.providerId !== providerId || cart.attempt.total !== t.total)) return failure(409, 'DOMAIN_CONFLICT', 'The checkout attempt no longer matches', cart.attempt.providerId !== providerId ? 'providerChanged' : 'totalChanged');
       sequence += 1;
       cart.attempt ??= { providerId, total: t.total, sessionId: `ps_mock_${sequence}` };
@@ -213,6 +222,7 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       const { cart, error } = access(request);
       if (error) return error;
       cart.attempt = null;
+      cart.credit = 0; // E07-T04: reset releases the hold and removes the credit line
       return { body: envelope({ cartId: cart.id, reset: true }) };
     }),
     // Built (E07-T20): authorizes an offline session and creates the order; a completed cart replays.
@@ -230,6 +240,11 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       if (!stall.modes.includes(cart.fulfillment.mode)) return failure(409, 'DOMAIN_CONFLICT', 'The stall no longer offers this fulfillment mode; choose another one', 'fulfillmentModeUnavailable');
       const bookingRefused = bookingRefusal(cart, { renew: false });
       if (bookingRefused) return bookingRefused;
+      // E07-T04: a lapsed or released hold refuses the whole placement; the buyer applies the credit again.
+      if (cart.credit > wallet.balance) {
+        cart.attempt = null;
+        return failure(409, 'DOMAIN_CONFLICT', 'The wallet credit is no longer available', 'walletCreditUnavailable');
+      }
       // Backend ADR-079 D6: the use is reserved here; another buyer took the last one first, so the order is not created.
       if (cart.promo && MOCK_PROMOTION_CODES[cart.promo]?.takenAtCheckout && !spent.has(cart.promo)) {
         spent.add(cart.promo);
@@ -237,6 +252,7 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
         return failure(409, 'DOMAIN_CONFLICT', 'The promotion code has no uses left', 'promotionUsageLimitReached');
       }
       if (cart.promo && MOCK_PROMOTION_CODES[cart.promo]?.singleUse && totals(cart).merchandiseDiscount > 0) spent.add(cart.promo);
+      wallet.balance -= cart.credit;
       cart.orderId = `order_mock_${cart.id.slice(10)}`;
       cart.completedAt = new Date(0).toISOString();
       orders?.record({
@@ -323,6 +339,30 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       if (error) return error;
       cart.promo = null;
       return { body: envelope({ code: null, applied: false, totals: totals(cart) }) };
+    }),
+    // E07-T04 (note 2026-12-04-cart-wallet-credit.md): the credit hold of a signed-in cart, whole VND, up to the payable total.
+    'PUT /carts/:cartId/wallet-credit': withKey((request) => {
+      const { cart, error } = access(request);
+      if (error) return error;
+      const amount = request.body?.amount;
+      if (typeof amount !== 'number' || !Number.isInteger(amount) || amount <= 0) return fieldFailure({ amount: 'must be a positive whole amount' });
+      if (cart.token) return failure(409, 'DOMAIN_CONFLICT', 'Wallet credit needs a signed-in account', 'walletNeedsAccount');
+      const previous = cart.credit;
+      cart.credit = 0;
+      const payable = totals(cart).total;
+      const refusal = amount > payable ? 'walletCreditExceedsTotal' : amount > wallet.balance ? 'walletCreditUnavailable' : null;
+      if (refusal) {
+        cart.credit = previous; // a refusal changes nothing
+        return failure(409, 'DOMAIN_CONFLICT', 'The wallet credit is refused', refusal);
+      }
+      cart.credit = amount;
+      return { body: envelope(totals(cart)) };
+    }),
+    'DELETE /carts/:cartId/wallet-credit': withKey((request) => {
+      const { cart, error } = access(request);
+      if (error) return error;
+      cart.credit = 0;
+      return { body: envelope(totals(cart)) };
     }),
     // Cart SAD: the totals computed again (a promotion code that stopped applying loses its discount).
     'POST /carts/:cartId/recalculate': withKey((request) => {

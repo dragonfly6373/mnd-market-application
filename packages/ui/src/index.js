@@ -20,6 +20,7 @@ export { StallHeader } from './components/Stall.jsx';
 export { StallPhotos, PhotoViewer } from './components/StallPhotos.jsx';
 export { AddToCart, CartView, cartErrorCopy } from './components/Cart.jsx';
 export { PromotionCode } from './components/PromotionCode.jsx';
+export { WalletCredit } from './components/WalletCredit.jsx';
 export { CheckoutForm } from './components/Checkout.jsx';
 export { QrCode, qrModules, qrPngBlob, CopyValue, VietQrPayment, CashPayment, PaymentStatus } from './components/Payment.jsx';
 export { OrderStatus, OrderList, OrderDetail } from './components/Orders.jsx';

@@ -8,7 +8,7 @@
 
 ## Tasks
 
-- [ ] E11-T01: credit on cart and checkout: totals, control, refusals, hold re-apply. [brief](backlog/E11-T01-wallet-credit-control.md)
+- [x] E11-T01: credit on cart and checkout: totals, control, refusals, hold re-apply. [brief](completed/E11-T01-wallet-credit-control.md)
 - [ ] E11-T02: balance read and display. [brief](backlog/E11-T02-wallet-balance.md)
 - [ ] E11-T03: full-credit checkout without a provider. [brief](backlog/E11-T03-full-credit-checkout.md)
 - [ ] E11-T04: stubbed e2e (strict) in both apps. [brief](backlog/E11-T04-wallet-e2e.md)

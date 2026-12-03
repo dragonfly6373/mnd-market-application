@@ -10,7 +10,7 @@ import { createQueryClient } from '../query/query-client.js';
 import { useCartStore } from '../stores/cart-store.js';
 import { useSessionStore } from '../stores/session-store.js';
 import { ApiRequestError } from '@mnd-market/api-client';
-import { addToStallCart, claimGuestCarts, fetchCart, fetchOpenCarts, isStallNotOperating, openCart, removeLine, setLineQuantity, toCart, toOpenCart, useAllCarts, useRestoreOpenCarts } from './carts.js';
+import { addToStallCart, claimGuestCarts, fetchCart, fetchOpenCarts, isStallNotOperating, openCart, removeLine, setLineQuantity, toCart, toOpenCart, toTotals, useAllCarts, useRestoreOpenCarts } from './carts.js';
 
 // ADR-005 against the cart mock (built routes and read, plus the provisional ADR-058 details and E07-T19 rule), at 12:30.
 const LUNCH = new Date('2026-11-23T12:30:00+07:00');
@@ -191,7 +191,7 @@ describe('the built cart read (Cart SAD §14, backend E07-T21)', () => {
       items: [{ id: 'li_1', productId: 'prod_31', variantId: 'var_31a', title: 'Cơm tấm sườn bì chả', variantTitle: 'Phần thường', imageUrl: 'https://…/com-tam.jpg', quantity: 2, unitPrice: 45000, booking: null }],
       hasBooking: false,
       lineCount: 2,
-      totals: { subtotal: 90000, discount: 0, total: 90000, complete: false, incompleteReasons: ['fulfillment_missing'] },
+      totals: { subtotal: 90000, discount: 0, credit: 0, total: 90000, complete: false, incompleteReasons: ['fulfillment_missing'] },
       promotion: null,
     });
   });
@@ -388,5 +388,13 @@ describe('the buyer\'s open carts (R41, backend E21-T04; ADR-027)', () => {
     const { result } = renderHook(() => useAllCarts(), { wrapper });
     await waitFor(() => expect(result.current.carts[0]?.data?.lineCount).toBe(1));
     expect(requests().some((r) => r.url.includes('/me/carts'))).toBe(false);
+  });
+});
+
+describe('wallet credit in the totals (ADR-031 D3)', () => {
+  it('reads creditTotal as the credit, 0 when absent or in another currency', () => {
+    expect(toTotals({ currencyCode: 'VND', merchandiseSubtotal: 90000, creditTotal: 30000, total: 60000, totalsComplete: true })).toMatchObject({ credit: 30000, total: 60000 });
+    expect(toTotals({ currencyCode: 'VND', total: 5 }).credit).toBe(0);
+    expect(toTotals({ currencyCode: 'USD', creditTotal: 3 }).credit).toBe(0);
   });
 });

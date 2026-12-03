@@ -151,3 +151,11 @@
     padding-bottom: calc(var(--app-nav-height) + env(safe-area-inset-bottom) + var(--space-4));
   }
 }
+
+// The search entry strip under the header (AppLayout.jsx SearchStrip; ADR-030 D1). Outside the header, so the header box is unchanged.
+.app-search {
+  width: 100%;
+  max-width: var(--content-max-width);
+  margin-inline: auto;
+  padding: var(--space-3) var(--gutter) 0;
+}

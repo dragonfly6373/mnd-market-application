@@ -4,9 +4,9 @@
 // cluster once per start, so one the backend no longer returns is cleared. The account entry (E02-T05,
 // ADR-004 D8) signs in or out and, signed in, opens "Đơn hàng của tôi" (E02-T10); it never shows the buyer's
 // name, email, or phone. Every order query is dropped when the session changes (useOrderCacheReset).
-import { SessionStatus, signInPath, useAllCarts, useChatCacheReset, useInboxCacheReset, useInboxUnreadCount, useClusterStore, useGuestCartClaim, useRestoreOpenCarts, useOrderCacheReset, useSelectedClusterCheck, useSessionStore } from '@mnd-market/shared-logic';
-import { Icon } from '@mnd-market/ui';
-import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { SessionStatus, searchPath, signInPath, useAllCarts, useChatCacheReset, useInboxCacheReset, useInboxUnreadCount, useClusterStore, useGuestCartClaim, useRestoreOpenCarts, useOrderCacheReset, useSelectedClusterCheck, useSessionStore } from '@mnd-market/shared-logic';
+import { HeaderSearch, Icon } from '@mnd-market/ui';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 
 export const NAV_ITEMS = [
   { to: '/', label: 'Trang chủ', icon: 'home-outline', end: true },
@@ -25,6 +25,24 @@ function CartCount({ count }) {
       {count}
       <span className="visually-hidden"> món</span>
     </span>
+  );
+}
+
+const NO_SEARCH_BAR = ['/search', '/sign-in', '/auth', '/checkout', '/clusters'];
+
+/**
+ * The search entry (ADR-030 D1): a strip below the header, outside it so the first-paint shell's header box stays the same (ADR-010 D4).
+ * It only navigates to `/search?q=`; it reads nothing while the buyer types. Hidden without a cluster and on the pages listed above.
+ */
+function SearchStrip() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const hasCluster = useClusterStore((state) => state.cluster !== null);
+  if (!hasCluster || NO_SEARCH_BAR.some((hidden) => pathname === hidden || pathname.startsWith(`${hidden}/`))) return null;
+  return (
+    <div className="app-search">
+      <HeaderSearch onSearch={(q) => navigate(searchPath(q))} />
+    </div>
   );
 }
 
@@ -73,6 +91,7 @@ export function AppLayout() {
           </nav>
         </div>
       </header>
+      <SearchStrip />
       <SessionExpiredNotice />
       <main id="main" className="app-main" tabIndex={-1}>
         <Outlet />

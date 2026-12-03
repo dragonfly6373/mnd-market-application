@@ -19,20 +19,20 @@ export function TimeSlotHeading({ slot }) {
  * Search for dishes and stalls. `value` is the text in the box; `onSubmit` commits it at once (Enter or
  * the button), and the page may also commit it after a pause.
  */
-export function SearchBox({ value, onChange, onSubmit, onClear }) {
+export function SearchBox({ value, onChange, onSubmit, onClear, label = 'Tìm món hoặc gian hàng', formLabel = 'Tìm món' }) {
   const id = useId();
   return (
     <form
       className="search-box"
       role="search"
-      aria-label="Tìm món"
+      aria-label={formLabel}
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit();
       }}
     >
       <label htmlFor={id} className="visually-hidden">
-        Tìm món hoặc gian hàng
+        {label}
       </label>
       <Icon name="magnify" className="search-box__icon" />
       <input
@@ -41,7 +41,7 @@ export function SearchBox({ value, onChange, onSubmit, onClear }) {
         type="search"
         enterKeyHint="search"
         autoComplete="off"
-        placeholder="Tìm món hoặc gian hàng"
+        placeholder={label}
         maxLength={SEARCH_MAX_LENGTH}
         value={value}
         onChange={(event) => onChange(event.target.value)}

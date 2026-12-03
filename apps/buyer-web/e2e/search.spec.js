@@ -1,0 +1,86 @@
+import { expect, test } from '@playwright/test';
+import { axeViolations, horizontalOverflow, serveMockApi } from './checks.js';
+
+// Storefront search (E10-T03, ADR-030) against the production build, /api answered by the mock (the built `GET /search`). Strict: any
+// console error fails, and the one expected `404` (the backend switch is off) is named.
+const LUNCH = new Date('2026-11-23T12:30:00+07:00');
+const EHOME3 = { id: 'cl_mock_ehome3', name: 'Ehome 3', salesChannelId: 'sc_mock_ehome3', regionId: 'reg_mock_vn' };
+const EXPECTED_404 = /^Failed to load resource: .* 404 .*\/api\/search\?q=com&channelId=sc_mock_ehome3&page=0&limit=20$/;
+
+test.beforeEach(async ({ page }, testInfo) => {
+  testInfo.api = [];
+  testInfo.consoleErrors = [];
+  page.on('console', (message) => message.type() === 'error' && testInfo.consoleErrors.push(message.text()));
+  page.on('pageerror', (error) => testInfo.consoleErrors.push(String(error)));
+  await page.clock.setFixedTime(LUNCH);
+  await page.addInitScript((cluster) => localStorage.setItem('mnd-market.cluster', JSON.stringify({ state: { cluster }, version: 2 })), EHOME3);
+});
+
+// eslint-disable-next-line no-empty-pattern
+test.afterEach(async ({}, testInfo) => {
+  expect(testInfo.consoleErrors.filter((text) => !(testInfo.expect404 && EXPECTED_404.test(text)))).toEqual([]);
+  expect(testInfo.api.filter((call) => call.apiKey !== 'pk_e2e_placeholder')).toEqual([]);
+});
+
+const searches = (testInfo) => testInfo.api.filter((c) => c.path.startsWith('/api/search')).map((c) => new URL(c.path, 'http://x').searchParams);
+const titles = (page) => page.getByRole('list', { name: 'Kết quả tìm kiếm' }).getByRole('heading', { level: 3 }).allTextContents();
+
+test('the bar under the header reads nothing while typing, Enter opens /search?q=, and a result opens its stall', async ({ page }, testInfo) => {
+  await serveMockApi(page, testInfo.api, { now: () => LUNCH });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 2, name: 'Bữa trưa' })).toBeVisible();
+  const bar = page.getByRole('searchbox', { name: 'Tìm trong toàn chợ' });
+  await bar.fill('che');
+  await page.waitForTimeout(600);
+  expect(searches(testInfo)).toEqual([]);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/search\?q=che$/);
+  await expect.poll(async () => (await titles(page)).length).toBeGreaterThan(5);
+  expect(searches(testInfo).map((p) => Object.fromEntries(p))).toEqual([{ q: 'che', channelId: 'sc_mock_ehome3', page: '0', limit: '20' }]);
+  // The results page has one search box, and no sideways scroll at phone width.
+  await expect(page.getByRole('searchbox')).toHaveCount(1);
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+
+  await page.getByRole('link', { name: 'Xem gian hàng' }).first().click();
+  await expect(page).toHaveURL(/\/stalls\/stl_mock_/);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+});
+
+test('a short text asks for two characters and sends nothing; the URL is the state across a reload', async ({ page }, testInfo) => {
+  await serveMockApi(page, testInfo.api, { now: () => LUNCH });
+  await page.goto('/search?q=a');
+  await expect(page.getByText('Nhập ít nhất 2 ký tự để tìm kiếm.')).toBeVisible();
+  expect(searches(testInfo)).toEqual([]);
+  await page.getByRole('searchbox', { name: 'Tìm trong toàn chợ' }).fill('bun');
+  // The pause commits the text into the URL (debounced).
+  await expect(page).toHaveURL(/\/search\?q=bun$/);
+  await expect.poll(() => titles(page)).toContain('Bún riêu cua');
+  await page.reload();
+  await expect.poll(() => titles(page)).toContain('Bún riêu cua');
+  await expect(page.getByRole('searchbox', { name: 'Tìm trong toàn chợ' })).toHaveValue('bun');
+});
+
+test('three pages of 20: "Trang sau" puts page=2 in the URL and a reload stays on it', async ({ page }, testInfo) => {
+  await serveMockApi(page, testInfo.api, { now: () => LUNCH });
+  await page.goto('/search?q=th%E1%BB%AD%20nghi%E1%BB%87m');
+  await expect.poll(async () => (await titles(page)).length).toBe(20);
+  await expect(page.getByText('Trang 1 / 3')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Trang trước' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Trang sau' }).click();
+  await expect(page).toHaveURL(/page=2$/);
+  await expect(page.getByText('Trang 2 / 3')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Trang 2 / 3')).toBeVisible();
+  expect(searches(testInfo).map((p) => p.get('page'))).toEqual(['0', '1', '1']);
+});
+
+test('with the backend switch off the page says search is unavailable and links home', async ({ page }, testInfo) => {
+  testInfo.expect404 = true;
+  await serveMockApi(page, testInfo.api, { now: () => LUNCH, search: false });
+  await page.goto('/search?q=com');
+  await expect(page.getByText('Tìm kiếm chưa khả dụng')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Về trang chủ' })).toBeVisible();
+  expect(await axeViolations(page)).toEqual([]);
+  expect(searches(testInfo)).toHaveLength(1);
+});

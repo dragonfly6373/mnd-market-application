@@ -50,7 +50,7 @@ test('lunch: the slot heading and default chip, one request, then filters in the
   // The URL is the state: a reload shows the same list.
   await page.reload();
   await expect.poll(() => titles(page)).toEqual(['Phở bò tái']);
-  await expect(page.getByRole('searchbox')).toHaveValue('pho');
+  await expect(page.getByRole('searchbox', { name: 'Tìm món hoặc gian hàng' })).toHaveValue('pho');
 });
 
 test('all categories at 17:00: twenty cards from the two open stalls, then "Xem thêm" loads the rest', async ({ page }, testInfo) => {

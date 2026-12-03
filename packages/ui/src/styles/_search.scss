@@ -1,0 +1,18 @@
+// Storefront search (src/components/Search.jsx). Tokens only; the cards reuse the listing card styles.
+.search-results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.search-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.search-pager__page {
+  color: var(--color-text-muted);
+}

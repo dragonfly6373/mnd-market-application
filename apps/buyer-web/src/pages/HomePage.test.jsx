@@ -83,7 +83,7 @@ describe('buyer-web home discovery', () => {
     expect(listingCalls().map((u) => [u.searchParams.get('page'), u.searchParams.get('at')])).toEqual([['0', '17:00'], ['1', '17:00']]);
     expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
 
-    await user.type(screen.getByRole('searchbox'), 'suong sao');
+    await user.type(screen.getByRole('searchbox', { name: 'Tìm món hoặc gian hàng' }), 'suong sao');
     await waitFor(() => expect(router.state.location.search).toBe('?category=all&q=suong+sao'));
     await waitFor(() => expect(titles()).toEqual(['Sương sáo hạt é']));
     expect(listingCalls().filter((u) => u.searchParams.has('q')).map((u) => u.searchParams.get('q'))).toEqual(['suong sao']);
@@ -93,10 +93,10 @@ describe('buyer-web home discovery', () => {
     const user = userEvent.setup();
     const { router } = renderHome('/?q=khong+co+mon+nay&fulfillment=pickup');
     expect(await screen.findByText('Không tìm thấy món phù hợp')).toBeTruthy();
-    expect(screen.getByRole('searchbox').value).toBe('khong co mon nay');
+    expect(screen.getByRole('searchbox', { name: 'Tìm món hoặc gian hàng' }).value).toBe('khong co mon nay');
     await user.click(screen.getByRole('button', { name: 'Xoá bộ lọc' }));
     await waitFor(() => expect(router.state.location.search).toBe('?category=all'));
-    expect(screen.getByRole('searchbox').value).toBe('');
+    expect(screen.getByRole('searchbox', { name: 'Tìm món hoặc gian hàng' }).value).toBe('');
     await waitFor(() => expect(titles()).toHaveLength(5));
   });
 

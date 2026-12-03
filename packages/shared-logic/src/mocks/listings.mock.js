@@ -82,6 +82,8 @@ for (const product of PRODUCTS) {
 // The one bookable product (ADR-019): sold by `stl_mock_lunch` and listed ONLY when a stall page asks (`stallId`), so the
 // cluster-wide discovery counts of the other tests stay as they were. Its variant ID is MOCK_BOOKING_VARIANT's; the
 // storefront learns that it is bookable from the R35 lookup (booking.mock.js), never from this item.
+/** The catalog products of the mock, read by the search mock (ADR-030). */
+export const MOCK_PRODUCTS = PRODUCTS;
 const BOOKABLE_PRODUCT = { productId: 'p_mock_court', stallId: 'stl_mock_lunch', title: 'Sân cầu lông', amount: 150000, categoryId: 'cat_mock_rice', createdOrder: -1, variants: [{ id: 'var_mock_court_hour', title: '1 giờ', price: { amount: 150000, currencyCode: 'VND' } }] };
 
 /** Every mock variant by ID, for the provisional cart mock: `{ variantId, productId, stallId, title, variantTitle, amount }`. */

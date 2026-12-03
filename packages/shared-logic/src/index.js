@@ -46,6 +46,7 @@ export {
   hasNextPage,
 } from './listings/listings.js';
 export { SLOT_CATEGORY_HANDLES, defaultCategoryFor } from './listings/slot-categories.js';
+export { SEARCH_MAX_RESULTS, SEARCH_MIN_LENGTH, SEARCH_PAGE_SIZE, cleanSearchText, fetchSearch, isSearchable, readSearchParams, searchKeys, searchPath, searchProblem, toSearchHit, useStoreSearch, writeSearchParams } from './search/search.js';
 export { stallKeys, stallPath, stallByStoreKey, toStallProfile, fetchStall, fetchStallByStore, useStall, useStallDetail, zaloContactMessage } from './stalls/stalls.js';
 export {
   cartKeys,

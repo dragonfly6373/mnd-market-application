@@ -34,3 +34,8 @@ Both apps: an inbox page (list, unread count, mark read, mark all read) and a pr
 ### 2026-12-03 (orchestrator, host evidence)
 - **Verified:** PASSED on host e2e (scoped gate) at 8f31fbe (orchestrator, 2026-12-03): lint clean, vitest (changed) 725/725, build OK, buyer-web cart/chat/inbox 6/6, buyer-zalo-app chat/inbox 2/2 (`logs/host-gate-market-scoped-8f31fbe.log`). Full suite: not run (scoped per testing plan).
 - **Lessons:** below the mobile breakpoint the account toggle shows only its icon, so open the menu with `page.getByRole('banner').locator('summary')`; the open account menu covers the page on desktop, so close it before acting and reopen it to check its link; a server-confirmed control (promotions opt-in) is clicked and awaited with `toBeChecked()`, never `check()` (70d60ce).
+
+### 2026-12-03 (autopilot run 21, alignment with the final backend ADR-085)
+- **Verified:** read `BuyerInboxController` and the R40 answer at `ff4dc0e5`: routes, `meta.unreadCount`, `promotions` default off, events (`payment_reminder`, `chat_message` with `/orders/{id}`, `survey_reminder`) already match the client; vitest (inbox, ui Inbox, both apps' pages) 287 passed; lint clean; build OK. Full suite: not run (scoped per testing plan).
+- **Changes:** the inbox page says "Thông báo được lưu 30 ngày, sau đó sẽ bị xóa." (backend retention, ASSUMPTION needs user confirmation); `inbox.test.js` covers the new events and an unknown one.
+- **Next:** none.

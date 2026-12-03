@@ -26,6 +26,10 @@ describe('toInboxItem', () => {
     const raw = { id: 'i1', event: 'delivered', title: { vi: ' Đơn hàng đã giao ', en: 'Delivered' }, body: { vi: 'Nội dung', en: 'x' }, data: { path: '/orders/ord_1' }, createdAt: '2026-12-03T01:00:00Z', readAt: null };
     expect(toInboxItem(raw)).toEqual({ id: 'i1', event: 'delivered', title: 'Đơn hàng đã giao', body: 'Nội dung', path: '/orders/ord_1', createdAt: '2026-12-03T01:00:00Z', readAt: null, read: false });
     expect(toInboxItem({ ...raw, readAt: '2026-12-03T02:00:00Z' }).read).toBe(true);
+    // Built events (backend ADR-085, ADR-084): a seller message opens its order; an event the client does not know still shows its text.
+    expect(toInboxItem({ ...raw, event: 'chat_message', data: { path: '/orders/ord_9' } })).toMatchObject({ event: 'chat_message', path: '/orders/ord_9' });
+    expect(toInboxItem({ ...raw, event: 'payment_reminder' })).toMatchObject({ event: 'payment_reminder', path: '/orders/ord_1' });
+    expect(toInboxItem({ ...raw, event: 'future_event', data: { path: '/elsewhere' } })).toMatchObject({ event: 'future_event', title: 'Đơn hàng đã giao', path: null });
     for (const path of ['//evil.test', 'https://evil.test/orders', '/admin', '/orders/../x', '', undefined]) expect(toInboxItem({ ...raw, data: { path } }).path).toBeNull();
     expect(toInboxItem({ ...raw, title: {} }).title).toBe('Thông báo mới');
     expect(toInboxItem({ title: { vi: 'x' } })).toBeNull();

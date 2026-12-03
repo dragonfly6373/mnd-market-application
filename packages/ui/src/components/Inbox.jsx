@@ -69,6 +69,8 @@ export function InboxList({ items, unreadCount, isLoading, error, onRetry, hasMo
           <Row key={item.id} item={item} renderItemLink={renderItemLink} onMarkRead={onMarkRead} pending={pendingId === item.id} />
         ))}
       </ul>
+      {/* Backend ADR-085 B6: the inbox keeps 30 days (ASSUMPTION there, needs user confirmation). */}
+      <p className="order-detail__muted">Thông báo được lưu 30 ngày, sau đó sẽ bị xóa.</p>
       {hasMore && !error && (
         <div className="order-list__more">
           <button type="button" className="button button--secondary" onClick={onLoadMore} disabled={isLoadingMore}>

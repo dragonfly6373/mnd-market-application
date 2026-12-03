@@ -7,7 +7,9 @@
 // - `GET`/`PUT /me/notification-preferences`: the channel `promotions` is opt-in, so `optedOut: false` is opted in and no
 //   row means opted out (the reverse of `web_push`; backend ADR-085 B4).
 // The text is the backend's fixed text, the same as the push; it holds no personal data (backend ADR-082 D8). The client
-// shows the Vietnamese text and never logs a message. Retention is 30 days on the backend (B6, an ASSUMPTION there).
+// shows the Vietnamese text and never logs a message. Retention is 30 days on the backend (B6, an ASSUMPTION there, needs user confirmation); the inbox page says so.
+// Checked against the final answer (run 21): events include `payment_reminder`, `chat_message` (path `/orders/{id}`), `survey_reminder`,
+// `promotion`; an unknown event keeps its text; no customer profile is `409` (the screen's generic error).
 import { useMutation, useQuery, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useApiClient } from '../api/storefront-api.js';

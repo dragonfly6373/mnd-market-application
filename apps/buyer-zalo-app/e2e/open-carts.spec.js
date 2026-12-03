@@ -61,7 +61,8 @@ test('a signed-in buyer on a fresh Mini App gets the open carts back, and a cart
   expect(await page.evaluate(() => localStorage.getItem('mnd-market.cart'))).toBeNull();
   const before = testInfo.api.length;
   await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
-  await expect(page).toHaveURL(`${BASE}/`);
+  // The Mini App root has no trailing slash (as in discovery.spec).
+  await expect(page).toHaveURL(BASE);
 
   // The header count is the open cart's quantity; the cart page lists it as one stall card, with its lines read from the backend.
   await expect(page.getByRole('link', { name: 'Giỏ hàng 1 món' })).toBeVisible();

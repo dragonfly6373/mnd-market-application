@@ -110,16 +110,20 @@ describe('buyer-web cart (ADR-005)', () => {
     await screen.findByText(/Đã thêm Phở bò tái vào giỏ/);
     await user.click(screen.getByRole('link', { name: 'Xem giỏ hàng' }));
 
+    // The stall page is also a region named after the stall: wait for the cart page before looking for its cards (the flake).
+    await waitFor(() => expect(lunch.router.state.location.pathname).toBe('/cart'));
     const lunchCard = await screen.findByRole('region', { name: 'Cơm Nhà Lan' });
     const morningCard = await screen.findByRole('region', { name: 'Bếp Cô Ba' });
     expect(within(lunchCard).getByText('Phở bò tái')).toBeTruthy();
     expect(within(morningCard).getByText('Xôi gà xé')).toBeTruthy();
+    // Each card loads its own cart: wait for both before reading either (this flaked under parallel runs).
     await waitFor(() => expect(within(morningCard).getByText('Tạm tính')).toBeTruthy());
+    await waitFor(() => expect(within(lunchCard).getByText('Tạm tính')).toBeTruthy());
     expect(within(lunchCard).getAllByRole('link', { name: 'Đặt hàng' })).toHaveLength(1);
     expect(within(morningCard).getAllByRole('link', { name: 'Đặt hàng' })).toHaveLength(1);
     await user.click(within(morningCard).getByRole('link', { name: 'Đặt hàng' }));
     expect(useCartStore.getState().currentStallId).toBe('stl_mock_morning');
-    expect(lunch.router.state.location.pathname).toBe('/checkout');
+    await waitFor(() => expect(lunch.router.state.location.pathname).toBe('/checkout'));
   });
 
   it('disables adding while the stall is not operating, and shows the cart’s refusal', async () => {

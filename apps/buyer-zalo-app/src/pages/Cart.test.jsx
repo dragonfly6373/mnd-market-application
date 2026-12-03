@@ -120,7 +120,7 @@ describe('buyer-zalo-app carts of several stalls (E08-T02)', () => {
     expect(await screen.findByRole('link', { name: /^Giỏ hàng\s?3\s?món$/ })).toBeTruthy();
     await user.click(within(eveningCard).getByRole('link', { name: 'Đặt hàng' }));
     expect(useCartStore.getState().currentStallId).toBe('stl_mock_evening');
-    expect(router.state.location.pathname).toBe('/zapps/42/checkout');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/zapps/42/checkout'));
   });
 });
 

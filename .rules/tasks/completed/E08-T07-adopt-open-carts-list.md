@@ -30,3 +30,8 @@ Both apps restore a signed-in buyer's open carts from `GET /me/carts` on a devic
 
 ### 2026-12-04 (orchestrator, host evidence)
 - **Verified:** PASSED on host full gate at 8fc2cf7 (orchestrator, 2026-12-04): lint clean, vitest 954/954, build OK, buyer-web e2e 116/116, buyer-zalo-app e2e 48/48 (`logs/host-gate-market-full-8fc2cf7.log`).
+
+### 2026-12-04 (autopilot run 22, flaky Cart test)
+- **Cause:** the web test "lists one card per stall" looked up `region` named "Cơm Nhà Lan" right after clicking "Xem giỏ hàng"; the stall page is also a region with the stall name, so the test sometimes grabbed the stall page (not the cart card) before the route changed. Not shared state: the stores are reset in `beforeEach`. Also removed two same-class races: the unawaited pathname check after the checkout click (web and Mini App) and the second card's "Tạm tính" wait.
+- **Verified:** 12 consecutive parallel runs of both Cart test files (`vitest run --maxWorkers=2`): 12/12 passed (before: 6 of 12 failed). `yarn lint` clean. Full suite: not run (scoped per testing plan).
+- **Changed:** `apps/buyer-web/src/pages/Cart.test.jsx`, `apps/buyer-zalo-app/src/pages/Cart.test.jsx` (tests only).

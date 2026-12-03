@@ -61,3 +61,42 @@ test('order chat: start, send, the stall reply, and a report', async ({ page }, 
   await expect(chat.getByText('Đã báo cáo')).toBeVisible();
   expect(await axeViolations(page)).toEqual([]);
 });
+
+test('order chat history: the newest page first, older messages on request through the cursor', async ({ page }, testInfo) => {
+  // The app reads 100 messages at a time; the stub is asked for 2 so that a third message is on an older page.
+  await page.route(/\/api\/me\/conversations\/[^/]+\/messages\?/, (route) => route.fallback({ url: route.request().url().replace('limit=100', 'limit=2') }));
+  await page.goto(`${BASE}/sign-in?returnTo=%2F`);
+  await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
+  const bar = page.locator('.app-bar');
+  await bar.getByText('Tài khoản').click();
+  await bar.getByRole('link', { name: 'Đơn hàng của tôi' }).click();
+  await page.getByRole('list', { name: 'Đơn hàng' }).locator(`a[href="/zapps/${APP_ID}/orders/order_mock_paid"]`).click();
+
+  const chat = page.getByRole('region', { name: 'Trò chuyện với gian hàng' });
+  await chat.getByRole('button', { name: 'Bắt đầu trò chuyện' }).click();
+  const box = chat.getByRole('textbox', { name: 'Tin nhắn' });
+  const messages = chat.getByRole('list', { name: 'Tin nhắn' }).getByRole('listitem');
+  await box.fill('Một');
+  await chat.getByRole('button', { name: 'Gửi' }).click();
+  await expect(messages).toHaveCount(2);
+  await expect(box).toHaveValue('');
+  await expect(chat.getByRole('button', { name: 'Xem tin nhắn cũ hơn' })).toHaveCount(0);
+  await box.fill('Hai');
+  await chat.getByRole('button', { name: 'Gửi' }).click();
+
+  const older = chat.getByRole('button', { name: 'Xem tin nhắn cũ hơn' });
+  await expect(older).toBeVisible();
+  await expect(messages).toHaveCount(2);
+  await expect(chat.getByText('Một', { exact: true })).toHaveCount(0);
+  const reads = () => testInfo.api.filter((c) => c.method === 'GET' && /\/messages\?/.test(c.path));
+  await expect.poll(() => reads().length).toBeGreaterThan(0);
+  expect(reads().every((c) => c.path.includes('limit=2') && !c.path.includes('cursor='))).toBe(true);
+
+  await older.click();
+  await expect(messages).toHaveCount(3);
+  await expect(messages.first()).toContainText('Một');
+  await expect(older).toHaveCount(0);
+  await expect.poll(() => reads().some((c) => c.path.includes('cursor=o2'))).toBe(true);
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+});

@@ -4,7 +4,7 @@
 // after the order closes. Contract: the built backend ADR-084 routes (see shared-logic `chat/chat.js`).
 // Message text is shown as plain text and is never logged or stored here.
 import { CHAT_NOTE_MAX, CHAT_REPORT_REASONS, CHAT_RETENTION_DAYS, CHAT_TEXT_MAX, formatMarketDateTime } from '@mnd-market/shared-logic';
-import { useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Icon, Spinner } from './Icon.jsx';
 import { trapTab, useModalDialog } from './modal-dialog.js';
 import { ErrorState, LoadingState } from './states.jsx';
@@ -103,7 +103,7 @@ function Message({ message, reported, onReport }) {
   const own = message.sender === 'buyer';
   const time = formatMarketDateTime(message.createdAt);
   return (
-    <li className={`chat-message chat-message--${own ? 'own' : 'stall'}`}>
+    <li className={`chat-message chat-message--${own ? 'own' : 'stall'}`} data-message-id={message.id}>
       <p className="chat-message__meta">
         <strong>{own ? 'Bạn' : 'Gian hàng'}</strong>
         {time && <span>{time}</span>}
@@ -129,7 +129,27 @@ export function OrderChat({ chat }) {
   const inputId = useId();
   const [draft, setDraft] = useState('');
   const [reporting, setReporting] = useState(null);
+  const listRef = useRef(null);
+  const anchorRef = useRef(null);
+  // After older messages are put above, scroll by how far the message that was first has moved, so the buyer keeps their place.
+  useLayoutEffect(() => {
+    const anchor = anchorRef.current;
+    if (!anchor) return;
+    anchorRef.current = null;
+    const element = [...(listRef.current?.children ?? [])].find((li) => li.dataset.messageId === anchor.id);
+    const moved = element ? element.getBoundingClientRect().top - anchor.top : 0;
+    if (moved) window.scrollBy(0, moved);
+  }, [chat.messages]);
   if (!chat.enabled) return null;
+  const readOlder = async () => {
+    const first = listRef.current?.firstElementChild;
+    anchorRef.current = first ? { id: first.dataset.messageId, top: first.getBoundingClientRect().top } : null;
+    try {
+      await chat.loadOlder();
+    } catch {
+      anchorRef.current = null; // the problem is shown from `chat.olderProblem`
+    }
+  };
   const notice = (
     <p className="order-detail__muted chat__notice">
       Cuộc trò chuyện được lưu {CHAT_RETENTION_DAYS} ngày sau khi đơn hàng đóng, sau đó sẽ bị xóa. Chỉ gửi văn bản và đừng chia sẻ số điện thoại hay thông tin cá nhân khác. Bạn có thể báo cáo tin nhắn không phù hợp của gian hàng.
@@ -181,11 +201,26 @@ export function OrderChat({ chat }) {
         {chat.messages.length === 0 ? (
           <p className="order-detail__muted">Chưa có tin nhắn. Hãy gửi tin nhắn đầu tiên.</p>
         ) : (
-          <ul className="chat-messages" aria-label="Tin nhắn">
-            {chat.messages.map((message) => (
-              <Message key={message.id} message={message} reported={chat.reported[message.id] === true} onReport={setReporting} />
-            ))}
-          </ul>
+          <>
+            {chat.hasOlder && (
+              <div className="chat-older">
+                <button type="button" className="button button--secondary" onClick={readOlder} disabled={chat.loadingOlder}>
+                  {chat.loadingOlder ? <Spinner /> : <Icon name="chevron-up" />}
+                  Xem tin nhắn cũ hơn
+                </button>
+                {chat.olderProblem && (
+                  <p className="rating-input__error" role="alert">
+                    {PROBLEMS[chat.olderProblem] ?? PROBLEMS.failed}
+                  </p>
+                )}
+              </div>
+            )}
+            <ul ref={listRef} className="chat-messages" aria-label="Tin nhắn">
+              {chat.messages.map((message) => (
+                <Message key={message.id} message={message} reported={chat.reported[message.id] === true} onReport={setReporting} />
+              ))}
+            </ul>
+          </>
         )}
         <form className="chat-composer" onSubmit={send} noValidate>
           <label htmlFor={inputId}>Tin nhắn</label>

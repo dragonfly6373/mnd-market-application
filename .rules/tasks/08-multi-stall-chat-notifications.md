@@ -15,6 +15,7 @@
 - [x] E08-T04: chat on the order detail (M2–M5; ADR-025 D6; R39), built behind a **provisional** mock. [brief](completed/E08-T04-order-chat.md)
 - [x] E08-T06: adopt the real R39 chat contract (backend ADR-084, E21-T02; [ADR-026](../adr/026-built-order-chat-contract.md)) in both apps. [brief](completed/E08-T06-adopt-built-chat.md)
 - [x] E08-T07: adopt R41 `GET /me/carts` (ADR-027): restore the buyer's carts on a new device and use the list as the header count fallback. [brief](completed/E08-T07-adopt-open-carts-list.md)
+- [x] E08-T08: chat history paging through `meta.cursor` (ADR-028; supersedes in part ADR-026 D2). [brief](completed/E08-T08-chat-history-paging.md)
 
 ## Verification Gates
 `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2`, `yarn build`; e2e host only.

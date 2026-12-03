@@ -66,3 +66,11 @@
   flex-direction: column;
   gap: var(--space-2);
 }
+
+// "Xem tin nhắn cũ hơn" above the oldest message read.
+.chat-older {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+}

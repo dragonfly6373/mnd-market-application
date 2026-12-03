@@ -37,12 +37,17 @@ export function chatRoutes({ now = () => new Date('2026-12-03T12:00:00Z') } = {}
       }
       return { status: created ? 201 : 200, body: envelope(view(conversation)) };
     },
-    'GET /me/conversations/:id/messages': ({ headers, params }) => {
+    'GET /me/conversations/:id/messages': ({ headers, params, query }) => {
       const denied = signedIn(headers);
       if (denied) return denied;
       const conversation = conversations.get(params.id);
       if (!conversation) return failure(404, 'NOT_FOUND', 'Conversation was not found', 'conversationNotFound');
-      return { body: envelope([...conversation.messages].reverse(), { cursor: null }) };
+      // Newest first; `cursor` is the offset of the next older page (opaque to the client), `limit` 1-100 (default 30).
+      const newest = [...conversation.messages].reverse();
+      const limit = Math.min(100, Math.max(1, Number.parseInt(query?.get('limit') ?? '30', 10) || 30));
+      const start = /^o\d+$/.test(query?.get('cursor') ?? '') ? Number.parseInt(query.get('cursor').slice(1), 10) : 0;
+      const end = start + limit;
+      return { body: envelope(newest.slice(start, end), { cursor: end < newest.length ? `o${end}` : null }) };
     },
     'POST /me/conversations/:id/messages': ({ headers, params, body }) => {
       const denied = signedIn(headers);

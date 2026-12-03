@@ -12,18 +12,20 @@ import { routes } from '../app/routes.jsx';
 // (backend ADR-084; E08-T06).
 const json = (data, status = 200) => new Response(JSON.stringify({ data, meta: null, errors: status < 400 ? [] : [{ code: 'X', message: 'x' }] }), { status, headers: { 'Content-Type': 'application/json' } });
 
-function renderAt(path, { overrides = {} } = {}) {
+function renderAt(path, { overrides = {}, pageLimit } = {}) {
   const calls = [];
+  const urls = [];
   const mock = createStorefrontMockFetch();
   const fetchImpl = vi.fn(async (url, init) => {
     const parsed = new URL(String(url), 'http://x');
+    urls.push(`${init?.method ?? 'GET'} ${parsed.pathname.replace(/^\/api/, '')}${parsed.search}`);
     calls.push(`${init?.method ?? 'GET'} ${parsed.pathname.replace(/^\/api/, '')}`);
     const override = overrides[`${init?.method ?? 'GET'} ${parsed.pathname}`];
-    return override ? override(parsed, init) : mock(url, init);
+    return override ? override(parsed, init) : mock(pageLimit ? String(url).replace('limit=100', `limit=${pageLimit}`) : url, init);
   });
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const view = render(<App router={router} queryClient={createQueryClient({ queries: { retryDelay: 0 } })} apiClient={createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl })} />);
-  return { ...view, router, calls };
+  return { ...view, router, calls, urls };
 }
 
 beforeEach(() => {
@@ -88,4 +90,35 @@ describe('buyer-web order chat (E08-T04)', () => {
     expect((await within(chat).findByRole('alert')).textContent).toBe('Bạn gửi hơi nhanh. Vui lòng đợi một chút rồi thử lại.');
     expect(box.value).toBe('Xin chào');
   });
+  it('reads older messages on request through the cursor and keeps the reader in place (E08 history paging)', async () => {
+    const user = userEvent.setup();
+    const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    const { urls } = renderAt('/orders/order_mock_paid', { pageLimit: 2 });
+    const chat = await screen.findByRole('region', { name: 'Trò chuyện với gian hàng' });
+    await user.click(await within(chat).findByRole('button', { name: 'Bắt đầu trò chuyện' }));
+    const box = await within(chat).findByRole('textbox', { name: 'Tin nhắn' });
+    expect(within(chat).queryByRole('button', { name: 'Xem tin nhắn cũ hơn' })).toBeNull();
+    await user.type(box, 'Một');
+    await user.click(within(chat).getByRole('button', { name: 'Gửi' }));
+    await waitFor(() => expect(within(chat).getAllByRole('listitem')).toHaveLength(2));
+    await user.clear(box);
+    await user.type(box, 'Hai');
+    await user.click(within(chat).getByRole('button', { name: 'Gửi' }));
+
+    // The newest two are shown; the first message is on an older page.
+    const older = await within(chat).findByRole('button', { name: 'Xem tin nhắn cũ hơn' });
+    await waitFor(() => expect(within(chat).getAllByRole('listitem')).toHaveLength(2));
+    expect(within(chat).queryByText('Một')).toBeNull();
+    expect(urls.filter((u) => u.includes('/messages?')).every((u) => !u.includes('cursor='))).toBe(true);
+    const first = within(chat).getAllByRole('listitem')[0];
+    first.getBoundingClientRect = vi.fn().mockReturnValueOnce({ top: 100 }).mockReturnValue({ top: 160 });
+    await user.click(older);
+    await waitFor(() => expect(within(chat).getAllByRole('listitem')).toHaveLength(3));
+    expect(within(chat).getAllByRole('listitem')[0].textContent).toContain('Một');
+    expect(urls.some((u) => /\/messages\?.*cursor=o2/.test(u))).toBe(true);
+    expect(within(chat).queryByRole('button', { name: 'Xem tin nhắn cũ hơn' })).toBeNull();
+    // The page keeps the place: the message that was first moved down by 60, so the window scrolls by 60.
+    expect(scroll).toHaveBeenCalledWith(0, 60);
+  });
+
 });

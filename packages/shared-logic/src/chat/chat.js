@@ -9,8 +9,10 @@
 // `409 ownMessage` for a buyer message; `404 messageNotFound`). Refusals carry `errors[0].reason`; a conversation or order that is not
 // the buyer's is a plain `404`. Limits and the refusal reasons are the backend's ASSUMPTIONs (rate limit, 1000 characters, "closed")
 // until the user confirms them (ADR-084 §3, §5).
-// Personal data: message text may hold personal data the buyer typed. It lives in the query cache only, is never logged,
-// never put in a URL or query key, and never persisted on the client. No phone number or address field exists in this contract.
+// History: the screen reads the newest page and polls it; older pages are read on request through `meta.cursor` and kept in the
+// screen's memory beside it (never in a query key).
+// Personal data: message text may hold personal data the buyer typed. It lives in the query cache and the screen's memory only, is
+// never logged, never put in a URL or query key, and never persisted on the client. No phone number or address field exists in this contract.
 import { ErrorKind } from '@mnd-market/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -64,10 +66,16 @@ export async function openConversation(apiClient, orderId) {
   return toConversation(data);
 }
 
-export async function fetchMessages(apiClient, conversationId, { signal } = {}) {
-  const { data } = await apiClient.get(`/me/conversations/${encodeURIComponent(conversationId)}/messages`, { query: { limit: CHAT_PAGE_SIZE }, signal });
-  // The backend sends the newest first; the screen reads oldest first.
-  return (Array.isArray(data) ? data : []).map(toChatMessage).filter(Boolean).reverse();
+/**
+ * One page of messages, oldest first, and the cursor of the next OLDER page (`null` on the last page). The backend sends the newest
+ * first with `meta.cursor` (backend ADR-084); the first page has no cursor.
+ * @returns {Promise<{ messages: Array<ReturnType<typeof toChatMessage>>, cursor: string|null }>}
+ */
+export async function fetchMessages(apiClient, conversationId, { cursor = null, limit = CHAT_PAGE_SIZE, signal } = {}) {
+  const query = cursor ? { limit, cursor } : { limit };
+  const { data, meta } = await apiClient.get(`/me/conversations/${encodeURIComponent(conversationId)}/messages`, { query, signal });
+  const next = typeof meta?.cursor === 'string' && meta.cursor.trim() !== '' ? meta.cursor : null;
+  return { messages: (Array.isArray(data) ? data : []).map(toChatMessage).filter(Boolean).reverse(), cursor: next };
 }
 
 /** Sends a trimmed text; an empty or over-long text never leaves the client. */
@@ -125,11 +133,26 @@ export function useOrderChat(orderId, { enabled = true } = {}) {
   const signedIn = useSessionStore((s) => s.status) === SessionStatus.SIGNED_IN;
   const active = enabled && signedIn && Boolean(orderId);
   const [reported, setReported] = useState({});
+  // Older pages read on request: { conversationId, pages (each oldest first, the oldest page first), cursor } (`undefined` cursor = none read yet).
+  const [older, setOlder] = useState({ conversationId: null, pages: [], cursor: undefined });
   const conversationKey = chatKeys.detail(orderId);
   const conversation = useQuery({ queryKey: conversationKey, queryFn: ({ signal }) => fetchConversationFor(apiClient, orderId, { signal }), enabled: active });
   const conversationId = conversation.data?.id ?? null;
   const messagesKey = chatKeys.list({ conversationId });
   const messages = useQuery({ queryKey: messagesKey, queryFn: ({ signal }) => fetchMessages(apiClient, conversationId, { signal }), enabled: active && Boolean(conversationId), refetchInterval: CHAT_POLL_MS });
+  const olderRead = older.conversationId === conversationId ? older : { pages: [], cursor: undefined };
+  const nextCursor = olderRead.cursor === undefined ? (messages.data?.cursor ?? null) : olderRead.cursor;
+  const loadOlder = useMutation({
+    mutationFn: () => fetchMessages(apiClient, conversationId, { cursor: nextCursor }),
+    onSuccess: (page) => setOlder((current) => {
+      const base = current.conversationId === conversationId ? current : { pages: [] };
+      return { conversationId, pages: [page.messages, ...base.pages], cursor: page.cursor };
+    }),
+  });
+  const history = (() => {
+    const seen = new Set();
+    return [...olderRead.pages.flat(), ...(messages.data?.messages ?? [])].filter((m) => !seen.has(m.id) && seen.add(m.id));
+  })();
   const start = useMutation({ mutationFn: () => openConversation(apiClient, orderId), onSuccess: (opened) => queryClient.setQueryData(conversationKey, opened) });
   const send = useMutation({ mutationFn: (body) => sendMessage(apiClient, conversationId, body), onSettled: () => queryClient.invalidateQueries({ queryKey: messagesKey }) });
   const report = useMutation({
@@ -142,7 +165,11 @@ export function useOrderChat(orderId, { enabled = true } = {}) {
     error: conversation.error ?? messages.error,
     onRetry: () => (conversation.error ? conversation.refetch() : messages.refetch()),
     conversation: conversation.data ?? null,
-    messages: messages.data ?? [],
+    messages: history,
+    hasOlder: nextCursor !== null,
+    loadOlder: () => loadOlder.mutateAsync(),
+    loadingOlder: loadOlder.isPending,
+    olderProblem: chatProblem(loadOlder.error),
     reported,
     start: () => start.mutateAsync(),
     starting: start.isPending,

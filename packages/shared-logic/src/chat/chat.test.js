@@ -91,6 +91,57 @@ describe('useOrderChat', () => {
     await waitFor(() => expect(result.current.messages.map((m) => m.text)).toEqual(['Một', MOCK_SELLER_REPLY, 'Hai']));
   });
 
+  it('reads older messages through meta.cursor on request, oldest first, and says when there are no more', async () => {
+    useSessionStore.getState().signIn('jwt-1');
+    const mock = createStorefrontMockFetch();
+    const urls = [];
+    // The hook reads 100 at a time: the mock is asked for 2, so a third message is on an older page.
+    const fetchImpl = (url, init) => {
+      const small = String(url).replace('limit=100', 'limit=2');
+      if (/\/messages\?/.test(small)) urls.push(small);
+      return mock(small, init);
+    };
+    const api = createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl });
+    const { result } = renderHook(() => useOrderChat('order_mock_paid'), { wrapper: wrapperFor(api) });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await act(() => result.current.start());
+    await waitFor(() => expect(result.current.conversation).not.toBeNull());
+    expect(result.current.hasOlder).toBe(false);
+    await act(() => result.current.send('Một'));
+    await act(() => result.current.send('Hai'));
+    await waitFor(() => expect(result.current.messages.map((m) => m.text)).toEqual([MOCK_SELLER_REPLY, 'Hai']));
+    expect(result.current.hasOlder).toBe(true);
+    expect(urls.at(-1)).not.toContain('cursor=');
+
+    await act(() => result.current.loadOlder());
+    expect(result.current.messages.map((m) => m.text)).toEqual(['Một', MOCK_SELLER_REPLY, 'Hai']);
+    expect(urls.at(-1)).toContain('cursor=o2');
+    expect(result.current.hasOlder).toBe(false);
+  });
+
+  it('keeps the messages and says so when an older page cannot be read', async () => {
+    useSessionStore.getState().signIn('jwt-1');
+    const mock = createStorefrontMockFetch();
+    let failOlder = false;
+    const fetchImpl = (url, init) => {
+      const small = String(url).replace('limit=100', 'limit=1');
+      if (failOlder && small.includes('cursor=')) return Promise.resolve(new Response(JSON.stringify({ data: null, meta: null, errors: [{ code: 'INTERNAL', message: 'x' }] }), { status: 500, headers: { 'Content-Type': 'application/json' } }));
+      return mock(small, init);
+    };
+    const api = createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl });
+    const { result } = renderHook(() => useOrderChat('order_mock_paid'), { wrapper: wrapperFor(api) });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await act(() => result.current.start());
+    await waitFor(() => expect(result.current.conversation).not.toBeNull());
+    await act(() => result.current.send('Một'));
+    await waitFor(() => expect(result.current.hasOlder).toBe(true));
+    failOlder = true;
+    await act(() => result.current.loadOlder().catch(() => {}));
+    await waitFor(() => expect(result.current.olderProblem).toBe('failed'));
+    expect(result.current.messages).toHaveLength(1);
+    expect(result.current.hasOlder).toBe(true);
+  });
+
   it('refuses a send on a closed order and past the rate limit, with the backend reasons', async () => {
     useSessionStore.getState().signIn('jwt-1');
     const closed = renderHook(() => useOrderChat(MOCK_CHAT_CLOSED_ORDER), { wrapper: wrapperFor(client()) });

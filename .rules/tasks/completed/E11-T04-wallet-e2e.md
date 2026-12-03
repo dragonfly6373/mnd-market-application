@@ -5,7 +5,7 @@
 - **Branch:** sandbox/main
 - **Parent Epic:** [11-wallet-credit.md](11-wallet-credit.md); master index [README](../README.md)
 - **Specs & ADRs:** [ADR-031](../../adr/031-wallet-credit.md); Storefront SAD §7.1
-- **Backend Contracts:** backend note `2026-12-04-cart-wallet-credit.md`; store run 37 note (PROVISIONAL, ADR-031 §3)
+- **Backend Contracts:** backend note `2026-12-04-cart-wallet-credit.md`; backend ADR-089 (store run 37), aligned in run 28 (ADR-031 §6)
 - **Prerequisites:** none open (user decision 2026-12-03 (Q10))
 - **Status:** approved (autopilot, 2026-12-03, run 27)
 
@@ -24,3 +24,6 @@ Strict-stub Playwright specs in both apps for apply, remove, refusal, balance an
 - **Changes:** `apps/buyer-web/e2e/wallet.spec.js`, `apps/buyer-zalo-app/e2e/wallet.spec.js` (strict stubs; guest has no control, balance, apply, refusal above the total, remove, storage check, full-credit placement).
 - **Blockers/Decisions:** no expected 404 in these specs, so no console location URL rule; the afterEach lets only 403 and 409 console errors through. Host run needed.
 - **Next:** host e2e run of `wallet.spec.js` plus the full gate (epic closes).
+
+### 2026-12-03 (run 28)
+- Aligned with backend ADR-089 (store run 37); see [E11-T03](E11-T03-full-credit-checkout.md) and ADR-031 §6. Host gate: pending.

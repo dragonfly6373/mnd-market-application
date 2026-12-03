@@ -5,7 +5,7 @@
 - **Branch:** sandbox/main
 - **Parent Epic:** [11-wallet-credit.md](11-wallet-credit.md); master index [README](../README.md)
 - **Specs & ADRs:** [ADR-031](../../adr/031-wallet-credit.md); Storefront SAD §7.1
-- **Backend Contracts:** backend note `2026-12-04-cart-wallet-credit.md`; store run 37 note (PROVISIONAL, ADR-031 §3)
+- **Backend Contracts:** backend note `2026-12-04-cart-wallet-credit.md`; backend ADR-089 (store run 37), aligned in run 28 (ADR-031 §6)
 - **Prerequisites:** none open (user decision 2026-12-03 (Q10))
 - **Status:** approved (autopilot, 2026-12-03, run 27)
 
@@ -26,3 +26,6 @@ ADR-031 D1–D3, D5, D6, D10: `wallet/wallet.js` (apply, remove, refusal copy, h
 - **Changes:** `wallet/wallet.js` (+test), `creditTotal` in `toTotals`, `CheckoutProblem.WALLET_UNAVAILABLE`, `placeOrder` stops after a reset that dropped the credit, mock routes and `walletBalance` option, `WalletCredit` (+test), both checkout pages and tests.
 - **Blockers/Decisions:** ASSUMPTION (needs user confirmation): suggested amount (ADR-031 D4). A stale-attempt reset also removes the credit line (backend), so placement stops with the re-apply guidance.
 - **Next:** E11-T02.
+
+### 2026-12-03 (run 28)
+- Aligned with backend ADR-089 (store run 37); see [E11-T03](E11-T03-full-credit-checkout.md) and ADR-031 §6. Host gate: pending.

@@ -7,10 +7,10 @@
 - **Boundaries:** `packages/shared-logic`, `packages/ui`, both buyer apps. Excludes top-up, history, account-page entry.
 - **Specs:** [Storefront SAD](../specs/02-1_SAD_Storefront.md) §7.1
 - **ADRs:** [ADR-031](../adr/031-wallet-credit.md)
-- **Backend Dependencies:** built cart credit routes (backend note `2026-12-04-cart-wallet-credit.md`); balance route and provider-free placement by store run 37 (provisional here).
+- **Backend Dependencies:** built cart credit routes (backend note `2026-12-04-cart-wallet-credit.md`); balance route and `complete-with-credit` built by store run 37 (backend ADR-089).
 
 ## 2. Dependency Graph & Critical Path
-T01 (credit control, totals, refusals) → T02 (balance beside the control, caps the suggestion) → T03 (full-credit placement) → T04 (stubbed e2e). T03 needs store run 37's provider-free shape: built provisionally, aligned by the next run.
+T01 (credit control, totals, refusals) → T02 (balance beside the control, caps the suggestion) → T03 (full-credit placement) → T04 (stubbed e2e). T03 uses store run 37's `complete-with-credit` (aligned in run 28).
 
 ## 3. Work Breakdown Structure
 - [x] E11-T01: wallet credit on cart and checkout

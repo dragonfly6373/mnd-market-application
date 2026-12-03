@@ -5,7 +5,7 @@
 - **Branch:** sandbox/main
 - **Parent Epic:** [11-wallet-credit.md](11-wallet-credit.md); master index [README](../README.md)
 - **Specs & ADRs:** [ADR-031](../../adr/031-wallet-credit.md); Storefront SAD §7.1
-- **Backend Contracts:** backend note `2026-12-04-cart-wallet-credit.md`; store run 37 note (PROVISIONAL, ADR-031 §3)
+- **Backend Contracts:** backend note `2026-12-04-cart-wallet-credit.md`; backend ADR-089 (store run 37), aligned in run 28 (ADR-031 §6)
 - **Prerequisites:** none open (user decision 2026-12-03 (Q10))
 - **Status:** approved (autopilot, 2026-12-03, run 27)
 
@@ -25,3 +25,6 @@ ADR-031 D4, D7: `useWalletBalance` over the PROVISIONAL `GET /me/wallet`, mock, 
 - **Changes:** `toWallet`, `fetchWallet`, `useWalletBalance`, `walletKeys` (invalidated on a hold change and after placement); mock `GET /me/wallet`; both checkout pages pass the balance and cap the suggestion; ADR-031 §5 note. The real contract replaced the provisional `GET /me/wallet` shape: no longer provisional.
 - **Blockers/Decisions:** no account-page entry (ADR-031 D9, ASSUMPTION needs user confirmation).
 - **Next:** E11-T03.
+
+### 2026-12-03 (run 28)
+- Aligned with backend ADR-089 (store run 37); see [E11-T03](E11-T03-full-credit-checkout.md) and ADR-031 §6. Host gate: pending.

@@ -4,7 +4,7 @@
 **Phase:** F
 **Goal and ownership:** a signed-in buyer applies wallet credit at checkout, sees the balance and the remaining total, and places a fully covered order without a payment provider, in both apps (user decision 2026-12-03 (Q10)).
 **Reading list:** [ADR-031](../../adr/031-wallet-credit.md); [plan](../../plans/wallet-credit-plan.md); backend note `2026-12-04-cart-wallet-credit.md`
-**Prerequisites and boundaries:** built credit routes. The balance route and provider-free placement are store run 37's: PROVISIONAL here (ADR-031 §3). No account-page entry, top-up or history.
+**Prerequisites and boundaries:** built credit routes. The balance route and `complete-with-credit` are store run 37's (backend ADR-089), built and aligned in run 28 (ADR-031 §6). No account-page entry, top-up or history.
 
 ## Tasks
 
@@ -19,3 +19,4 @@
 ## Notes
 - 2026-12-03: created by autopilot run 27.
 - 2026-12-03: closed by autopilot run 27. Full suite: 107 files, 1067 tests passed (2 workers). Existing promotion tests and e2e specs were scoped to the promotion group because the checkout now has two "Áp dụng" buttons. PROVISIONAL (align with store run 37): the provider-free placement and the paid-order read.
+- 2026-12-03 (run 28): aligned with backend ADR-089 (store run 37); host gate pending. See ADR-031 §6.

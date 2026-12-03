@@ -294,6 +294,10 @@ The first handle that `GET /categories` returns for the cluster's channel become
 - Buyer status wording is one table in `shared-logic`, keyed by the backend's seven `buyerStatus` values: `awaiting_payment_confirmation`, `preparing`, `ready_for_pickup`, `out_for_delivery`, `completed`, `canceled` and `on_hold` (backend ADR-048 D6; ADR-003 D5). An unknown value displays as a neutral "Đang xử lý" and is logged as a warning in development. **Wording (user decision 2026-11-27, E02-T10):** "Chờ gian hàng xác nhận thanh toán", "Đang chuẩn bị", "Sẵn sàng để nhận", "Đang giao", "Đã hoàn thành", "Đã huỷ", "Đang chờ xử lý" (`BuyerStatus`, `buyerStatusLabel()`); the development warning (`useUnknownStatusWarning` in buyer-web, once per value) names only the value.
 - An order is created by the cart completion route after authorization (backend E07-T20). Payment instructions load by that order ID. There is no buyer cancellation (backend ADR-048 D8).
 
+### 7.1 Wallet credit (ADR-031)
+
+A signed-in buyer applies wallet credit on the checkout summary (`PUT`/`DELETE /carts/{cartId}/wallet-credit`, 15-minute hold, four `409` reasons worded in Vietnamese). `creditTotal` and the net `total` come from the backend; the client sends only the amount. The balance (PROVISIONAL `GET /me/wallet`) sits beside the control. A cart whose credit covers the whole total hides the payment step and is placed without a provider (PROVISIONAL, store run 37). A guest has no control. Both apps share `wallet/wallet.js` and `WalletCredit`.
+
 ## 8. Buyer–Seller Contact (ADR-001 D9)
 
 - The merchant's phone number is never displayed, stored, or logged by the client.

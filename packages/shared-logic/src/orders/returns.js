@@ -7,10 +7,11 @@
 //   `POST /me/returns/{returnId}/cancel` → the return view (only while nothing was inspected; a repeat is a no-op).
 // Return view: `{ id, orderId, displayId, status (requested | partially_received | received | canceled), refundAmount, requestedAt,
 //   receivedAt, items: [{ id, lineItemId, quantity, receivedQuantity, damagedQuantity, reasonId }] }`.
-// Refusals: the `409`s carry the message only today; store run 34 adds `reason`. The names logged by the live service are
-//   `notFulfilled`, `windowClosed`, `quantityExceeded`, `notCancelable` (`400`: `noLines`, `lineInvalid`, `quantityInvalid`). The
-//   names of the backend note (`returnNotDelivered`, ...) are accepted as aliases. PROVISIONAL: a `409` without a known reason gets a
-//   generic per-action word; the English message is never matched.
+// Refusals (backend note `2026-12-04-order-returns-routes.md`, store-api cd0bc301): every refusal carries a stable `reason`. Request:
+//   `409` `returnNotDelivered`, `returnWindowClosed`, `returnQuantityExceeded`; `400` `returnNoLines`, `returnLineInvalid`, `returnQuantityInvalid`.
+//   Cancel: `409` `returnAlreadyInspected`, `returnCanceled`, `returnNotActionable`. `returnNotRefundableAutomatically`, `returnRefundBalanceTooLow` and
+//   `returnQuantityOutOfBounds` belong to the staff inspection, so a buyer never sees them (the generic word covers one). A `409` with a
+//   reason this client does not know gets the generic per-action word; the English message is never matched.
 // Personal data: return views live in the query cache under the order's key (dropped by the order cache reset), never in storage
 // or logs; the free `note` of a line is never read back, and no price or amount is ever sent (ADR-001 D5).
 import { ErrorKind } from '@mnd-market/api-client';
@@ -122,23 +123,27 @@ export function returnableLines(order, returns) {
 export const canRequestReturn = (order) => order?.buyerStatus === 'completed';
 
 const REASON_PROBLEMS = [
-  ['notDelivered', ['notFulfilled', 'returnNotDelivered']],
-  ['windowClosed', ['windowClosed', 'returnWindowClosed']],
-  ['quantityExceeded', ['quantityExceeded', 'returnQuantityExceeded']],
-  ['notCancelable', ['notCancelable', 'returnAlreadyInspected']],
-  ['invalid', ['noLines', 'lineInvalid', 'quantityInvalid']],
+  ['notDelivered', 'returnNotDelivered'],
+  ['windowClosed', 'returnWindowClosed'],
+  ['quantityExceeded', 'returnQuantityExceeded'],
+  ['alreadyInspected', 'returnAlreadyInspected'],
+  ['canceled', 'returnCanceled'],
+  ['notActionable', 'returnNotActionable'],
+  ['invalid', 'returnNoLines'],
+  ['invalid', 'returnLineInvalid'],
+  ['invalid', 'returnQuantityInvalid'],
 ];
 
 /**
  * What went wrong, for the screen's words (ADR-029 D6): the refusal `reason` first, then the status. `action` is 'request' or
- * 'cancel'. One of 'notDelivered', 'windowClosed', 'quantityExceeded', 'notCancelable', 'refused' (a `409` with no known reason;
- * PROVISIONAL until store run 34 sends `reason`), 'invalid', 'notFound', 'signIn' or 'failed'.
+ * 'cancel'. One of 'notDelivered', 'windowClosed', 'quantityExceeded', 'alreadyInspected', 'canceled', 'notActionable', 'notCancelable'
+ * (a cancel `409` with an unknown reason), 'refused' (a request `409` with an unknown reason), 'invalid', 'notFound', 'signIn' or 'failed'.
  */
 export function returnProblem(error, action = 'request') {
   if (!error) return null;
   if (error instanceof TypeError) return 'invalid';
   const reasoned = (name) => typeof error.hasReason === 'function' && error.hasReason(name);
-  for (const [problem, names] of REASON_PROBLEMS) if (names.some(reasoned)) return problem;
+  for (const [problem, name] of REASON_PROBLEMS) if (reasoned(name)) return problem;
   switch (error.kind) {
     case ErrorKind.NOT_FOUND:
       return 'notFound';

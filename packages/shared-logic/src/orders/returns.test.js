@@ -47,19 +47,28 @@ describe('readers', () => {
 
 describe('returnProblem', () => {
   const reasoned = (kind, ...names) => ({ kind, hasReason: (name) => names.includes(name) });
-  it('reads the reason first, with the backend note aliases', () => {
+  it('maps each final backend reason code', () => {
     expect(returnProblem(null)).toBeNull();
-    expect(returnProblem(reasoned(ErrorKind.CONFLICT, 'notFulfilled'))).toBe('notDelivered');
-    expect(returnProblem(reasoned(ErrorKind.CONFLICT, 'returnNotDelivered'))).toBe('notDelivered');
-    expect(returnProblem(reasoned(ErrorKind.CONFLICT, 'windowClosed'))).toBe('windowClosed');
-    expect(returnProblem(reasoned(ErrorKind.CONFLICT, 'returnWindowClosed'))).toBe('windowClosed');
-    expect(returnProblem(reasoned(ErrorKind.CONFLICT, 'quantityExceeded'))).toBe('quantityExceeded');
-    expect(returnProblem(reasoned(ErrorKind.CONFLICT, 'returnQuantityExceeded'))).toBe('quantityExceeded');
-    expect(returnProblem(reasoned(ErrorKind.CONFLICT, 'notCancelable'), 'cancel')).toBe('notCancelable');
-    expect(returnProblem(reasoned(ErrorKind.CONFLICT, 'returnAlreadyInspected'), 'cancel')).toBe('notCancelable');
-    for (const name of ['noLines', 'lineInvalid', 'quantityInvalid']) expect(returnProblem(reasoned(ErrorKind.VALIDATION, name))).toBe('invalid');
+    const cases = [
+      [ErrorKind.CONFLICT, 'returnNotDelivered', 'request', 'notDelivered'],
+      [ErrorKind.CONFLICT, 'returnWindowClosed', 'request', 'windowClosed'],
+      [ErrorKind.CONFLICT, 'returnQuantityExceeded', 'request', 'quantityExceeded'],
+      [ErrorKind.CONFLICT, 'returnAlreadyInspected', 'cancel', 'alreadyInspected'],
+      [ErrorKind.CONFLICT, 'returnCanceled', 'cancel', 'canceled'],
+      [ErrorKind.CONFLICT, 'returnNotActionable', 'cancel', 'notActionable'],
+      [ErrorKind.VALIDATION, 'returnNoLines', 'request', 'invalid'],
+      [ErrorKind.VALIDATION, 'returnLineInvalid', 'request', 'invalid'],
+      [ErrorKind.VALIDATION, 'returnQuantityInvalid', 'request', 'invalid'],
+    ];
+    for (const [kind, name, action, expected] of cases) expect(returnProblem(reasoned(kind, name), action)).toBe(expected);
   });
-  it('falls back to the status when the backend sends the message only', () => {
+  it('does not know the old provisional names, and keeps the staff-side codes generic', () => {
+    expect(returnProblem(reasoned(ErrorKind.CONFLICT, 'notFulfilled'))).toBe('refused');
+    expect(returnProblem(reasoned(ErrorKind.CONFLICT, 'notCancelable'), 'cancel')).toBe('notCancelable');
+    for (const name of ['returnNotRefundableAutomatically', 'returnRefundBalanceTooLow']) expect(returnProblem(reasoned(ErrorKind.CONFLICT, name), 'request')).toBe('refused');
+    expect(returnProblem(reasoned(ErrorKind.VALIDATION, 'returnQuantityOutOfBounds'))).toBe('invalid');
+  });
+  it('falls back to the status when the reason is missing or unknown', () => {
     expect(returnProblem({ kind: ErrorKind.CONFLICT }, 'request')).toBe('refused');
     expect(returnProblem({ kind: ErrorKind.CONFLICT }, 'cancel')).toBe('notCancelable');
     expect(returnProblem({ kind: ErrorKind.NOT_FOUND })).toBe('notFound');
@@ -115,7 +124,7 @@ describe('routes on the mock', () => {
     expect(received).toMatchObject({ status: 'received', refundAmount: 45000 });
     const [partial] = await fetchOrderReturns(api, MOCK_RETURN_PARTIAL_ORDER);
     expect(partial.status).toBe('partially_received');
-    expect(returnProblem(await refusal(cancelReturn(api, partial.id)), 'cancel')).toBe('notCancelable');
+    expect(returnProblem(await refusal(cancelReturn(api, partial.id)), 'cancel')).toBe('alreadyInspected');
     expect(returnProblem(await refusal(cancelReturn(api, 'ret_none')), 'cancel')).toBe('notFound');
   });
 

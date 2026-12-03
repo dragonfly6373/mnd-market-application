@@ -12,6 +12,7 @@
 - [x] E09-T02: `OrderReturns` component and the section on both order detail pages. [brief](E09-T02-returns-ui-and-apps.md)
 - [x] E09-T03: Vietnamese refusal copy for every reason the backend defines (provisional for a `409` without `reason`). [brief](E09-T03-returns-refusal-copy.md)
 - [x] E09-T04: stubbed e2e (strict) in both apps; PASSED on host e2e at 779c793. [brief](E09-T04-returns-e2e.md)
+- [x] E09-T05: refusal copy aligned with the final backend `reason` codes (late task, run 25). [brief](E09-T05-returns-final-reasons.md)
 
 ## Verification Gates
 `yarn lint`, `yarn check:deps`, the changed vitest files and those of the touched components, `yarn build`, `npx playwright test --list`; e2e host only.

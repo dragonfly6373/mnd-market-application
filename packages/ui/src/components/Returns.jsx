@@ -9,11 +9,14 @@ import { ConfirmDialog } from './ConfirmDialog.jsx';
 import { Icon, Spinner } from './Icon.jsx';
 import { ErrorState, LoadingState } from './states.jsx';
 
-// ADR-029 D6. The `refused` and generic `notCancelable` words are PROVISIONAL until the backend sends `reason` on a `409`.
+// ADR-029 D6, with the final backend `reason` codes (store-api cd0bc301). `refused` and `notCancelable` are the fallbacks for an unknown reason.
 const PROBLEMS = {
   notDelivered: 'Đơn hàng chưa được giao nên chưa thể yêu cầu trả hàng.',
   windowClosed: `Đã quá ${RETURN_WINDOW_DAYS} ngày kể từ ngày nhận hàng nên không thể yêu cầu trả hàng cho đơn này nữa.`,
   quantityExceeded: 'Số lượng trả nhiều hơn số lượng bạn đã nhận và chưa trả. Vui lòng kiểm tra lại.',
+  alreadyInspected: 'Không hủy được yêu cầu này vì gian hàng đã bắt đầu kiểm hàng trả.',
+  canceled: 'Yêu cầu trả hàng này đã được hủy trước đó.',
+  notActionable: 'Yêu cầu trả hàng này hiện chưa thể hủy. Vui lòng thử lại sau.',
   notCancelable: 'Không hủy được yêu cầu này vì gian hàng đã bắt đầu kiểm hàng hoặc yêu cầu đã đóng.',
   refused: `Chưa gửi được yêu cầu. Đơn hàng cần đã được giao, còn trong ${RETURN_WINDOW_DAYS} ngày kể từ ngày nhận hàng và số lượng trả không vượt quá số đã nhận.`,
   invalid: 'Vui lòng chọn ít nhất một sản phẩm với số lượng là số nguyên và kiểm tra lại ghi chú.',

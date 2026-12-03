@@ -30,4 +30,4 @@ Deferred: opening a product on the stall page (a `?product=` highlight); suggest
 
 ## 4. Tasks authorized
 
-[Epic 10](../tasks/10-storefront-search.md): E10-T01 (shared-logic and mock), E10-T02 (UI and both apps), E10-T03 (stubbed e2e, strict).
+[Epic 10](../tasks/completed/10-storefront-search.md): E10-T01 (shared-logic and mock), E10-T02 (UI and both apps), E10-T03 (stubbed e2e, strict).

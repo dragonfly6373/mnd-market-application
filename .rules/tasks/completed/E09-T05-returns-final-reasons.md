@@ -25,3 +25,6 @@
 - **Changes:** `returns.js`, `returns.mock.js`, `returns.test.js`, `Returns.jsx` (new words `alreadyInspected`, `canceled`, `notActionable`), new `Returns.test.jsx`.
 - **Blockers/Decisions:** the ADR-029 markers (D1, D3, D4, D6) stay unconfirmed. The Vietnamese words for `returnCanceled` and `returnNotActionable` are the client's own wording (ASSUMPTION).
 - **Next:** none.
+
+### 2026-12-04 (run 26)
+- **Verified:** PASSED on host full gate at 5436ef1 (orchestrator, 2026-12-04): full gate at 8f88eca (lint, vitest 1038/1038, build, e2e) plus fix 5436ef1.

@@ -29,4 +29,5 @@ export { ZALO_CONTACT_HINT, ZaloContactButton, ZaloContactHint } from './compone
 export { PushSettings } from './components/PushSettings.jsx';
 export { InboxList, PromotionsOptIn } from './components/Inbox.jsx';
 export { OrderChat } from './components/Chat.jsx';
+export { OrderReturns } from './components/Returns.jsx';
 export { IdentityLink } from './components/IdentityLink.jsx';

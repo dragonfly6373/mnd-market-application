@@ -374,3 +374,19 @@ export {
   refundPromiseText,
   refundStateText,
 } from './booking/booking-policy.js';
+
+export {
+  RETURN_NOTE_MAX,
+  RETURN_WINDOW_DAYS,
+  ReturnStatus,
+  returnStatusLabel,
+  returnsKey,
+  toReturn,
+  fetchOrderReturns,
+  requestReturn,
+  cancelReturn,
+  returnableLines,
+  canRequestReturn,
+  returnProblem,
+  useOrderReturns,
+} from './orders/returns.js';

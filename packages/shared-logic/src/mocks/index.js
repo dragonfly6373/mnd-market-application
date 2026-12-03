@@ -16,6 +16,7 @@ import { createReviewLedger, feedbackRoutes } from './feedback.mock.js';
 import { bookingRoutes } from './booking.mock.js';
 import { bookingLifecycleRoutes, createBookingLedger } from './booking-lifecycle.mock.js';
 import { surveyRoutes } from './surveys.mock.js';
+import { returnRoutes } from './returns.mock.js';
 
 export { MOCK_CLUSTERS, MOCK_ZALO_LOCATIONS, clusterRoutes } from './clusters.mock.js';
 export { MOCK_LINKED_ZALO_PHONE_TOKEN, MOCK_LINK_CODE, MOCK_TAKEN_PHONE_TOKEN, authRoutes } from './auth.mock.js';
@@ -27,6 +28,7 @@ export { MOCK_BOOKING_VARIANT, bookingRoutes } from './booking.mock.js';
 export { WAITLIST_LIMIT, bookingLifecycleRoutes, createBookingLedger } from './booking-lifecycle.mock.js';
 export { MOCK_RECEIPT_CODE, MOCK_REWARD_CODE, MOCK_SURVEYS, surveyRoutes } from './surveys.mock.js';
 export { MOCK_CHAT_CLOSED_ORDER, MOCK_CHAT_PURGED_ORDER, MOCK_CHAT_RATE_LIMIT, MOCK_SELLER_REPLY, chatRoutes } from './chat.mock.js';
+export { MOCK_RETURN_CLOSED_ORDER, MOCK_RETURN_INSPECTED_ORDER, MOCK_RETURN_PARTIAL_ORDER, returnRoutes } from './returns.mock.js';
 export { inboxRoutes } from './inbox.mock.js';
 export { MAX_MOCK_SUBSCRIPTIONS, MOCK_VAPID_PUBLIC_KEY, notificationRoutes } from './notifications.mock.js';
 export { MOCK_PAYEE, createOrderBook, crc16, orderRoutes, vietQrPayload } from './orders.mock.js';
@@ -40,5 +42,5 @@ export function createStorefrontMockFetch({ baseUrl = '/api', clusters = MOCK_CL
   const book = createOrderBook();
   const ledger = createReviewLedger();
   const bookingLedger = createBookingLedger({ policy: bookingPolicy ?? undefined });
-  return createMockFetch({ baseUrl, routes: { ...clusterRoutes({ clusters }), ...listingRoutes({ clusters, categories, now }), ...stallRoutes({ now }), ...cartRoutes({ now, orders: book, paymentMethods }), ...orderRoutes({ book }), ...feedbackRoutes({ book, ledger }), ...surveyRoutes(), ...bookingRoutes({ now, decorate: bookingLedger.decorate }), ...bookingLifecycleRoutes({ ledger: bookingLedger, now, policy: bookingPolicy }), ...authRoutes(), ...notificationRoutes({ enabled: webPush }), ...inboxRoutes(), ...chatRoutes() } });
+  return createMockFetch({ baseUrl, routes: { ...clusterRoutes({ clusters }), ...listingRoutes({ clusters, categories, now }), ...stallRoutes({ now }), ...cartRoutes({ now, orders: book, paymentMethods }), ...orderRoutes({ book }), ...returnRoutes({ book, now }), ...feedbackRoutes({ book, ledger }), ...surveyRoutes(), ...bookingRoutes({ now, decorate: bookingLedger.decorate }), ...bookingLifecycleRoutes({ ledger: bookingLedger, now, policy: bookingPolicy }), ...authRoutes(), ...notificationRoutes({ enabled: webPush }), ...inboxRoutes(), ...chatRoutes() } });
 }

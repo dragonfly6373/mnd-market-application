@@ -1,0 +1,65 @@
+// Order returns (src/components/Returns.jsx). Tokens only.
+.order-returns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.order-returns__list,
+.order-returns__products {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.order-returns__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.order-returns__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.order-returns__status--received {
+  color: var(--color-primary);
+}
+
+.order-returns__refund {
+  margin: 0;
+  font-weight: var(--font-weight-bold);
+}
+
+.order-returns__form,
+.order-returns__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.order-returns__line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.order-returns__actions {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}

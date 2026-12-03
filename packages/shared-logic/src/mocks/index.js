@@ -26,7 +26,7 @@ export { MOCK_REVIEWED_PRODUCT, MOCK_STORE_RATING_COUNTS, createReviewLedger, fe
 export { MOCK_BOOKING_VARIANT, bookingRoutes } from './booking.mock.js';
 export { WAITLIST_LIMIT, bookingLifecycleRoutes, createBookingLedger } from './booking-lifecycle.mock.js';
 export { MOCK_RECEIPT_CODE, MOCK_REWARD_CODE, MOCK_SURVEYS, surveyRoutes } from './surveys.mock.js';
-export { MOCK_CHAT_PURGED_ORDER, MOCK_SELLER_REPLY, chatRoutes } from './chat.mock.js';
+export { MOCK_CHAT_CLOSED_ORDER, MOCK_CHAT_PURGED_ORDER, MOCK_CHAT_RATE_LIMIT, MOCK_SELLER_REPLY, chatRoutes } from './chat.mock.js';
 export { inboxRoutes } from './inbox.mock.js';
 export { MAX_MOCK_SUBSCRIPTIONS, MOCK_VAPID_PUBLIC_KEY, notificationRoutes } from './notifications.mock.js';
 export { MOCK_PAYEE, createOrderBook, crc16, orderRoutes, vietQrPayload } from './orders.mock.js';

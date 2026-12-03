@@ -1,7 +1,7 @@
 // The chat with a stall on an order (Storefront SAD §4 J7; ADR-025 D6; user decision 2026-12-03 (decision 24), M2-M5).
 // Presentational: the apps call shared-logic `useOrderChat` and pass its result in. One conversation per order, only the
 // buyer starts it, text only, a report action on the stall's messages, and a notice that the transcript is kept 90 days
-// after the order closes. PROVISIONAL until backend ADR-084's buyer routes are built (see shared-logic `chat/chat.js`).
+// after the order closes. Contract: the built backend ADR-084 routes (see shared-logic `chat/chat.js`).
 // Message text is shown as plain text and is never logged or stored here.
 import { CHAT_NOTE_MAX, CHAT_REPORT_REASONS, CHAT_RETENTION_DAYS, CHAT_TEXT_MAX, formatMarketDateTime } from '@mnd-market/shared-logic';
 import { useId, useRef, useState } from 'react';
@@ -11,7 +11,9 @@ import { ErrorState, LoadingState } from './states.jsx';
 
 const PROBLEMS = {
   ended: 'Không thể mở cuộc trò chuyện cho đơn hàng này vì đã quá thời gian lưu.',
-  closed: 'Cuộc trò chuyện này đã đóng nên không gửi thêm được.',
+  closed: 'Đơn hàng đã đóng nên bạn không gửi thêm tin nhắn được. Bạn vẫn xem lại được cuộc trò chuyện.',
+  notFound: 'Không tìm thấy đơn hàng hoặc cuộc trò chuyện này trong tài khoản của bạn.',
+  ownMessage: 'Chỉ báo cáo được tin nhắn của gian hàng, không báo cáo được tin nhắn của bạn.',
   tooFast: 'Bạn gửi hơi nhanh. Vui lòng đợi một chút rồi thử lại.',
   signIn: 'Vui lòng đăng nhập lại để trò chuyện.',
   invalid: `Tin nhắn cần từ 1 đến ${CHAT_TEXT_MAX} ký tự.`,

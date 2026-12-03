@@ -8,8 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../app/App.jsx';
 import { routes } from '../app/routes.jsx';
 
-// Chat on the order detail (E08-T04; ADR-025 D6; user decision 2026-12-03 (decision 24), M2-M5) against the PROVISIONAL
-// chat mock (R39; backend ADR-084 buyer routes not committed yet).
+// Chat on the order detail (E08-T04; ADR-025 D6; user decision 2026-12-03 (decision 24), M2-M5) against the chat mock that follows the built R39 contract
+// (backend ADR-084; E08-T06).
 const json = (data, status = 200) => new Response(JSON.stringify({ data, meta: null, errors: status < 400 ? [] : [{ code: 'X', message: 'x' }] }), { status, headers: { 'Content-Type': 'application/json' } });
 
 function renderAt(path, { overrides = {} } = {}) {
@@ -79,7 +79,7 @@ describe('buyer-web order chat (E08-T04)', () => {
 
   it('keeps the draft and says so when sending is rate limited', async () => {
     const user = userEvent.setup();
-    renderAt('/orders/order_mock_paid', { overrides: { 'POST /api/me/conversations/conv_mock_1/messages': () => new Response(JSON.stringify({ data: null, meta: null, errors: [{ code: 'RATE_LIMITED', message: 'x' }] }), { status: 429, headers: { 'Content-Type': 'application/json' } }) } });
+    renderAt('/orders/order_mock_paid', { overrides: { 'POST /api/me/conversations/conv_mock_1/messages': () => new Response(JSON.stringify({ data: null, meta: null, errors: [{ code: 'RATE_LIMITED', message: 'x', reason: 'rateLimited' }] }), { status: 429, headers: { 'Content-Type': 'application/json' } }) } });
     const chat = await screen.findByRole('region', { name: 'Trò chuyện với gian hàng' });
     await user.click(await within(chat).findByRole('button', { name: 'Bắt đầu trò chuyện' }));
     const box = await within(chat).findByRole('textbox', { name: 'Tin nhắn' });

@@ -1,14 +1,14 @@
-// Order chat with the stall (ADR-025 D6; user decision 2026-12-03 (decision 24), M2-M5; backend ADR-084, R39).
-// Decided: one conversation per order, opened only by the buyer, text only, a buyer report reviewed by platform staff, and
-// the transcript kept 90 days after the order closes, then purged.
-// PROVISIONAL (backend ADR-084 is approved but E21-T02, the buyer routes, is not committed in `/mnd-store-api` yet; the
-// shapes below follow our R39 request and the ADR's choices A2, A5, A6, and each is an ASSUMPTION until the backend
-// documents it): `GET /me/conversations` → `[{ id, orderId, purgeAt | null }]`; `POST /me/orders/{orderId}/conversation`
-// → the conversation (a second open returns the same one; `404` for an order past its purge window); `GET
-// /me/conversations/{id}/messages` → `[{ id, sender: 'buyer' | 'seller', text, createdAt }]` oldest first (hidden messages
-// are not returned); `POST /me/conversations/{id}/messages { text }` (1-1000 characters after trim; `429` over 20 a
-// minute; `409` `conversationClosed`); `POST /me/conversations/{id}/messages/{messageId}/report { reason, note? }`
-// (`spam|abuse|scam|other`, note at most 200 characters; one open report per message, idempotent).
+// Order chat with the stall (ADR-025 D6, ADR-026; user decision 2026-12-03 (decision 24), M2-M5; backend ADR-084, R39 built in E21-T02).
+// Built routes (backend `MARKET-REQ-2026-12-03-buyer-seller-chat.ANSWER.md`): `POST /me/orders/{orderId}/conversation` (`201`
+// created, `200` existed; `404 orderNotFound`, `404 conversationExpired` once the order closed over 90 days ago) → `{ id, orderId,
+// storeId, createdAt, lastMessageAt | null }`; `GET /me/conversations?limit` (1-100, default 30); `GET
+// /me/conversations/{id}/messages?cursor&limit` → `[{ id, sender: 'buyer' | 'seller', text, createdAt }]` NEWEST first, `meta.cursor`
+// null on the last page, hidden messages never returned; `POST /me/conversations/{id}/messages { text }` (`201`; 1-1000 characters
+// after trim: `400 invalidText`; `409 orderClosed`; `429 rateLimited` over 20 a minute per conversation); `POST
+// /me/conversations/{id}/messages/{messageId}/report { reason, note? }` (`201`; `spam|abuse|scam|other`, note at most 200; idempotent;
+// `409 ownMessage` for a buyer message; `404 messageNotFound`). Refusals carry `errors[0].reason`; a conversation or order that is not
+// the buyer's is a plain `404`. Limits and the refusal reasons are the backend's ASSUMPTIONs (rate limit, 1000 characters, "closed")
+// until the user confirms them (ADR-084 §3, §5).
 // Personal data: message text may hold personal data the buyer typed. It lives in the query cache only, is never logged,
 // never put in a URL or query key, and never persisted on the client. No phone number or address field exists in this contract.
 import { ErrorKind } from '@mnd-market/api-client';
@@ -19,14 +19,16 @@ import { createQueryKeys } from '../query/query-keys.js';
 import { SessionStatus, useSessionStore } from '../stores/session-store.js';
 
 export const chatKeys = createQueryKeys('chat');
-/** ASSUMPTION (backend ADR-084 A2): 1 to 1000 characters after trim. */
+/** Backend ADR-084: 1 to 1000 characters after trim (`400 invalidText`). */
 export const CHAT_TEXT_MAX = 1000;
-/** ASSUMPTION (backend ADR-084 A6): an optional note of at most 200 characters. */
+/** Backend ADR-084: an optional report note of at most 200 characters. */
 export const CHAT_NOTE_MAX = 200;
 /** User decision 2026-12-03 (decision 24), M4. */
 export const CHAT_RETENTION_DAYS = 90;
-/** ASSUMPTION: how often an open conversation is read again (the Mini App has no push for chat). */
+/** How often an open conversation is read again (the Mini App has no push for chat). */
 export const CHAT_POLL_MS = 15000;
+/** The page size read for the conversation list and for the messages (the backend caps both at 100). */
+export const CHAT_PAGE_SIZE = 100;
 export const CHAT_REPORT_REASONS = Object.freeze([
   { value: 'spam', label: 'Spam hoặc quảng cáo' },
   { value: 'abuse', label: 'Xúc phạm hoặc quấy rối' },
@@ -36,11 +38,11 @@ export const CHAT_REPORT_REASONS = Object.freeze([
 
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 
-/** @returns {{ id: string, orderId: string, purgeAt: string|null }|null} */
+/** @returns {{ id: string, orderId: string, storeId: string|null, createdAt: string|null, lastMessageAt: string|null }|null} */
 export function toConversation(raw) {
   const id = text(raw?.id);
   const orderId = text(raw?.orderId);
-  return id && orderId ? { id, orderId, purgeAt: text(raw.purgeAt) || null } : null;
+  return id && orderId ? { id, orderId, storeId: text(raw.storeId) || null, createdAt: text(raw.createdAt) || null, lastMessageAt: text(raw.lastMessageAt) || null } : null;
 }
 
 /** @returns {{ id: string, sender: 'buyer'|'seller', text: string, createdAt: string|null }|null} */
@@ -53,7 +55,7 @@ export function toChatMessage(raw) {
 }
 
 export async function fetchConversationFor(apiClient, orderId, { signal } = {}) {
-  const { data } = await apiClient.get('/me/conversations', { signal });
+  const { data } = await apiClient.get('/me/conversations', { query: { limit: CHAT_PAGE_SIZE }, signal });
   return (Array.isArray(data) ? data : []).map(toConversation).find((c) => c?.orderId === orderId) ?? null;
 }
 
@@ -63,8 +65,9 @@ export async function openConversation(apiClient, orderId) {
 }
 
 export async function fetchMessages(apiClient, conversationId, { signal } = {}) {
-  const { data } = await apiClient.get(`/me/conversations/${encodeURIComponent(conversationId)}/messages`, { signal });
-  return (Array.isArray(data) ? data : []).map(toChatMessage).filter(Boolean);
+  const { data } = await apiClient.get(`/me/conversations/${encodeURIComponent(conversationId)}/messages`, { query: { limit: CHAT_PAGE_SIZE }, signal });
+  // The backend sends the newest first; the screen reads oldest first.
+  return (Array.isArray(data) ? data : []).map(toChatMessage).filter(Boolean).reverse();
 }
 
 /** Sends a trimmed text; an empty or over-long text never leaves the client. */
@@ -82,13 +85,24 @@ export async function reportMessage(apiClient, conversationId, messageId, { reas
   await apiClient.post(`/me/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/report`, trimmed ? { reason, note: trimmed } : { reason });
 }
 
-/** What went wrong, for the screen's words: 'ended' (404), 'closed' (409), 'tooFast' (429), 'signIn', or 'failed'. */
+/**
+ * What went wrong, for the screen's words, from the backend's refusal `reason` first and then the status: 'ended'
+ * (`conversationExpired`), 'closed' (`orderClosed`, any other `409`), 'tooFast' (`rateLimited`, 429), 'invalid' (`invalidText`, a
+ * client check), 'ownMessage' (`ownMessage`), 'notFound' (`orderNotFound`, `conversationNotFound`, `messageNotFound`, any other 404),
+ * 'signIn', or 'failed'.
+ */
 export function chatProblem(error) {
   if (!error) return null;
   if (error instanceof TypeError) return 'invalid';
+  const reasoned = (name) => typeof error.hasReason === 'function' && error.hasReason(name);
+  if (reasoned('conversationExpired')) return 'ended';
+  if (reasoned('orderClosed')) return 'closed';
+  if (reasoned('rateLimited')) return 'tooFast';
+  if (reasoned('invalidText')) return 'invalid';
+  if (reasoned('ownMessage')) return 'ownMessage';
   switch (error.kind) {
     case ErrorKind.NOT_FOUND:
-      return 'ended';
+      return 'notFound';
     case ErrorKind.CONFLICT:
       return 'closed';
     case ErrorKind.RATE_LIMITED:

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { axeViolations, horizontalOverflow, serveMockApi } from './checks.js';
 import { serveOidcIssuer } from './oidc-issuer.js';
 
-// Order chat (E08-T04; ADR-025 D6) against the PROVISIONAL chat mock (R39; backend ADR-084 buyer routes not committed yet): sign in →
+// Order chat (E08-T04; ADR-025 D6) against the chat mock that follows the built R39 contract (backend ADR-084; E08-T06): sign in →
 // an order → start the conversation → send → the stall's reply → report it.
 const LUNCH = new Date('2026-11-23T12:30:00+07:00');
 // The mock's `st_mock_closed` is not a stall, and an order with no seller rating answers 404 (E03-T03): both are expected on the order pages.

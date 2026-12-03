@@ -3,8 +3,8 @@ import { BUILDS } from './builds.js';
 import { axeViolations, horizontalOverflow, serveMockApi } from './checks.js';
 import { APP_ID, ORIGIN, serveMiniApp } from './zalo-host.js';
 
-// Order chat in the Mini App (E08-T04; ADR-025 D6) against the PROVISIONAL chat mock (R39; backend ADR-084 buyer routes not
-// committed yet), at 360 px: sign in with Zalo, open an order, start the conversation, send, and report the stall's reply.
+// Order chat in the Mini App (E08-T04; ADR-025 D6) against the chat mock that follows the built R39 contract (backend ADR-084; E08-T06)
+// at 360 px: sign in with Zalo, open an order, start the conversation, send, and report the stall's reply.
 const BASE = `${ORIGIN}/zapps/${APP_ID}`;
 const EHOME3 = { id: 'cl_mock_ehome3', name: 'Ehome 3', salesChannelId: 'sc_mock_ehome3', regionId: 'reg_mock_vn' };
 // Matched by the failing request's URL: here Chromium's message names only the status.

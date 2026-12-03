@@ -149,6 +149,13 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       if (!scopeOk(body) || !isId(body.customerId)) return failure(400, 'VALIDATION', 'customerId and the cart scope are required');
       return { body: envelope(header(create(body, body.customerId))) };
     },
+    // R41 (backend E21-T04): the buyer's open carts, at most one per store (the newest), newest first; no lines or totals.
+    'GET /me/carts': ({ headers }) => {
+      if (!bearer(headers)) return failure(headers.get('X-API-Key') ? 403 : 401, 'UNAUTHORIZED', 'Sign in required');
+      const newestPerStore = new Map();
+      for (const c of [...carts.values()].reverse()) if (c.customerId && !c.completedAt && !newestPerStore.has(c.storeId)) newestPerStore.set(c.storeId, c);
+      return { body: envelope([...newestPerStore.values()].map((c) => ({ id: c.id, storeId: c.storeId, itemCount: c.lines.reduce((sum, l) => sum + l.quantity, 0), updatedAt: '2026-12-03T12:00:00Z' }))) };
+    },
     'GET /carts/current': ({ query, headers }) => {
       if (!bearer(headers)) return failure(401, 'UNAUTHORIZED', 'Sign in required');
       const found = [...carts.values()].reverse().find((c) => !c.completedAt && c.customerId === query.get('customerId') && c.storeId === query.get('storeId') && c.regionId === query.get('regionId') && c.salesChannelId === query.get('salesChannelId'));

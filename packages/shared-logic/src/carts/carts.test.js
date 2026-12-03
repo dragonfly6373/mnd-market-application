@@ -1,11 +1,16 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
+import { QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, renderHook, waitFor } from '@testing-library/react';
+import { createElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErrorKind } from '@mnd-market/api-client';
-import { createStorefrontApiClient } from '../api/storefront-api.js';
+import { ApiClientProvider, createStorefrontApiClient } from '../api/storefront-api.js';
 import { createStorefrontMockFetch } from '../mocks/index.js';
+import { createQueryClient } from '../query/query-client.js';
 import { useCartStore } from '../stores/cart-store.js';
 import { useSessionStore } from '../stores/session-store.js';
 import { ApiRequestError } from '@mnd-market/api-client';
-import { addToStallCart, claimGuestCarts, fetchCart, isStallNotOperating, openCart, removeLine, setLineQuantity, toCart } from './carts.js';
+import { addToStallCart, claimGuestCarts, fetchCart, fetchOpenCarts, isStallNotOperating, openCart, removeLine, setLineQuantity, toCart, toOpenCart, useAllCarts, useRestoreOpenCarts } from './carts.js';
 
 // ADR-005 against the cart mock (built routes and read, plus the provisional ADR-058 details and E07-T19 rule), at 12:30.
 const LUNCH = new Date('2026-11-23T12:30:00+07:00');
@@ -19,6 +24,8 @@ function client(now = () => LUNCH) {
   const requests = () => fetchImpl.mock.calls.map(([url, init]) => ({ url: String(url), method: init.method ?? 'GET', token: init.headers.get('X-Cart-Token'), auth: init.headers.get('Authorization'), body: init.body ? JSON.parse(init.body) : null }));
   return { apiClient: createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl }), requests, fetchImpl };
 }
+
+afterEach(cleanup);
 
 beforeEach(() => {
   useCartStore.setState(useCartStore.getInitialState(), true);
@@ -317,5 +324,69 @@ describe('a booking line in the cart (ADR-017 D5; built R31)', () => {
     const withBooking = (booking) => toCart({ ...base, items: [{ ...base.items[0], booking }] }).items[0].booking;
     expect(withBooking({ slotId: 's', startsAt: 'soon', endsAt: 'later' })).toBeNull();
     expect(withBooking({ slotId: 's', startsAt: '2026-11-25T10:00:00Z', endsAt: '2026-11-25T11:00:00Z' })).toMatchObject({ slotId: 's', holdExpiresAt: null });
+  });
+});
+
+describe('the buyer\'s open carts (R41, backend E21-T04; ADR-027)', () => {
+  const signIn = () => {
+    useSessionStore.getState().signIn('jwt-1');
+    useSessionStore.getState().setCustomerId('cus_mock_1');
+  };
+
+  it('reads the list the backend gives: one open cart per store with the sum of quantities, no guest cart', async () => {
+    const { apiClient } = client();
+    await addToStallCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER, variantId: 'var_mock_06_2' });
+    signIn();
+    expect(await fetchOpenCarts(apiClient)).toEqual([]);
+    useCartStore.getState().forgetCart(LUNCH_STALL.id);
+    await addToStallCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER, variantId: 'var_mock_06_2', quantity: 2 });
+    const entry = useCartStore.getState().entryFor(LUNCH_STALL.id);
+    expect(await fetchOpenCarts(apiClient)).toEqual([{ id: entry.cartId, storeId: 'st_mock_lunch', itemCount: 2 }]);
+    expect(toOpenCart({ id: 'c', storeId: 's', itemCount: '3' })).toEqual({ id: 'c', storeId: 's', itemCount: 3 });
+    expect(toOpenCart({ id: 'c' })).toBeNull();
+  });
+
+  it('is refused without a session', async () => {
+    const { apiClient } = client();
+    await expect(fetchOpenCarts(apiClient)).rejects.toMatchObject({ kind: ErrorKind.FORBIDDEN });
+  });
+
+  it('restores a listed cart with no local pointer through its stall, and counts it in the header', async () => {
+    const { apiClient } = client();
+    signIn();
+    await addToStallCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER, variantId: 'var_mock_06_2', quantity: 2 });
+    const cartId = useCartStore.getState().entryFor(LUNCH_STALL.id).cartId;
+    // A new device: the pointers are gone, the backend still has the cart.
+    useCartStore.setState({ cartsByStall: {}, currentStallId: null });
+    const queryClient = createQueryClient({ queries: { retryDelay: 0 } });
+    const wrapper = ({ children }) => createElement(QueryClientProvider, { client: queryClient }, createElement(ApiClientProvider, { client: apiClient }, children));
+    const { result } = renderHook(() => { useRestoreOpenCarts(); return useAllCarts(); }, { wrapper });
+    await waitFor(() => expect(useCartStore.getState().cartsByStall[LUNCH_STALL.id]).toEqual({ cartId, guestToken: null }));
+    expect(useCartStore.getState().currentStallId).toBeNull();
+    await waitFor(() => expect(result.current.count).toBe(2));
+    expect(result.current.carts.map((c) => c.stallId)).toEqual([LUNCH_STALL.id]);
+  });
+
+  it('does not bring back a cart the buyer finished while a stale list still names it', async () => {
+    const { apiClient } = client();
+    signIn();
+    await addToStallCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER, variantId: 'var_mock_06_2' });
+    const queryClient = createQueryClient({ queries: { retryDelay: 0 } });
+    const wrapper = ({ children }) => createElement(QueryClientProvider, { client: queryClient }, createElement(ApiClientProvider, { client: apiClient }, children));
+    const { result } = renderHook(() => { useRestoreOpenCarts(); return useAllCarts(); }, { wrapper });
+    await waitFor(() => expect(result.current.count).toBe(1));
+    useCartStore.getState().forgetCart(LUNCH_STALL.id);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(useCartStore.getState().cartsByStall).toEqual({});
+  });
+
+  it('keeps the local cart of a stall and never calls the list while signed out', async () => {
+    const { apiClient, requests } = client();
+    await addToStallCart(apiClient, { stall: LUNCH_STALL, cluster: CLUSTER, variantId: 'var_mock_06_2' });
+    const queryClient = createQueryClient({ queries: { retryDelay: 0 } });
+    const wrapper = ({ children }) => createElement(QueryClientProvider, { client: queryClient }, createElement(ApiClientProvider, { client: apiClient }, children));
+    const { result } = renderHook(() => useAllCarts(), { wrapper });
+    await waitFor(() => expect(result.current.carts[0]?.data?.lineCount).toBe(1));
+    expect(requests().some((r) => r.url.includes('/me/carts'))).toBe(false);
   });
 });

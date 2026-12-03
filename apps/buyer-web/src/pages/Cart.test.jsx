@@ -215,3 +215,22 @@ describe('buyer-web cart with a held slot (E05-T03)', () => {
     expect(after.data.items).toHaveLength(0);
   });
 });
+
+describe('buyer-web open carts on a new device (R41, ADR-027)', () => {
+  it('restores the signed-in buyer\'s cart from the backend list: a card for its stall and the sum in the header', async () => {
+    vi.setSystemTime(new Date('2026-11-23T12:30:00+07:00'));
+    useSessionStore.getState().signIn('id-token-1');
+    useSessionStore.getState().setCustomerId('cus_1');
+    const mock = createStorefrontMockFetch();
+    const seed = createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl: mock });
+    const entry = await openCart(seed, { stall: { id: 'stl_mock_lunch', storeId: 'st_mock_lunch' }, cluster: { salesChannelId: 'sc_mock_ehome3', regionId: 'reg_mock_vn' } });
+    await seed.post(`/carts/${entry.cartId}/line-items`, { variantId: 'var_mock_06_2', quantity: 2 });
+    // The device holds no pointer: the backend list is the only way back to the cart.
+    useCartStore.setState(useCartStore.getInitialState(), true);
+    const router = createMemoryRouter(routes, { initialEntries: ['/cart'],  });
+    render(<App router={router} queryClient={createQueryClient({ queries: { retryDelay: 0 } })} apiClient={createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl: mock })} />);
+    expect(await screen.findByRole('region', { name: 'Cơm Nhà Lan' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: /^Giỏ hàng\s?2\s?món$/ })).toBeTruthy();
+    expect(useCartStore.getState().entryFor('stl_mock_lunch')).toEqual({ cartId: entry.cartId, guestToken: null });
+  });
+});

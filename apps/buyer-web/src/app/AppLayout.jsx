@@ -4,7 +4,7 @@
 // cluster once per start, so one the backend no longer returns is cleared. The account entry (E02-T05,
 // ADR-004 D8) signs in or out and, signed in, opens "Đơn hàng của tôi" (E02-T10); it never shows the buyer's
 // name, email, or phone. Every order query is dropped when the session changes (useOrderCacheReset).
-import { SessionStatus, signInPath, useAllCarts, useChatCacheReset, useInboxCacheReset, useInboxUnreadCount, useClusterStore, useGuestCartClaim, useOrderCacheReset, useSelectedClusterCheck, useSessionStore } from '@mnd-market/shared-logic';
+import { SessionStatus, signInPath, useAllCarts, useChatCacheReset, useInboxCacheReset, useInboxUnreadCount, useClusterStore, useGuestCartClaim, useRestoreOpenCarts, useOrderCacheReset, useSelectedClusterCheck, useSessionStore } from '@mnd-market/shared-logic';
 import { Icon } from '@mnd-market/ui';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
@@ -31,6 +31,7 @@ function CartCount({ count }) {
 export function AppLayout() {
   useSelectedClusterCheck();
   useGuestCartClaim();
+  useRestoreOpenCarts();
   useOrderCacheReset();
   useInboxCacheReset();
   useChatCacheReset();

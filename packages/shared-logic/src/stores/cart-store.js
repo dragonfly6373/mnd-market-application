@@ -51,6 +51,17 @@ export const useCartStore = create(
         set({ cartsByStall: { ...get().cartsByStall, [stallId]: { cartId, guestToken } }, currentStallId: stallId });
       },
 
+      /**
+       * Records a cart the backend lists for the signed-in buyer (`GET /me/carts`, R41) on a stall that has none here, without
+       * changing the current stall. A stall that already has a cart is left as it is.
+       */
+      restoreCart(stallId, cartId) {
+        requireId(stallId, 'stallId');
+        requireId(cartId, 'cartId');
+        if (get().cartsByStall[stallId]) return;
+        set({ cartsByStall: { ...get().cartsByStall, [stallId]: { cartId, guestToken: null } } });
+      },
+
       /** After a claim: the stall's cart is now the customer's (`cartId` may differ after a merge), with no token. */
       markClaimed(stallId, cartId) {
         requireId(cartId, 'cartId');

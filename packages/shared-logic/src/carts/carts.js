@@ -7,6 +7,9 @@
 // PROVISIONAL (approved, not built): `fulfillment` on that read (backend ADR-058, E07-T22, our R12), `null` until
 // then. toCart() is the only reader of that shape. Every amount shown comes from the latest read (D3); the
 // client sends variant IDs and quantities only, never a price.
+// Built (backend ADR-084 era, E21-T04, our R41; ADR-027): `GET /me/carts` lists the signed-in buyer's open carts, at most one per
+// store: `[{ id, storeId, itemCount, updatedAt }]`, no lines or totals; `itemCount` is the sum of the live line quantities. The
+// local pointers stay the cache (and the only list for a guest); a listed cart with no local pointer is restored.
 // Built (backend ADR-069, E07-T24, our R21): a refusal carries an additive `reason` on its error entry. A stall
 // that is not taking orders refuses a line add or a quantity increase with `409` `stallNotOperating`.
 import { useCallback, useEffect, useState } from 'react';
@@ -14,6 +17,7 @@ import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ErrorKind } from '@mnd-market/api-client';
 import { useApiClient } from '../api/storefront-api.js';
 import { toLineBooking } from '../booking/booking.js';
+import { fetchStallByStore, stallByStoreKey } from '../stalls/stalls.js';
 import { createQueryKeys } from '../query/query-keys.js';
 import { useCartStore } from '../stores/cart-store.js';
 import { SessionStatus, useSessionStore } from '../stores/session-store.js';
@@ -116,6 +120,18 @@ export function toTotals(raw, currencyCode = 'VND') {
     complete: totals.totalsComplete === true,
     incompleteReasons: Array.isArray(totals.incompleteReasons) ? totals.incompleteReasons.filter((r) => typeof r === 'string') : [],
   };
+}
+
+/** One row of `GET /me/carts` → `{ id, storeId, itemCount }`, or null. */
+export function toOpenCart(raw) {
+  const id = text(raw?.id);
+  const storeId = text(raw?.storeId);
+  return id && storeId ? { id, storeId, itemCount: whole(raw.itemCount) ?? 0 } : null;
+}
+
+export async function fetchOpenCarts(apiClient, { signal } = {}) {
+  const { data } = await apiClient.get('/me/carts', { signal });
+  return (Array.isArray(data) ? data : []).map(toOpenCart).filter(Boolean);
 }
 
 /**
@@ -244,15 +260,19 @@ export function useCart(stallId) {
 }
 
 /**
- * Every cart this client holds, one per stall, each read from the backend (ADR-025 D4, D5). A cart the backend no
- * longer gives this client, or a completed one, is forgotten. `count` is the sum of quantities over all carts
- * (the header badge); the client never adds prices across stalls.
+ * Every cart this client holds, one per stall, each read from the backend (ADR-025 D4, D5; ADR-027). A cart the backend no
+ * longer gives this client, or a completed one, is forgotten. When signed in, the buyer's open carts are listed too
+ * (`GET /me/carts`) for the header count. `count` is the sum of quantities over all carts (the header badge; a cart not read yet counts the list's
+ * `itemCount`); the client never adds prices across stalls.
  * @returns {{ carts: Array<{ stallId: string, entry: object, data: object|null, isPending: boolean, error: unknown, refetch: Function }>, count: number }}
  */
 export function useAllCarts() {
   const apiClient = useApiClient();
+  const signedIn = useSessionStore((state) => state.status) === SessionStatus.SIGNED_IN;
   const cartsByStall = useCartStore((state) => state.cartsByStall);
   const stallIds = Object.keys(cartsByStall);
+  const open = useQuery({ queryKey: cartKeys.list({ open: true }), queryFn: ({ signal }) => fetchOpenCarts(apiClient, { signal }), enabled: signedIn });
+  const listed = signedIn ? (open.data ?? []) : [];
   const results = useQueries({
     queries: stallIds.map((stallId) => {
       const entry = cartsByStall[stallId];
@@ -264,8 +284,34 @@ export function useAllCarts() {
   useEffect(() => {
     for (const id of lostKey.split('|').filter(Boolean)) useCartStore.getState().forgetCart(id);
   }, [lostKey]);
-  const count = carts.reduce((sum, c) => sum + (c.data?.lineCount ?? 0), 0);
+  const itemCounts = new Map(listed.map((cart) => [cart.id, cart.itemCount]));
+  const count = carts.reduce((sum, c) => sum + (c.data?.lineCount ?? itemCounts.get(c.entry.cartId) ?? 0), 0);
   return { carts, count };
+}
+
+/**
+ * Called once in each app shell (ADR-027): when signed in, reads the buyer's open carts (`GET /me/carts`) afresh and restores
+ * each one this device has no pointer for (a new device, cleared storage) once its stall is known from its store. A cart is
+ * restored at most once per session of the shell, so one the buyer finished or removed is never brought back by a stale list.
+ */
+export function useRestoreOpenCarts() {
+  const apiClient = useApiClient();
+  const signedIn = useSessionStore((state) => state.status) === SessionStatus.SIGNED_IN;
+  const [handled] = useState(() => new Set());
+  const open = useQuery({ queryKey: cartKeys.list({ open: true }), queryFn: ({ signal }) => fetchOpenCarts(apiClient, { signal }), enabled: signedIn, refetchOnMount: 'always' });
+  const fresh = signedIn && open.isFetchedAfterMount && !open.isFetching ? (open.data ?? []) : [];
+  const pending = fresh.filter((cart) => !handled.has(cart.id));
+  const stalls = useQueries({
+    queries: pending.map((cart) => ({ queryKey: stallByStoreKey(cart.storeId), queryFn: ({ signal }) => fetchStallByStore(apiClient, cart.storeId, { signal }) })),
+  });
+  const restoreKey = pending.map((cart, index) => (stalls[index].data?.id ? `${stalls[index].data.id}=${cart.id}` : '')).join('|');
+  useEffect(() => {
+    for (const pair of restoreKey.split('|').filter(Boolean)) {
+      const [stallId, cartId] = pair.split('=');
+      handled.add(cartId);
+      useCartStore.getState().restoreCart(stallId, cartId);
+    }
+  }, [restoreKey, handled]);
 }
 
 /**

@@ -198,6 +198,15 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       const { cart, error } = access(request);
       if (error) return error;
       const providerId = request.body?.providerId;
+      // PROVISIONAL (align with store run 37; ADR-031 §3): a body without `providerId` prepares a provider-free placement when
+      // the credit covers the whole total (net total 0): no payment session, the hold is spent at completion.
+      if (!isId(providerId) && cart.credit > 0 && totals(cart).total === 0 && !cart.token) {
+        const free = totals(cart);
+        if (!free.totalsComplete) return failure(409, 'DOMAIN_CONFLICT', `Cart totals are incomplete: ${free.incompleteReasons.join(', ')}`, 'incompleteTotals');
+        if (cart.credit > wallet.balance) return failure(409, 'DOMAIN_CONFLICT', 'The wallet credit is no longer available', 'walletCreditUnavailable');
+        cart.attempt = { providerId: null, total: 0, sessionId: null };
+        return { body: envelope({ operationId: `checkout_${cart.id}`, cartId: cart.id, storeId: cart.storeId, customerId: cart.customerId, totals: free, paymentSession: null }) };
+      }
       if (!isId(providerId)) return fieldFailure({ providerId: 'must not be blank' });
       // Cart SAD §14 (E07-T21): a provider outside the cart's `paymentMethods` is refused (logged providerNotOffered).
       const prepaidRefused = prepaidOnly(cart, providerId);
@@ -233,7 +242,7 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       const result = (replayed) => ({ body: envelope({ cartId: cart.id, orderId: cart.orderId, operationId: cart.orderId, orderStatus: 'pending', currencyCode: 'VND', replayed }) });
       if (cart.orderId) return result(true);
       if (!cart.attempt) return failure(409, 'DOMAIN_CONFLICT', 'Checkout is not prepared', 'attemptEnded');
-      if (body?.sessionId !== cart.attempt.sessionId) return failure(404, 'sessionNotInCheckout', 'Payment session not found');
+      if (cart.attempt.sessionId !== null && body?.sessionId !== cart.attempt.sessionId) return failure(404, 'sessionNotInCheckout', 'Payment session not found');
       // Backend E07-T19, ADR-058 D7: checked again at completion.
       if (cart.token) return failure(403, 'VALIDATION_ERROR', 'Sign in to check out from this stall', 'signInRequired');
       const stall = MOCK_STALLS.find((s) => s.storeId === cart.storeId);
@@ -261,6 +270,8 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
         storeId: cart.storeId,
         providerId: cart.attempt.providerId,
         total: cart.attempt.total,
+        // PROVISIONAL: a provider-free order is paid from the start (paid state of the other prepaid paths).
+        ...(cart.attempt.providerId === null ? { paymentState: 'captured', buyerStatus: 'preparing' } : {}),
         fulfillmentMode: cart.fulfillment.mode === 'PICKUP' ? 'PICKUP' : 'DELIVERY',
         lines: cart.lines.map(({ variantId, quantity }) => ({ variantId, quantity })),
         address: cart.fulfillment.address,

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createStorefrontApiClient } from '../api/storefront-api.js';
 import { addToStallCart, fetchCart } from '../carts/carts.js';
-import { CheckoutProblem, placeOrder, toCheckoutProblem } from '../checkout/checkout.js';
+import { CheckoutProblem, placeOrder, toCheckoutDetails, toCheckoutProblem } from '../checkout/checkout.js';
+import { PaymentView, paymentViewFor } from '../orders/orders.js';
 import { createStorefrontMockFetch } from '../mocks/index.js';
 import { useCartStore } from '../stores/cart-store.js';
 import { useSessionStore } from '../stores/session-store.js';
@@ -160,5 +161,40 @@ describe('the balance read (backend ADR-089 D2, store-api E07-T31)', () => {
     const { apiClient } = client();
     const error = await refusal(apiClient.get('/me/wallet'));
     expect(error?.status).toBe(403);
+  });
+});
+
+describe('full-credit placement (ADR-031 D8; PROVISIONAL, align with store run 37)', () => {
+  it('places a fully covered cart without a provider: no providerId, no session, the order is paid and the balance is spent', async () => {
+    const { apiClient, fetchImpl } = client();
+    const entry = await cartOf(apiClient);
+    const totals = await applyWalletCredit(apiClient, entry, 90000);
+    expect(isFullyCovered(totals)).toBe(true);
+    const result = await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: null, creditTotal: totals.credit });
+    expect(result.ok).toBe(true);
+    const posts = fetchImpl.mock.calls.filter(([, init]) => init.method === 'POST').map(([url, init]) => [new URL(String(url), 'http://x').pathname, JSON.parse(init.body)]);
+    expect(posts.find(([path]) => path.endsWith('/checkout'))[1]).toEqual({});
+    expect(posts.find(([path]) => path.endsWith('/checkout/complete'))[1]).toEqual({});
+    expect((await fetchWallet(apiClient)).balance).toBe(110000);
+    const order = await apiClient.get(`/me/orders/${result.orderId}`);
+    expect(order.data.payment).toMatchObject({ state: 'captured' });
+    expect(useCartStore.getState().entryFor(LUNCH_STALL.id)).toBeNull();
+  });
+
+  it('a partly covered cart still needs a provider, and checkout details skip the payment check only when fully covered', async () => {
+    const { apiClient } = client();
+    const entry = await cartOf(apiClient);
+    await applyWalletCredit(apiClient, entry, 50000);
+    const result = await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: null, creditTotal: 50000 });
+    expect(result.ok).toBe(false);
+    const base = { mode: 'PICKUP', paymentMethod: '' };
+    const options = { modes: ['PICKUP'], paymentMethods: ['cod'] };
+    expect(toCheckoutDetails(base, options).fieldErrors.providerId).toBeTruthy();
+    expect(toCheckoutDetails(base, { ...options, fullCredit: true }).fieldErrors.providerId).toBeUndefined();
+  });
+
+  it('shows a paid order without a provider as paid from the wallet', () => {
+    expect(paymentViewFor({ buyerStatus: 'preparing', paymentState: 'captured', providerId: null })).toBe('wallet');
+    expect(paymentViewFor({ buyerStatus: 'preparing', paymentState: 'captured', providerId: 'vietqr_direct' })).toBe(PaymentView.CAPTURED);
   });
 });

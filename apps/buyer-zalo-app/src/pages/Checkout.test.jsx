@@ -190,4 +190,21 @@ describe('buyer-zalo-app checkout (E02-T09)', () => {
     expect(await screen.findByText(/Hãy áp dụng lại số dư rồi đặt hàng/)).toBeTruthy();
     expect(useCartStore.getState().entryFor('stl_mock_lunch')).not.toBeNull();
   });
+
+  it('wallet credit in full: no payment step, the order is placed without a provider and shown as paid from the wallet', async () => {
+    const user = userEvent.setup();
+    const { calls } = await toCheckout(user, createStorefrontMockFetch({ now: () => LUNCH }));
+    const group = () => within(screen.getByRole('group', { name: 'Số dư ví' }));
+    await screen.findByRole('textbox', { name: 'Dùng số dư ví (đồng)' });
+    await user.type(await screen.findByRole('textbox', { name: 'Block hoặc toà nhà' }), 'Block A2');
+    await user.type(screen.getByRole('textbox', { name: 'Số căn hộ' }), '04.12');
+    expect(screen.getByRole('group', { name: 'Thanh toán' })).toBeTruthy();
+    await user.click(group().getByRole('button', { name: 'Áp dụng' })); // the suggestion covers the whole dish
+    expect(await screen.findByTestId('full-credit')).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Thanh toán' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Đặt hàng bằng số dư ví' }));
+    expect(await screen.findByText('Đã thanh toán bằng số dư ví')).toBeTruthy();
+    const posts = calls.filter((c) => c.method === 'POST' && /\/checkout/.test(c.path)).map((c) => [c.path.replace(/^.*\/carts\/[^/]+/, ''), c.body]);
+    expect(posts).toEqual([['/checkout', {}], ['/checkout/complete', {}]]);
+  });
 });

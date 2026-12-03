@@ -330,6 +330,8 @@ export const buyerStatusLabel = (value) => (isKnownBuyerStatus(value) ? BUYER_ST
 export const PaymentView = Object.freeze({
   VIETQR: 'vietqr',
   CASH: 'cash',
+  /** PROVISIONAL (align with store run 37, ADR-031 D8): paid in full from the wallet, no provider. */
+  WALLET: 'wallet',
   CAPTURED: 'captured',
   CANCELED: 'canceled',
   PROCESSING: 'processing',
@@ -346,7 +348,7 @@ export const needsPaymentInstructions = (order) =>
  */
 export function paymentViewFor(order, instructions) {
   if (order.buyerStatus === 'canceled' || order.paymentState === PaymentState.CANCELED) return PaymentView.CANCELED;
-  if (order.paymentState === PaymentState.CAPTURED) return PaymentView.CAPTURED;
+  if (order.paymentState === PaymentState.CAPTURED) return order.providerId ? PaymentView.CAPTURED : PaymentView.WALLET;
   if (order.providerId === 'cod') return PaymentView.CASH;
   if (!needsPaymentInstructions(order)) return PaymentView.PROCESSING;
   if (!instructions) return PaymentView.UNAVAILABLE;

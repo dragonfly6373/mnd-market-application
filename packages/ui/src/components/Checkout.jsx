@@ -59,8 +59,9 @@ function Choice({ name, value, checked, onChange, label, hint, disabled }) {
  * @param {Record<string, string>} [props.fieldErrors] by backend field path
  * @param {boolean} [props.pending]
  * @param {import('react').ReactNode} [props.notice] shown above the submit button
+ * @param {boolean} [props.fullCredit] wallet credit covers the whole total: no payment step, the order is placed from the wallet (ADR-031 D8)
  */
-export function CheckoutForm({ stall, initial = {}, paymentMethods, onSubmit, fieldErrors = {}, pending = false, notice }) {
+export function CheckoutForm({ stall, initial = {}, paymentMethods, onSubmit, fieldErrors = {}, pending = false, notice, fullCredit = false }) {
   const ids = { block: useId(), unit: useId(), note: useId(), errors: useId() };
   const single = stall.fulfillmentModes.length === 1 ? stall.fulfillmentModes[0] : '';
   const [values, setValues] = useState({
@@ -130,6 +131,12 @@ export function CheckoutForm({ stall, initial = {}, paymentMethods, onSubmit, fi
         <FieldError id={errorId('note')} message={fieldErrors.note} />
       </div>
 
+      {fullCredit && (
+        <p className="checkout-form__covered" role="status" data-testid="full-credit">
+          Số dư ví đã trả đủ cho đơn này, bạn không cần chọn cách thanh toán.
+        </p>
+      )}
+      {!fullCredit && (
       <fieldset className="checkout-form__group" aria-describedby={errorId('providerId')}>
         <legend className="checkout-form__legend">Thanh toán</legend>
         {paymentMethods.length === 0 && <p className="checkout-form__unavailable">Gian hàng chưa nhận thanh toán lúc này. Vui lòng quay lại sau.</p>}
@@ -138,11 +145,12 @@ export function CheckoutForm({ stall, initial = {}, paymentMethods, onSubmit, fi
         ))}
         <FieldError id={errorId('providerId')} message={fieldErrors.providerId} />
       </fieldset>
+      )}
 
       {notice}
-      <button type="submit" className={`button button--primary checkout-form__submit${paymentMethods.length === 0 ? ' checkout-form__submit--unavailable' : ''}`} disabled={pending || paymentMethods.length === 0}>
+      <button type="submit" className={`button button--primary checkout-form__submit${!fullCredit && paymentMethods.length === 0 ? ' checkout-form__submit--unavailable' : ''}`} disabled={pending || (!fullCredit && paymentMethods.length === 0)}>
         {pending && <Icon name="loading" className="mdi-spin" />}
-        {pending ? 'Đang đặt hàng…' : 'Đặt hàng'}
+        {pending ? 'Đang đặt hàng…' : fullCredit ? 'Đặt hàng bằng số dư ví' : 'Đặt hàng'}
       </button>
     </form>
   );

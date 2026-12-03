@@ -71,7 +71,7 @@ export const offeredPaymentMethods = (cart) => cart?.paymentMethods ?? [];
  * The form's values → the R12 body, plus client-side checks (Vietnamese copy keyed like backend fields).
  * @returns {{ body: object, fieldErrors: Record<string, string> }}
  */
-export function toCheckoutDetails({ mode, block, unit, note, paymentMethod }, { modes = [], paymentMethods = [] } = {}) {
+export function toCheckoutDetails({ mode, block, unit, note, paymentMethod }, { modes = [], paymentMethods = [], fullCredit = false } = {}) {
   const fieldErrors = {};
   if (!modes.includes(mode)) fieldErrors.mode = 'Chọn cách nhận món.';
   const address = mode === 'SELF_DELIVERY' ? { block: text(block), unit: text(unit) } : null;
@@ -81,7 +81,8 @@ export function toCheckoutDetails({ mode, block, unit, note, paymentMethod }, { 
   else if (address && address.unit.length > ADDRESS_MAX_LENGTH) fieldErrors['address.unit'] = `Số căn hộ tối đa ${ADDRESS_MAX_LENGTH} ký tự.`;
   const cleanNote = text(note);
   if (cleanNote.length > NOTE_MAX_LENGTH) fieldErrors.note = `Ghi chú tối đa ${NOTE_MAX_LENGTH} ký tự.`;
-  if (!paymentMethods.includes(paymentMethod)) fieldErrors.providerId = 'Chọn cách thanh toán.';
+  // A cart the wallet credit covers in full has no payment step (ADR-031 D8).
+  if (!fullCredit && !paymentMethods.includes(paymentMethod)) fieldErrors.providerId = 'Chọn cách thanh toán.';
   return { body: { mode, ...(address ? { address } : {}), ...(cleanNote ? { note: cleanNote } : {}) }, fieldErrors };
 }
 
@@ -117,9 +118,10 @@ class ProviderNotOffered extends Error {
 }
 
 async function prepare(apiClient, entry, providerId) {
-  const { data } = await apiClient.post(`${cartPath(entry)}/checkout`, { providerId }, { headers: headersFor(entry) });
+  // PROVISIONAL (align with store run 37, ADR-031 §3): a provider-free placement sends no `providerId` and gets no session.
+  const { data } = await apiClient.post(`${cartPath(entry)}/checkout`, providerId ? { providerId } : {}, { headers: headersFor(entry) });
   const sessionId = text(data?.paymentSession?.id);
-  if (!sessionId) throw new Error('The checkout snapshot has no payment session');
+  if (!sessionId && providerId) throw new Error('The checkout snapshot has no payment session');
   return sessionId;
 }
 
@@ -150,7 +152,7 @@ export async function placeOrder(apiClient, { stallId, entry, details, providerI
     let lastError;
     for (let attempt = 0; attempt < completionAttempts; attempt += 1) {
       try {
-        const { data } = await apiClient.post(`${cartPath(entry)}/checkout/complete`, { sessionId }, { headers: headersFor(entry) });
+        const { data } = await apiClient.post(`${cartPath(entry)}/checkout/complete`, sessionId ? { sessionId } : {}, { headers: headersFor(entry) });
         useCartStore.getState().forgetCart(stallId);
         return { ok: true, orderId: data.orderId };
       } catch (error) {

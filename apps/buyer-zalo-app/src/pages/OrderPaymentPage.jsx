@@ -75,6 +75,7 @@ function OrderPayment({ order, onRefresh }) {
     case PaymentView.CASH:
       return <CashPayment total={order.total} fulfillmentMode={order.fulfillmentMode} />;
     case PaymentView.CAPTURED:
+    case PaymentView.WALLET:
     case PaymentView.CANCELED:
       return <PaymentStatus view={view} action={<HomeLink />} />;
     default:

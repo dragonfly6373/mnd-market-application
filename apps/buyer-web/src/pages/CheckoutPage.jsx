@@ -17,6 +17,7 @@ import {
   useCart,
   useCheckout,
   usePromotionCode,
+  isFullyCovered,
   useWalletBalance,
   useWalletCredit,
   suggestedCredit,
@@ -74,13 +75,14 @@ function Checkout({ cart, entry, stall, payment }) {
   // A booking cart is prepaid only (ADR-017 D6): if the backend still refuses cash, it leaves the choices.
   const refusedCash = outcome?.problem === CheckoutProblem.BOOKING_PREPAID_ONLY;
   const paymentMethods = offeredPaymentMethods(cart).filter((method) => !(refusedCash && method === PaymentMethod.COD));
+  const fullCredit = isFullyCovered(cart.totals);
   const saved = cart.fulfillment;
 
   const onSubmit = async (values) => {
-    const { body, fieldErrors } = toCheckoutDetails(values, { modes: stall.fulfillmentModes, paymentMethods });
+    const { body, fieldErrors } = toCheckoutDetails(values, { modes: stall.fulfillmentModes, paymentMethods, fullCredit });
     setClientErrors(fieldErrors);
     if (Object.keys(fieldErrors).length) return;
-    const result = await submit({ details: body, providerId: values.paymentMethod, creditTotal: cart.totals.credit });
+    const result = await submit({ details: body, providerId: fullCredit ? null : values.paymentMethod, creditTotal: cart.totals.credit });
     if (result.ok) navigate(`/orders/${encodeURIComponent(result.orderId)}/payment`, { replace: true });
     else if (result.problem === CheckoutProblem.SIGN_IN_REQUIRED) navigate(signInPath(`/checkout?payment=${encodeURIComponent(values.paymentMethod)}`));
   };
@@ -108,6 +110,7 @@ function Checkout({ cart, entry, stall, payment }) {
       <PromotionCode code={promotion.code} state={promotion.state} reason={promotion.reason} pending={promotion.pending} error={promotion.error} onApply={promotion.apply} onRemove={promotion.remove} initialValue={promotion.prefill ?? ''} />
       {wallet.available && <WalletCredit credit={wallet.credit} suggested={suggestedCredit(cart.totals, spendable)} balance={balance?.available ?? null} pending={wallet.pending} error={wallet.error} onApply={wallet.apply} onRemove={wallet.remove} />}
       <CheckoutForm
+        fullCredit={fullCredit}
         stall={stall}
         paymentMethods={paymentMethods}
         initial={{ mode: saved?.mode, block: saved?.address?.block, unit: saved?.address?.unit, note: saved?.note, paymentMethod: payment }}

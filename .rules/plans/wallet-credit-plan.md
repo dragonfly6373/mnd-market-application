@@ -15,7 +15,7 @@ T01 (credit control, totals, refusals) → T02 (balance beside the control, caps
 ## 3. Work Breakdown Structure
 - [x] E11-T01: wallet credit on cart and checkout
 - [x] E11-T02: balance display
-- [ ] E11-T03: full-credit checkout
+- [x] E11-T03: full-credit checkout
 - [ ] E11-T04: stubbed e2e
 
 ## 4. Phase Verification Gates

@@ -67,3 +67,23 @@ describe('CheckoutForm (ADR-006 D1, D3, D8; ADR-011)', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });
+
+describe('CheckoutForm with the wallet covering the whole total (ADR-031 D8)', () => {
+  it('hides the payment step, says why, and submits from the wallet without a method', async () => {
+    const onSubmit = vi.fn();
+    const user = userEvent.setup();
+    const { container } = render(<CheckoutForm stall={{ ...STALL, fulfillmentModes: ['PICKUP'] }} paymentMethods={METHODS} onSubmit={onSubmit} fullCredit />);
+    expect(screen.queryByRole('group', { name: 'Thanh toán' })).toBeNull();
+    expect(screen.getByTestId('full-credit').textContent).toMatch(/Số dư ví đã trả đủ/);
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Đặt hàng bằng số dư ví' }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ mode: 'PICKUP', paymentMethod: '' }));
+  });
+
+  it('can submit with no offered method when fully covered, but not otherwise', () => {
+    const { rerender } = render(<CheckoutForm stall={STALL} paymentMethods={[]} onSubmit={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Đặt hàng' }).disabled).toBe(true);
+    rerender(<CheckoutForm stall={STALL} paymentMethods={[]} onSubmit={vi.fn()} fullCredit />);
+    expect(screen.getByRole('button', { name: 'Đặt hàng bằng số dư ví' }).disabled).toBe(false);
+  });
+});

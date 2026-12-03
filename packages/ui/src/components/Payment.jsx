@@ -189,6 +189,7 @@ export function CashPayment({ total, fulfillmentMode }) {
 
 const SETTLED = {
   captured: { icon: 'check-circle-outline', title: 'Gian hàng đã xác nhận nhận tiền', description: 'Đơn hàng của bạn đang được chuẩn bị.' },
+  wallet: { icon: 'check-circle-outline', title: 'Đã thanh toán bằng số dư ví', description: 'Đơn hàng của bạn đang được chuẩn bị.' },
   canceled: { icon: 'close-circle-outline', title: 'Đơn hàng đã huỷ', description: 'Liên hệ gian hàng nếu bạn cần hỏi thêm.' },
   processing: { icon: 'information-outline', title: 'Đang xử lý', description: 'Thông tin thanh toán đang được cập nhật.' },
   unavailable: { icon: 'alert-circle-outline', title: 'Chưa có thông tin chuyển khoản', description: 'Vui lòng kiểm tra lại sau ít phút.' },
@@ -196,7 +197,7 @@ const SETTLED = {
 
 /**
  * A payment that shows no instructions: confirmed, cancelled, still processing, or instructions missing.
- * @param {{ view: 'captured'|'canceled'|'processing'|'unavailable', action?: import('react').ReactNode }} props
+ * @param {{ view: 'captured'|'wallet'|'canceled'|'processing'|'unavailable', action?: import('react').ReactNode }} props
  */
 export function PaymentStatus({ view, action }) {
   const copy = SETTLED[view] ?? SETTLED.processing;

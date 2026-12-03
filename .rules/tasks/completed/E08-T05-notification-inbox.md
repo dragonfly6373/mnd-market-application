@@ -28,7 +28,7 @@ Both apps: an inbox page (list, unread count, mark read, mark all read) and a pr
 - **Verified:** `yarn lint` clean; `yarn check:deps` OK; vitest: shared-logic notifications (inbox.test.js, 9 tests) and mocks, ui Inbox.test.jsx (4), both apps' Inbox.test.jsx (4 each), app shell tests, Notifications, Orders, SignIn, Bookings: all passed; `yarn build` OK; `npx playwright test --list`: web 114, Mini App 47. Full suite: not run (scoped per testing plan). E2E host only: new `inbox.spec.js` in both apps; not run here.
 - **References Consulted:** ADR-025 D7; backend ADR-085 and `BuyerInboxController`, `BuyerInboxItemView`, `PaginationMetadata` (meta `cursor`, `unreadCount`), `NotificationPreferenceRequest` (`web_push|promotions`).
 - **Changes:** `shared-logic/src/notifications/inbox.js` (+ test), `mocks/inbox.mock.js`, `notifications.mock.js` (promotions channel), `ui/components/Inbox.jsx` (+ test, `_inbox.scss`), both `InboxPage.jsx`, routes, `AppLayout.jsx` (account menu "Hộp thư" with count, dot on the toggle, cache reset), layout styles, e2e specs.
-- **Blockers/Decisions:** ASSUMPTION (needs user confirmation): unread badge placement = a count in the account-menu item "Hộp thư" plus a decorative dot on the account toggle (no change to the toggle's name); the inbox page route is `/inbox`; the promotions opt-in sits on the inbox page (not the web-only `/notifications` page) so the Mini App has it too; the unread count refreshes on load, focus and after a read mark (no polling); a message path opens only `/orders`, `/bookings`, `/surveys` (client allow-list). Backend ASSUMPTIONs of ADR-085 B3 (30-minute payment reminder), B6 (30-day retention), B7 remain the backend's to confirm.
+- **Blockers/Decisions:** confirmed by user decision 2026-12-04 (G): unread badge placement = a count in the account-menu item "Hộp thư" plus a decorative dot on the account toggle (no change to the toggle's name); the inbox page route is `/inbox`; the promotions opt-in sits on the inbox page (not the web-only `/notifications` page) so the Mini App has it too; the unread count refreshes on load, focus and after a read mark (no polling); a message path opens only `/orders`, `/bookings`, `/surveys` (client allow-list). Backend ADR-085 B1-B7 (30-minute payment reminder, 30-day retention) are confirmed by user decision 2026-12-04 (G).
 - **Next:** E08-T04.
 
 ### 2026-12-03 (orchestrator, host evidence)
@@ -37,7 +37,7 @@ Both apps: an inbox page (list, unread count, mark read, mark all read) and a pr
 
 ### 2026-12-03 (autopilot run 21, alignment with the final backend ADR-085)
 - **Verified:** read `BuyerInboxController` and the R40 answer at `ff4dc0e5`: routes, `meta.unreadCount`, `promotions` default off, events (`payment_reminder`, `chat_message` with `/orders/{id}`, `survey_reminder`) already match the client; vitest (inbox, ui Inbox, both apps' pages) 287 passed; lint clean; build OK. Full suite: not run (scoped per testing plan).
-- **Changes:** the inbox page says "Thông báo được lưu 30 ngày, sau đó sẽ bị xóa." (backend retention, ASSUMPTION needs user confirmation); `inbox.test.js` covers the new events and an unknown one.
+- **Changes:** the inbox page says "Thông báo được lưu 30 ngày, sau đó sẽ bị xóa." (backend retention, confirmed by user decision 2026-12-04 (G)); `inbox.test.js` covers the new events and an unknown one.
 - **Next:** none.
 
 ### 2026-12-04 (orchestrator, host evidence)

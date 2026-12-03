@@ -30,6 +30,6 @@ Read older chat messages through `meta.cursor` with a "Xem tin nhắn cũ hơn" 
 - **Verified:** vitest (chat, mocks, notifications, both OrderChat and Orders tests) 66/66 passed with `--maxWorkers=2`; `yarn lint` clean; `yarn check:deps` OK; `yarn build` OK; `npx playwright test --list`: 118 and 49. Full suite: not run (scoped per testing plan). E2E host only: new "order chat history" spec in both apps; not run here.
 - **References Consulted:** ADR-026, backend ADR-084, `chat.js`, `Chat.jsx`, `chat.mock.js`.
 - **Changes:** `packages/shared-logic/src/chat/chat.js` (`fetchMessages` returns `{messages, cursor}`; `loadOlder`, `hasOlder`), `mocks/chat.mock.js` (limit and cursor), `packages/ui/src/components/Chat.jsx`, `_chat.scss`, tests, both `e2e/chat.spec.js`, ADR-028.
-- **Blockers/Decisions:** ADR-028 D5 records a local ASSUMPTION about the gap case (not a policy). Host e2e pending.
+- **Blockers/Decisions:** ADR-028 D5 records the gap case (confirmed by user decision 2026-12-04 (G)). Host e2e pending.
 - **Next:** host e2e of the chat specs.
 - **Host evidence:** PASSED on host full gate at `1c46717` (orchestrator, 2026-12-04): lint clean, vitest 958/958, build OK, buyer-web e2e 120/120, buyer-zalo-app 50/50 (after test-only fix `1c46717`: the Mini App root URL has no trailing slash).

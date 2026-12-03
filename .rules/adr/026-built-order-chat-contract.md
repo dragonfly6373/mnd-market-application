@@ -17,7 +17,7 @@
 
 ## 2. Deferred and ASSUMPTIONs
 - Older message pages; the seller-side and staff-review screens (not ours).
-- ASSUMPTION (backend, needs user confirmation): the 20 a minute rate, the 1000-character cap, and "closed" = canceled, completed, archived or every line delivered. The 15 s re-read is ours (ASSUMPTION).
+- confirmed by user decision 2026-12-04 (G) (backend ADR-084 A2-A7): the 20 a minute rate, the 1000-character cap, and "closed" = canceled, completed, archived or every line delivered. The 15 s re-read is ours (confirmed by user decision 2026-12-04 (G)).
 
 ## 3. Delivered by
 E08-T06.

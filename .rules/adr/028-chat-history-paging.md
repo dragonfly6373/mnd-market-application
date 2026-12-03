@@ -12,7 +12,7 @@
 | D2 | A click reads one older page with that cursor (and the next click uses the cursor of the page just read). Older pages are kept in the hook's memory beside the query, oldest page first, and merged with the newest page without repeating a message ID. They are not put in a query key, a URL or storage (ADR-026 personal-data rule), and are dropped with the screen. |
 | D3 | The reader keeps their place: the component notes the position of the first message before the read and scrolls the window by how far it moved afterwards. |
 | D4 | A failed read of an older page keeps every message shown and shows the generic problem text with the button still available. |
-| D5 | Known limit (a local ASSUMPTION, no policy): if more than one newest page of messages arrives between two polls, messages between the older pages and the newest page would be missing; the 20 messages a minute limit (backend ADR-084) makes that impossible in practice. |
+| D5 | Known limit (a local assumption, confirmed by user decision 2026-12-04 (G)): if more than one newest page of messages arrives between two polls, messages between the older pages and the newest page would be missing; the 20 messages a minute limit (backend ADR-084) makes that impossible in practice. |
 
 ## 2. Deferred and rejected scope
 

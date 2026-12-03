@@ -25,7 +25,7 @@ Replace the provisional chat shapes in `chat.js`, the mock and `Chat.jsx` with t
 - **Verified:** `yarn lint` clean; `yarn check:deps` OK; vitest (shared-logic chat 8 tests, both apps' OrderChat tests, ui components): all passed after fixing two new hook tests that sent before the conversation was cached; `yarn build` OK; `playwright test --list`: web 116, Mini App 48. Full suite: not run (scoped per testing plan). E2E host only; the chat specs are unchanged except comments.
 - **References Consulted:** backend `ChatBuyerController`, `ChatRefusalReason`, `ConversationView`, the R39 answer.
 - **Changes:** `chat/chat.js` (+ test), `mocks/chat.mock.js`, `mocks/index.js`, `ui/components/Chat.jsx`, both `OrderChat.test.jsx`, both chat e2e comments, SAD §5.1, ADR-026, indexes, epic, README.
-- **Blockers/Decisions:** older pages not read (deferred). Backend ASSUMPTIONs (20 a minute, 1000 characters, "closed") need user confirmation.
+- **Blockers/Decisions:** older pages not read (deferred). Backend assumptions (20 a minute, 1000 characters, "closed") are confirmed by user decision 2026-12-04 (G).
 - **Next:** E08-T07 (R41 `GET /me/carts`).
 
 ### 2026-12-04 (orchestrator, host evidence)

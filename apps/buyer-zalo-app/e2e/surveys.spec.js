@@ -132,7 +132,7 @@ test('rewarded survey: the notice line, the pending code, the re-read, the copy 
   await page.screenshot({ path: testInfo.outputPath('survey-reward.png'), fullPage: true });
   await reward.getByRole('button', { name: 'Sao chép mã thưởng' }).click();
   await expect(reward.getByRole('button', { name: 'Sao chép mã thưởng' })).toHaveText('Đã sao chép');
-  await expect.poll(() => testInfo.api.filter((c) => c.path.endsWith('/me/feedback/surveys/answered')).length).toBeGreaterThanOrEqual(1);
+  await expect.poll(() => testInfo.api.filter((c) => c.path.includes('/me/feedback/surveys/answered?')).length).toBeGreaterThanOrEqual(1);
 
   await page.getByRole('link', { name: 'Về danh sách khảo sát' }).click();
   const history = page.getByRole('list', { name: 'Khảo sát đã trả lời' });

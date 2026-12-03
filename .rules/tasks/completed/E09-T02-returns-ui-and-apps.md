@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned and autopilot agent (run 24)
 - **Branch:** sandbox/main
-- **Parent Epic:** [09-order-returns.md](../09-order-returns.md); master index [README](../README.md)
+- **Parent Epic:** [09-order-returns.md](09-order-returns.md); master index [README](../README.md)
 - **Specs & ADRs:** [ADR-029](../../adr/029-order-returns.md) D1–D5, D7; Storefront SAD §4 J7
 - **Backend Contracts:** built store routes (backend note `2026-12-04-order-returns-routes.md`); no MARKET-REQ
 - **Prerequisites:** none open

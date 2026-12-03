@@ -24,4 +24,4 @@ Deferred: a reason picker (D4); per-line notes (D3); the staff inspection UI (`m
 
 ## 3. Tasks authorized
 
-[Epic 09](../tasks/09-order-returns.md): E09-T01 (shared-logic, mock), E09-T02 (UI and both apps), E09-T03 (refusal copy), E09-T04 (stubbed e2e).
+[Epic 09](../tasks/completed/09-order-returns.md): E09-T01 (shared-logic, mock), E09-T02 (UI and both apps), E09-T03 (refusal copy), E09-T04 (stubbed e2e).

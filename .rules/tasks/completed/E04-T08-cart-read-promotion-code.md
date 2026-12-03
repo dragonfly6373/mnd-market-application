@@ -34,3 +34,8 @@ Both apps read the stored promotion code from the cart read: the applied code, "
 - **Changes:** `carts.js` (`toCartPromotion`), `promotions.js`, `checkout.js`, `carts.mock.js`, `ui/PromotionCode.jsx`, `_promotion.scss`, Cart and Checkout pages of both apps, tests, e2e specs.
 - **Blockers/Decisions:** the backend's host gate for run 22 was still running; the contract is additive, so the client tolerates the fields' absence (no code shown until they arrive). The lesson from fa15ec1 holds: no new control was added (visible text of "Bỏ mã" equals its name).
 - **Next:** host e2e of both `promotion.spec.js`.
+
+### 2026-12-03 (Session 2, autopilot run 18)
+- **Verified:** PASSED on host e2e at 76925ea (orchestrator, 2026-12-03). The host e2e at cdb5728 had failed 3 tests: `promotion.spec.js:84` in both apps expected "Tổng cộng" 90.000 after the second portion, but GIAM10 applies again, so the total is 81.000. Orchestrator fix `76925ea` (expected 81.000). Host gate: `yarn lint` clean, vitest 853/853, build OK, e2e buyer-web 100/100, buyer-zalo-app 42/42.
+- **Blockers/Decisions:** none. The ADR-021 §4 items 1-2, §5 and `REASON_COPY` ASSUMPTION markers stay with the user (not yet confirmed).
+- **Next:** none; closed.

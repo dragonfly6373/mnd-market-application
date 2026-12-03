@@ -18,7 +18,7 @@ Show the survey reward in both apps: the notice line before answering, the code 
 - [x] The receipt shows the pending line, then the code after one re-read; copy works; a failed re-read keeps the pending state (page tests).
 - [x] The answered list shows the code or the pending line with a re-read button; a survey with no reward shows nothing (page tests).
 - [x] Mock of the backend shape (`sv_mock_reward`) and e2e specs for both apps written (`npx playwright test --list`: buyer-web 96 (two projects), buyer-zalo-app 40).
-- [ ] Host e2e of the two new specs (host only).
+- [x] Host e2e of the two new specs: PASSED on host e2e at e530531 (orchestrator 2026-12-03).
 - [x] Gates: `yarn lint`, `yarn check:deps`; scoped vitest. Full vitest and `yarn build`: see the ledger.
 - [x] No secrets or personal data; the code is not logged or stored.
 
@@ -35,3 +35,6 @@ Show the survey reward in both apps: the notice line before answering, the code 
 - **Blockers/Decisions:** backend sets `reward` on the submission response and the answered list only, not on the own-response reads (deferred, ADR-020 §2). No promotion-code field in checkout (ADR-020 §3).
 - **Verified (final):** `yarn lint` clean; `yarn check:deps` OK; scoped vitest passed: shared-logic surveys 32, SurveyAnswer pages of both apps 32 (incl. the new reward tests), SurveyHistory pages of both apps and ui `SurveyList` 27; `npx playwright test --list`: buyer-web 96 (two projects), buyer-zalo-app 40. **DEFERRED: full vitest and `yarn build` (resource check: MemAvailable=1.4–1.7 GiB, swap exhausted).** E2E is host only: the two new specs are written and unconfirmed.
 - **Next:** host gate (full vitest, build, e2e of the reward specs).
+
+### 2026-12-03 (host gate, autopilot run 16)
+- **Verified:** PASSED on host e2e at e530531, orchestrator 2026-12-03: buyer-web 96/96, buyer-zalo-app 40/40. `main` = `sandbox/main` = `e530531`.

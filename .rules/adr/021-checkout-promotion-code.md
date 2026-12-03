@@ -28,7 +28,7 @@
 
 ## 3. Consequences and Known Backend Limits
 
-- The reward code is single-use but not bound to a customer: whoever applies it first and places the order uses it. The field never claims otherwise.
+- The reward code is single-use but not bound to a customer: whoever applies it first and places the order uses it. The field never claims otherwise. (Confirmed by user decision 2026-12-03: first to use it wins; not bound in the MVP.)
 - The cart read never shows the code. A buyer who reloads sees the discount but not the code; "Bỏ mã" is shown only when this session kept the code (an unnamed discount may come from an automatic promotion).
 - The refusal copy and the wording of D4–D7 are ASSUMPTIONS (needs user confirmation); the behavior follows the backend's ASSUMPTIONs (one code, `BEST` strategy, refusal reasons).
 

@@ -1,6 +1,6 @@
 # ADR-020: Survey Reward Code in the Storefront
 
-**Status:** APPROVED (autopilot, 2026-12-03). The backend decision it follows is the user's (backend ADR-037 §6 amendment, 2026-12-03); the client choices (D1–D5) are autopilot design choices, and the product wording choices are marked ASSUMPTION (needs user confirmation).
+**Status:** APPROVED (autopilot, 2026-12-03). The backend decision it follows is the user's (backend ADR-037 §6 amendment, 2026-12-03); the client choices (D1–D5) are autopilot design choices, and the product wording choices are marked confirmed by user decision 2026-12-03.
 **Date:** 2026-12-03
 **Scope:** How both apps show the reward of a store survey: the notice line before answering, the code on the submission receipt, the pending state, and the code on the answered list. Extends [ADR-016](016-post-delivery-surveys-client.md) D6, D10, D13.
 **Backend records relied on:** backend ADR-037 D9 and §6 (user decision 2026-12-03); backend E16-T20 (survey rewards, feedback) and E05-T08 (pricing contract), read in the backend `sandbox/main` code, not documentation: `SurveyNotice` (the `reward` notice item, whose text and hash change when a reward is named), `StoredSurveyResponse.reward`, `AnsweredSurveyList.AnsweredSurvey.reward`, `SurveyRewardView(String code)`, `SurveyResponseService` (issue on submission for a signed-in caller with an invitation; `retryMissing` on the answered-list read).
@@ -28,7 +28,7 @@
 
 The backend clones a single-use promotion code per invitation. The storefront checkout has no code-entry field, so the code cannot be used there today. Adding a field would need: a cart route to apply a promotion code (not yet requested or documented), and, per backend finding E05-T08 / E16-T20 handoff, promotion redemptions are **not counted yet**, so a code is not enforced as single-use at checkout. This is a proposal for the user; no request is written and no checkout change is made.
 
-## 4. ASSUMPTIONS (need user confirmation)
+## 4. Assumptions (confirmed by user decision 2026-12-03)
 
 1. The pending line's wording and that a manual "Kiểm tra lại" is enough (no automatic re-read).
 2. The reward line sits on the first screen only (not on every screen).

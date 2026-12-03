@@ -24,5 +24,5 @@ Align the survey client with the answered requests R28 and R29, compare the adap
 ## Session Notes & Progress Ledger
 ### 2026-12-02 (Session 1, autopilot run 9)
 - **Verified:** as the criteria; the backend's built tasks and `SurveyRefusals` read in `/mnd-store-api` (read-only).
-- **Blockers/Decisions:** ASSUMPTION (needs user confirmation): wording "Bạn không thuộc đối tượng của khảo sát này." for `notInAudience` and `notRespondent`. A `404` on the by-account read is shown as "needs the receipt code", which is also what a withdrawn or missing response gives (the backend does not tell them apart). ADR-018 D4 and D7 ("authorized, not built") are out of date; ADR-018 stays unchanged and the INDEX carries the correction note.
+- **Blockers/Decisions:** confirmed by user decision 2026-12-03: wording "Bạn không thuộc đối tượng của khảo sát này." for `notInAudience` and `notRespondent`. A `404` on the by-account read is shown as "needs the receipt code", which is also what a withdrawn or missing response gives (the backend does not tell them apart). ADR-018 D4 and D7 ("authorized, not built") are out of date; ADR-018 stays unchanged and the INDEX carries the correction note.
 - **Next:** the orchestrator's host e2e of E04-T03 and E04-T04, then archive the epic.

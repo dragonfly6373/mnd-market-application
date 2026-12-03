@@ -30,7 +30,7 @@
 - **References Consulted:** ADR-017 D8, the E05-T01 adapters and mock, `OrderList` and `OrdersPage` as the pattern.
 - **Changes:** `ui/components/Bookings.jsx` (+ test), filter-chip style in `_orders.scss`, two icons in `styles/icons.scss`; `BookingsPage.jsx` and `Bookings.test.jsx` in both apps; route `bookings` and the account-menu entry "Lịch đặt của tôi" in both apps; `SignInRequired` takes a title and description; `e2e/bookings.spec.js` in both apps.
 - **Verified:** gates as ticked above; MemAvailable 3.7 GiB. No browser here: **the orchestrator runs the host e2e gate** (rules applied: in-app navigation after sign-in, exact list names, expected-404 rule for the order detail's seller-rating and the closed store).
-- **Blockers/Decisions:** E05-T01 adapters already match the built E17-T12 (reasons) and E17-T13 (`title`, `storeId`) shapes: no change needed. `orderDisplayId` is deferred by the backend, so a row shows no order number and links to the order. ASSUMPTION (needs user confirmation): "Sắp tới" and "Đã qua" filter the loaded pages on the client (the backend filters by status only), so "Đã qua" may need "Xem thêm"; the page opens on "Sắp tới"; a row's quantity reads "n chỗ".
+- **Blockers/Decisions:** E05-T01 adapters already match the built E17-T12 (reasons) and E17-T13 (`title`, `storeId`) shapes: no change needed. `orderDisplayId` is deferred by the backend, so a row shows no order number and links to the order. confirmed by user decision 2026-12-03: "Sắp tới" and "Đã qua" filter the loaded pages on the client (the backend filters by status only), so "Đã qua" may need "Xem thêm"; the page opens on "Sắp tới"; a row's quantity reads "n chỗ".
 - **Next:** E05-T03.
 
 ### 2026-12-02 (Session, run 11)

@@ -20,7 +20,7 @@ A promotion-code field on the cart and checkout summary in both apps (apply, rep
 - [x] Completion `409 promotionUsageLimitReached`: the buyer stays on checkout, the code is forgotten, `POST …/recalculate` is sent, the summary shows no discount, the next order is placed (unit, page tests; e2e specs).
 - [x] The reward receipt shortcut queues the code in memory only; the reward copy says single-use (survey page tests, both apps).
 - [x] Mock of backend ADR-081 and ADR-079 (`MOCK_PROMOTION_CODES`, recalculate route, completion refusal) and e2e specs for both apps written (`npx playwright test --list`: buyer-web 100 (two projects), buyer-zalo-app 42).
-- [ ] Host e2e of the two new specs (host only).
+- [x] Host e2e of the two new specs: PASSED on host e2e at fa15ec1 (orchestrator 2026-12-03).
 - [x] Gates: `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2` (83 files, 852 tests), `yarn build`.
 - [x] No secrets; the code is not logged, stored, or put in a URL (page tests assert storage).
 
@@ -36,3 +36,8 @@ A promotion-code field on the cart and checkout summary in both apps (apply, rep
 - **Changes:** `shared-logic/promotions/*`, `carts.js` (`toTotals`, `totals.discount`), `checkout.js` (`PROMOTION_USAGE_LIMIT`, recalculate after it), `mocks/carts.mock.js` (codes, routes, recalc, completion), `ui/PromotionCode.jsx`, `_promotion.scss`, `Cart.jsx` (discount row), `RewardCode.jsx` (shortcut, single-use copy), Cart and Checkout pages of both apps, tests, e2e `promotion.spec.js` in both apps.
 - **Blockers/Decisions:** the code is forgotten on a full reload (ADR-021 D2, ASSUMPTION). No backend request needed. The mock drops a code's link when it stops applying (backend ADR-081 D5), so it does not return by itself.
 - **Next:** host gate (e2e of the two new specs).
+
+### 2026-12-03 (host gate, orchestrator; recorded in run 17)
+- **Verified:** PASSED on host e2e at fa15ec1 (orchestrator 2026-12-03), including `promotion.spec.js` of both apps. Host gate: `yarn lint` clean, vitest 852/852, build OK, e2e buyer-web 100/100, buyer-zalo-app 42/42. The first host run at 55cfa2f failed 3 tests (buyer-web `surveys.spec.js` rewarded survey in two projects, buyer-zalo-app one): axe `label-content-name-mismatch` on the reward button (visible "Dùng mã khi đặt hàng" was not part of its aria-label). Orchestrator fix fa15ec1: visible text "Dùng mã thưởng khi đặt hàng" (ADR-021 D6 updated).
+- **Lesson for new controls:** the visible text of a control must be a part of its accessible name (axe `label-content-name-mismatch`).
+- **Decision:** user decision 2026-12-03 B: survey reward codes stay single-use and are NOT bound to a customer in the MVP (first to use it wins). The copy says single-use and never calls the code personal.

@@ -6,10 +6,44 @@
 // `prepare` renews the hold, `complete` spends it; a hold that lapsed makes both `409 walletCreditUnavailable`: the buyer
 // applies the credit again (ADR-031 D6). The client sends only the amount, never a price (ADR-001 D5).
 import { useCallback, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApiClient } from '../api/storefront-api.js';
 import { CART_TOKEN_HEADER, cartKeys, toTotals } from '../carts/carts.js';
+import { createQueryKeys } from '../query/query-keys.js';
 import { SessionStatus, useSessionStore } from '../stores/session-store.js';
+
+export const walletKeys = createQueryKeys('wallet');
+
+/**
+ * `GET /me/wallet` (built, store-api E07-T31, backend ADR-089 D2; signed-in buyers only): `{ customerId, currencyCode,
+ * balance, regularBalance, bonusBalance, heldAmount, availableAmount }`, whole VND; `availableAmount` = balance minus live
+ * holds; a customer without a wallet reads zeros. → `{ balance, regular, bonus, held, available }`, or null when the
+ * currency is not VND or an amount is unreadable (phase 1 is VND). The balance is personal data: query cache only.
+ */
+export function toWallet(raw) {
+  if (!raw || typeof raw !== 'object' || (raw.currencyCode ?? 'VND') !== 'VND') return null;
+  const whole = (value) => (Number.isSafeInteger(Number(value)) && value !== null && value !== '' && Number(value) >= 0 ? Number(value) : null);
+  const available = whole(raw.availableAmount);
+  if (available === null) return null;
+  return { balance: whole(raw.balance) ?? available, regular: whole(raw.regularBalance), bonus: whole(raw.bonusBalance), held: whole(raw.heldAmount) ?? 0, available };
+}
+
+export async function fetchWallet(apiClient, { signal } = {}) {
+  const { data } = await apiClient.get('/me/wallet', { signal });
+  return toWallet(data);
+}
+
+/** The signed-in buyer's wallet (null while unknown). A failed read hides the balance; the control stays usable (ADR-031 D7). */
+export function useWalletBalance({ enabled = true } = {}) {
+  const apiClient = useApiClient();
+  const status = useSessionStore((state) => state.status);
+  return useQuery({
+    queryKey: [...walletKeys.all, 'me'],
+    queryFn: ({ signal }) => fetchWallet(apiClient, { signal }),
+    enabled: enabled && status === SessionStatus.SIGNED_IN,
+    retry: 1,
+  });
+}
 
 /** The refusals the backend names (`errors[0].reason`). */
 export const WalletReason = Object.freeze({
@@ -101,6 +135,7 @@ export function useWalletCredit(entry, cart) {
       try {
         const totals = await action();
         queryClient.setQueryData(cartKeys.detail(entry.cartId), (current) => (current ? { ...current, totals } : current));
+        queryClient.invalidateQueries({ queryKey: walletKeys.all }); // a hold changes the available balance
         return true;
       } catch (reason) {
         setError(walletErrorText(reason));

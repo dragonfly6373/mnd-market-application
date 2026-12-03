@@ -16,7 +16,7 @@
 | 08 | [Multi-Stall Cart, Chat and Notifications](completed/08-multi-stall-chat-notifications.md) | COMPLETE (archived 2026-12-04, autopilot run 22; user decision 2026-12-03 (decision 24), M1–M7): T01, T02, T04–T09 approved, T03 cancelled (M-A); host e2e of T08, T09 pending | F | ADR-025..028; Epic 07 |
 | 09 | [Order Returns](completed/09-order-returns.md) | COMPLETE (archived 2026-12-04, autopilot run 25); T01–T04 approved; host e2e PASSED at 779c793; wallet credit (backend E07-T04) **blocked**, not built | F | ADR-029; Epic 08; built store return routes (no MARKET-REQ) |
 | 10 | [Storefront Search](completed/10-storefront-search.md) | COMPLETE (archived 2026-12-04, autopilot run 26); T01–T03 approved; host e2e PASSED at 5436ef1 | ADR-030 | none |
-| 11 | [Wallet Credit](11-wallet-credit.md) | ACTIVE (autopilot run 27); T01–T04 | F | ADR-031; Epic 09; built credit routes; balance route and provider-free placement PROVISIONAL (store run 37) |
+| 11 | [Wallet Credit](11-wallet-credit.md) | ACTIVE (autopilot run 27); T01–T04 | F | ADR-031; Epic 09; built credit routes; balance route BUILT, provider-free placement PROVISIONAL (store run 37) |
 
 Plans: [buyer-feedback-booking-plan.md](../plans/buyer-feedback-booking-plan.md) (APPROVED autopilot 2026-12-02, Epics 03–05); [storefront-plan.md](../plans/storefront-plan.md); [stall-profile-plan.md](../plans/stall-profile-plan.md) (APPROVED 2026-11-25, Epic 02 E02-T16..T18). E02-T19's plan is in the [VietQR deep link summary](../specs/VIETQR_DEEPLINK_PROCESSING_SUMMARY.md).
 

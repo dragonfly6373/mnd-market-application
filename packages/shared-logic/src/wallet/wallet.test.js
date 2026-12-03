@@ -9,6 +9,8 @@ import {
   WalletReason,
   applyWalletCredit,
   checkWalletAmount,
+  fetchWallet,
+  toWallet,
   isFullyCovered,
   removeWalletCredit,
   suggestedCredit,
@@ -134,5 +136,29 @@ describe('a lapsed hold at checkout (ADR-031 D6)', () => {
     await applyWalletCredit(apiClient, entry, 30000);
     const result = await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'cod', creditTotal: 30000 });
     expect(result.ok).toBe(true);
+  });
+});
+
+describe('the balance read (backend ADR-089 D2, store-api E07-T31)', () => {
+  it('reads available (balance minus holds), regular and bonus, whole VND', async () => {
+    const { apiClient } = client();
+    const entry = await cartOf(apiClient);
+    expect(await fetchWallet(apiClient)).toEqual({ balance: 200000, regular: 150000, bonus: 50000, held: 0, available: 200000 });
+    await applyWalletCredit(apiClient, entry, 30000);
+    expect(await fetchWallet(apiClient)).toMatchObject({ balance: 200000, held: 30000, available: 170000 });
+  });
+
+  it('is refused without a session, and toWallet reads zeros, other currencies and junk', () => {
+    expect(toWallet({ currencyCode: 'VND', availableAmount: 0, balance: 0, heldAmount: 0 })).toMatchObject({ available: 0, held: 0 });
+    expect(toWallet({ currencyCode: 'USD', availableAmount: 5 })).toBeNull();
+    expect(toWallet({ currencyCode: 'VND', availableAmount: 'x' })).toBeNull();
+    expect(toWallet({ currencyCode: 'VND', availableAmount: -1 })).toBeNull();
+    expect(toWallet(null)).toBeNull();
+  });
+
+  it('answers 403 to a key without a signed-in buyer', async () => {
+    const { apiClient } = client();
+    const error = await refusal(apiClient.get('/me/wallet'));
+    expect(error?.status).toBe(403);
   });
 });

@@ -30,3 +30,6 @@ Deferred: an account-page wallet entry (D9); wallet top-up, history and withdraw
 
 ## 4. Authorized tasks
 [Epic 11](../tasks/11-wallet-credit.md): E11-T01 (credit on cart and checkout, a and d), E11-T02 (balance, b), E11-T03 (full-credit checkout, c), E11-T04 (stubbed e2e). Plan: [wallet-credit-plan.md](../plans/wallet-credit-plan.md). No new MARKET-REQ: the backend already holds this work (user decision Q10).
+
+## 5. Dated note (2026-12-03, run 27, E11-T02): the balance route is built
+Store-api `WalletController` (`GET /me/wallet`, E07-T31, backend ADR-089 D2) is built and read live: `{ customerId, currencyCode, balance, regularBalance, bonusBalance, heldAmount, availableAmount }`, whole VND, signed-in buyers only (a key without a person is `403`), a customer without a wallet reads zeros. §3 item 1 and D7 now read this shape (`availableAmount` is the "available"); the body of §3 item 1 is kept as written. §3 item 2 (provider-free placement) is still PROVISIONAL: backend ADR-089 D3..D6 were not filled when this was written.

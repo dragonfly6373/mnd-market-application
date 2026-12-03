@@ -155,6 +155,7 @@ describe('buyer-zalo-app checkout (E02-T09)', () => {
     const group = () => within(screen.getByRole('group', { name: 'Số dư ví' }));
     const field = await screen.findByRole('textbox', { name: 'Dùng số dư ví (đồng)' });
     expect(field.value).toBe('45000');
+    expect((await screen.findByTestId('wallet-balance')).textContent).toMatch(/200\.000/);
     await user.clear(field);
     await user.type(field, '20000');
     await user.click(group().getByRole('button', { name: 'Áp dụng' }));

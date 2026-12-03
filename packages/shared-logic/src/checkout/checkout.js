@@ -26,7 +26,7 @@ import { useApiClient } from '../api/storefront-api.js';
 import { BookingProblem, bookingKeys, bookingReasonProblem } from '../booking/booking.js';
 import { CART_TOKEN_HEADER, cartKeys, fetchCart, isStallNotOperating } from '../carts/carts.js';
 import { PromotionReason, recalculateCart } from '../promotions/promotions.js';
-import { WalletReason } from '../wallet/wallet.js';
+import { WalletReason, walletKeys } from '../wallet/wallet.js';
 import { useCartStore } from '../stores/cart-store.js';
 
 export const PaymentMethod = Object.freeze({ COD: 'cod', VIETQR: 'vietqr_direct' });
@@ -224,6 +224,7 @@ export function useCheckout({ stallId, entry }) {
       try {
         const result = await placeOrder(apiClient, { stallId, entry, details, providerId, creditTotal });
         await queryClient.invalidateQueries({ queryKey: cartKeys.detail(entry.cartId) });
+        queryClient.invalidateQueries({ queryKey: walletKeys.all }); // holds and the spend change the available balance
         if (!result.ok) {
           setOutcome(result);
           // A slot that is gone changes what is open: the next picker reads the availability again (ADR-017 D9, D11).

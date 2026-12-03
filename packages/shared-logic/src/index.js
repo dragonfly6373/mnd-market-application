@@ -99,6 +99,10 @@ export {
   applyWalletCredit,
   removeWalletCredit,
   useWalletCredit,
+  useWalletBalance,
+  fetchWallet,
+  toWallet,
+  walletKeys,
 } from './wallet/wallet.js';
 export {
   PaymentMethod,

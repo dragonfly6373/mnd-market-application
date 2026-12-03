@@ -198,6 +198,7 @@ describe('buyer-web checkout (ADR-006)', () => {
     const { calls, unmount } = renderAt('/checkout', { mock });
     const field = await screen.findByRole('textbox', { name: 'Dùng số dư ví (đồng)' });
     expect(field.value).toBe('45000'); // the suggestion: the payable total (one dish), below the 200.000 balance
+    expect((await screen.findByTestId('wallet-balance')).textContent).toMatch(/200\.000/);
     await user.clear(field);
     await user.type(field, '20000');
     await user.click(within(screen.getByRole('group', { name: 'Số dư ví' })).getByRole('button', { name: 'Áp dụng' }));
@@ -230,5 +231,20 @@ describe('buyer-web checkout (ADR-006)', () => {
     await user.click(screen.getByRole('button', { name: 'Đặt hàng' }));
     expect(await screen.findByText(/Hãy áp dụng lại số dư rồi đặt hàng/)).toBeTruthy();
     expect(useCartStore.getState().entryFor('stl_mock_lunch')).not.toBeNull();
+  });
+
+  it('wallet balance (ADR-031 D4, D7): the suggestion is capped by a small balance, and a failed read hides the balance but keeps the control', async () => {
+    const user = userEvent.setup();
+    const mock = createStorefrontMockFetch({ now: () => clock, walletBalance: 12000 });
+    signedIn();
+    await addLunchDish(user, mock);
+    const view = renderAt('/checkout', { mock });
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Dùng số dư ví (đồng)' }).value).toBe('12000'));
+    expect((await screen.findByTestId('wallet-balance')).textContent).toMatch(/12\.000/);
+    view.unmount();
+
+    renderAt('/checkout', { mock, intercept: (url) => (url.pathname.endsWith('/me/wallet') ? new Response(JSON.stringify({ data: null, meta: null, errors: [{ code: 'INTERNAL', message: 'x' }] }), { status: 500, headers: { 'Content-Type': 'application/json' } }) : null) });
+    expect((await screen.findByRole('textbox', { name: 'Dùng số dư ví (đồng)' })).value).toBe('45000');
+    await waitFor(() => expect(screen.queryByTestId('wallet-balance')).toBeNull());
   });
 });

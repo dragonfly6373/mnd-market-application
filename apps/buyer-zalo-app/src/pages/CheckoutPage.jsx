@@ -17,6 +17,7 @@ import {
   useCart,
   useCheckout,
   usePromotionCode,
+  useWalletBalance,
   useWalletCredit,
   suggestedCredit,
   useStall,
@@ -64,6 +65,9 @@ function Checkout({ cart, entry, stall, payment }) {
   const { submit, pending, outcome } = useCheckout({ stallId: stall.id, entry });
   const promotion = usePromotionCode(entry, cart);
   const wallet = useWalletCredit(entry, cart);
+  const balance = useWalletBalance({ enabled: wallet.available }).data ?? null;
+  // The hold of this cart is already out of the available amount, so it counts as spendable here (ADR-031 D4).
+  const spendable = balance ? balance.available + wallet.credit : null;
   const [clientErrors, setClientErrors] = useState({});
   // A booking cart is prepaid only (ADR-017 D6): if the backend still refuses cash, it leaves the choices.
   const refusedCash = outcome?.problem === CheckoutProblem.BOOKING_PREPAID_ONLY;
@@ -100,7 +104,7 @@ function Checkout({ cart, entry, stall, payment }) {
         <Link to="/cart">Sửa giỏ hàng</Link>
       </div>
       <PromotionCode code={promotion.code} state={promotion.state} reason={promotion.reason} pending={promotion.pending} error={promotion.error} onApply={promotion.apply} onRemove={promotion.remove} initialValue={promotion.prefill ?? ''} />
-      {wallet.available && <WalletCredit credit={wallet.credit} suggested={suggestedCredit(cart.totals)} pending={wallet.pending} error={wallet.error} onApply={wallet.apply} onRemove={wallet.remove} />}
+      {wallet.available && <WalletCredit credit={wallet.credit} suggested={suggestedCredit(cart.totals, spendable)} balance={balance?.available ?? null} pending={wallet.pending} error={wallet.error} onApply={wallet.apply} onRemove={wallet.remove} />}
       <CheckoutForm
         stall={stall}
         paymentMethods={paymentMethods}

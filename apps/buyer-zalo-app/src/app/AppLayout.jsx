@@ -3,7 +3,7 @@
 // the bottom navigation. The shell re-reads the selected cluster once per start, so one the backend no longer
 // returns is cleared (E02-T01); it claims guest carts at sign-in (ADR-005 D5) and keeps the session alive
 // (ADR-012 D4).
-import { SessionStatus, forgetZaloDevice, signInPath, useCart, useGuestCartClaim, useOrderCacheReset, useSelectedClusterCheck, useSessionStore, useZaloSessionRenewal } from '@mnd-market/shared-logic';
+import { SessionStatus, forgetZaloDevice, signInPath, useAllCarts, useGuestCartClaim, useOrderCacheReset, useSelectedClusterCheck, useSessionStore, useZaloSessionRenewal } from '@mnd-market/shared-logic';
 import { Icon } from '@mnd-market/ui';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { useZalo } from './zalo.js';
@@ -13,9 +13,9 @@ export const NAV_ITEMS = [
   { to: '/cart', label: 'Giỏ hàng', icon: 'cart-outline', cart: true },
 ];
 
-/** The current cart's item count on the cart item (ADR-005 D8). The link reads "Giỏ hàng 2 món": the visible number is part of its name. */
+/** The item count over every stall's cart on the cart item (ADR-005 D8). The link reads "Giỏ hàng 2 món": the visible number is part of its name. */
 function useCartCount() {
-  return useCart().data?.lineCount ?? 0;
+  return useAllCarts().count;
 }
 
 function CartCount({ count }) {

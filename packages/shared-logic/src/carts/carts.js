@@ -1,4 +1,4 @@
-// Per-stall carts (ADR-001 D5, D6; ADR-005; Storefront SAD §4 J4, §6).
+// Per-stall carts, kept side by side (ADR-001 D5; ADR-025 D4; ADR-005; Storefront SAD §4 J4, §6).
 // Built backend routes (Cart SAD; backend E07-T05): `POST /carts/guest`, `POST /carts`, `GET /carts/current`,
 // `POST|PATCH|DELETE /carts/{cartId}/line-items[/{lineItemId}]`, `POST /carts/{cartId}/claim`. Guest requests
 // carry `X-Cart-Token`; customer requests the buyer's session (sent by the API client).
@@ -10,14 +10,13 @@
 // Built (backend ADR-069, E07-T24, our R21): a refusal carries an additive `reason` on its error entry. A stall
 // that is not taking orders refuses a line add or a quantity increase with `409` `stallNotOperating`.
 import { useCallback, useEffect, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ErrorKind } from '@mnd-market/api-client';
 import { useApiClient } from '../api/storefront-api.js';
 import { toLineBooking } from '../booking/booking.js';
 import { createQueryKeys } from '../query/query-keys.js';
-import { needsStallSwitchConfirmation, useCartStore } from '../stores/cart-store.js';
+import { useCartStore } from '../stores/cart-store.js';
 import { SessionStatus, useSessionStore } from '../stores/session-store.js';
-import { fetchStall, stallKeys } from '../stalls/stalls.js';
 import { variantOption } from '../utils/format.js';
 
 export const cartKeys = createQueryKeys('cart');
@@ -245,12 +244,37 @@ export function useCart(stallId) {
 }
 
 /**
- * Adding from a stall page, with the stall-switch dialog (ADR-001 D6, ADR-005 D6). `confirmSwitch` gets
- * `{ currentStallName, targetStallName }` and resolves true for "Start a new cart".
- * @returns {{ add: (args: { stall, cluster, variantId }) => Promise<{ ok: boolean, kept?: boolean, error?: unknown }>,
+ * Every cart this client holds, one per stall, each read from the backend (ADR-025 D4, D5). A cart the backend no
+ * longer gives this client, or a completed one, is forgotten. `count` is the sum of quantities over all carts
+ * (the header badge); the client never adds prices across stalls.
+ * @returns {{ carts: Array<{ stallId: string, entry: object, data: object|null, isPending: boolean, error: unknown, refetch: Function }>, count: number }}
+ */
+export function useAllCarts() {
+  const apiClient = useApiClient();
+  const cartsByStall = useCartStore((state) => state.cartsByStall);
+  const stallIds = Object.keys(cartsByStall);
+  const results = useQueries({
+    queries: stallIds.map((stallId) => {
+      const entry = cartsByStall[stallId];
+      return { queryKey: cartKeys.detail(entry.cartId), queryFn: ({ signal }) => fetchCart(apiClient, entry, { signal }) };
+    }),
+  });
+  const carts = stallIds.map((stallId, index) => ({ stallId, entry: cartsByStall[stallId], ...results[index] }));
+  const lostKey = carts.map((c) => (lostCart(c.error) || c.data?.completed ? c.stallId : '')).join('|');
+  useEffect(() => {
+    for (const id of lostKey.split('|').filter(Boolean)) useCartStore.getState().forgetCart(id);
+  }, [lostKey]);
+  const count = carts.reduce((sum, c) => sum + (c.data?.lineCount ?? 0), 0);
+  return { carts, count };
+}
+
+/**
+ * Adding from a stall page. Another stall's cart is kept as it is (ADR-025 D4, M-A): the stall's own cart is opened
+ * or reused and becomes the current one.
+ * @returns {{ add: (args: { stall, cluster, variantId }) => Promise<{ ok: boolean, error?: unknown }>,
  *   pendingVariantId: string|null, error: unknown, clearError: () => void }}
  */
-export function useAddToCart({ confirmSwitch }) {
+export function useAddToCart() {
   const apiClient = useApiClient();
   const queryClient = useQueryClient();
   const [pendingVariantId, setPending] = useState(null);
@@ -261,21 +285,6 @@ export function useAddToCart({ confirmSwitch }) {
       setError(null);
       setPending(variantId);
       try {
-        const { currentStallId } = useCartStore.getState();
-        const currentEntry = currentStallId && currentStallId !== stall.id ? useCartStore.getState().entryFor(currentStallId) : null;
-        if (currentEntry) {
-          const current = await queryClient
-            .fetchQuery({ queryKey: cartKeys.detail(currentEntry.cartId), queryFn: ({ signal }) => fetchCart(apiClient, currentEntry, { signal }) })
-            .catch(() => null);
-          if (needsStallSwitchConfirmation({ currentStallId, targetStallId: stall.id, currentLineCount: current?.lineCount ?? 0 })) {
-            const other = await queryClient
-              .fetchQuery({ queryKey: stallKeys.detail(currentStallId), queryFn: ({ signal }) => fetchStall(apiClient, currentStallId, { signal }) })
-              .catch(() => null);
-            const replace = await confirmSwitch({ currentStallName: other?.name ?? '', targetStallName: stall.name });
-            if (!replace) return { ok: false, kept: true };
-            useCartStore.getState().startNewCart(stall.id);
-          }
-        }
         const entry = await addToStallCart(apiClient, { stall, cluster, variantId, quantity, slotId });
         await refreshCart(queryClient, entry.cartId);
         return { ok: true };
@@ -286,7 +295,7 @@ export function useAddToCart({ confirmSwitch }) {
         setPending(null);
       }
     },
-    [apiClient, queryClient, confirmSwitch],
+    [apiClient, queryClient],
   );
 
   return { add, pendingVariantId, error, clearError: () => setError(null) };

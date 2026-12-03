@@ -1,4 +1,4 @@
-// Which backend cart belongs to which stall (ADR-001 D5, D6; ADR-005 D1, D2; Storefront SAD §5.1, §6). The
+// Which backend cart belongs to which stall (ADR-001 D5; several stalls at once, ADR-025 D4; ADR-005 D1, D2; Storefront SAD §5.1, §6). The
 // backend owns cart lines, prices, and totals; this store keeps each stall's cart ID and, for a guest cart,
 // the guest token the backend returned once (sent as `X-Cart-Token`). Persisted as version 2; the token is
 // the one credential kept in storage (ADR-005 D2), and it is forgotten when the cart is claimed, replaced,
@@ -14,14 +14,6 @@ const isId = (value) => typeof value === 'string' && value.trim() !== '';
 
 function requireId(value, label) {
   if (!isId(value)) throw new TypeError(`${label} must be a non-empty string`);
-}
-
-/**
- * True when adding an item from `targetStallId` must first ask the buyer (ADR-001 D6): the current
- * cart belongs to another stall and still has lines. `currentLineCount` comes from the backend cart.
- */
-export function needsStallSwitchConfirmation({ currentStallId, targetStallId, currentLineCount }) {
-  return isId(currentStallId) && currentStallId !== targetStallId && Number(currentLineCount) > 0;
 }
 
 function sanitize(persisted) {
@@ -66,15 +58,10 @@ export const useCartStore = create(
         set({ cartsByStall: { ...get().cartsByStall, [stallId]: { cartId, guestToken: null } } });
       },
 
-      /**
-       * "Start a new cart" in the stall-switch dialog: forgets the current stall's cart (token included) and
-       * makes `stallId` current. Its own earlier cart, if any, is reused.
-       */
-      startNewCart(stallId) {
-        requireId(stallId, 'stallId');
-        const { cartsByStall, currentStallId } = get();
-        const next = currentStallId && currentStallId !== stallId ? without(cartsByStall, currentStallId) : cartsByStall;
-        set({ cartsByStall: next, currentStallId: stallId });
+      /** Makes a stall with a cart current, e.g. the card whose "Đặt hàng" was pressed (ADR-025 D4). */
+      selectStall(stallId) {
+        if (!get().cartsByStall[stallId]) return;
+        set({ currentStallId: stallId });
       },
 
       /** Forgets a stall's cart, e.g. after checkout or when the backend refuses or no longer knows it. */

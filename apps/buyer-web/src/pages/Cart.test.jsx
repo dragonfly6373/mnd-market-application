@@ -78,7 +78,7 @@ describe('buyer-web cart (ADR-005)', () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
-  it('asks before switching stalls: Keep and Escape change nothing; Start a new cart forgets the old one (ADR-001 D6)', async () => {
+  it('keeps the first stall\'s cart when a product of another stall is added: no dialog, one card per stall, header count is the sum (ADR-025 D4)', async () => {
     const user = userEvent.setup();
     const at = '2026-11-23T10:15:00+07:00';
     const mock = createStorefrontMockFetch();
@@ -90,21 +90,36 @@ describe('buyer-web cart (ADR-005)', () => {
 
     renderAt('/stalls/stl_mock_lunch', { at, mock });
     await user.click(await screen.findByRole('button', { name: 'Thêm Phở bò tái vào giỏ' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Giỏ hàng đang có món của Bếp Cô Ba' });
-    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Giữ giỏ hàng hiện tại' }));
-    await user.click(within(dialog).getByRole('button', { name: 'Giữ giỏ hàng hiện tại' }));
-    await user.click(screen.getByRole('button', { name: 'Thêm Phở bò tái vào giỏ' }));
-    await screen.findByRole('dialog');
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(useCartStore.getState()).toMatchObject({ currentStallId: 'stl_mock_morning', cartsByStall: { stl_mock_morning: morning } });
-    expect(useCartStore.getState().entryFor('stl_mock_lunch')).toBeNull();
-
-    await user.click(screen.getByRole('button', { name: 'Thêm Phở bò tái vào giỏ' }));
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Tạo giỏ hàng mới' }));
     expect(await screen.findByText(/Đã thêm Phở bò tái vào giỏ/)).toBeTruthy();
-    expect(useCartStore.getState().entryFor('stl_mock_morning')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(useCartStore.getState().entryFor('stl_mock_morning')).toEqual(morning);
     expect(useCartStore.getState()).toMatchObject({ currentStallId: 'stl_mock_lunch' });
+    expect(Object.keys(useCartStore.getState().cartsByStall).sort()).toEqual(['stl_mock_lunch', 'stl_mock_morning']);
+    expect(await screen.findByRole('link', { name: /^Giỏ hàng\s?2\s?món$/ })).toBeTruthy();
+  });
+
+  it('lists one card per stall with its own lines, subtotal and checkout button; a card\'s button makes its stall current', async () => {
+    const user = userEvent.setup();
+    const mock = createStorefrontMockFetch();
+    const { unmount } = renderAt('/stalls/stl_mock_morning', { at: '2026-11-23T10:15:00+07:00', mock });
+    await user.click(await screen.findByRole('button', { name: 'Thêm Xôi gà xé vào giỏ' }));
+    await screen.findByRole('link', { name: /^Giỏ hàng\s?1\s?món$/ });
+    unmount();
+    const lunch = renderAt('/stalls/stl_mock_lunch', { at: '2026-11-23T10:15:00+07:00', mock });
+    await user.click(await screen.findByRole('button', { name: 'Thêm Phở bò tái vào giỏ' }));
+    await screen.findByText(/Đã thêm Phở bò tái vào giỏ/);
+    await user.click(screen.getByRole('link', { name: 'Xem giỏ hàng' }));
+
+    const lunchCard = await screen.findByRole('region', { name: 'Cơm Nhà Lan' });
+    const morningCard = await screen.findByRole('region', { name: 'Bếp Cô Ba' });
+    expect(within(lunchCard).getByText('Phở bò tái')).toBeTruthy();
+    expect(within(morningCard).getByText('Xôi gà xé')).toBeTruthy();
+    await waitFor(() => expect(within(morningCard).getByText('Tạm tính')).toBeTruthy());
+    expect(within(lunchCard).getAllByRole('link', { name: 'Đặt hàng' })).toHaveLength(1);
+    expect(within(morningCard).getAllByRole('link', { name: 'Đặt hàng' })).toHaveLength(1);
+    await user.click(within(morningCard).getByRole('link', { name: 'Đặt hàng' }));
+    expect(useCartStore.getState().currentStallId).toBe('stl_mock_morning');
+    expect(lunch.router.state.location.pathname).toBe('/checkout');
   });
 
   it('disables adding while the stall is not operating, and shows the cart’s refusal', async () => {

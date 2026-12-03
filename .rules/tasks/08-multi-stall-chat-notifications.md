@@ -9,7 +9,7 @@
 ## Tasks
 
 - [x] E08-T01: a booking push opens the bookings list. [brief](completed/E08-T01-booking-push-opens-bookings.md)
-- [ ] E08-T02: "Giỏ của tôi" lists the carts of every stall, one card and one checkout button each; the header count is the sum (M1 = M-A, ADR-025 D4, D5). [brief](backlog/E08-T02-multi-stall-cart-list.md)
+- [x] E08-T02: the cart page lists the carts of every stall, one card and one checkout button each; the header count is the sum (M1 = M-A, ADR-025 D4, D5). [brief](completed/E08-T02-multi-stall-cart-list.md)
 - [x] ~~E08-T03: one checkout action for several stalls~~ **cancelled** (M1 = M-A, no batch checkout; R38 not needed).
 - [ ] E08-T05: notification inbox in both apps and the promotions opt-in (M6, M7; ADR-025 D7; R40). [brief](backlog/E08-T05-notification-inbox.md)
 - [ ] E08-T04: chat on the order detail (M2–M5; ADR-025 D6; R39). [brief](backlog/E08-T04-order-chat.md)

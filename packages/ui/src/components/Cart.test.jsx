@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { axeViolations } from '../testing/a11y.js';
-import { AddToCart, CartView, cartErrorCopy, stallSwitchConfirmOptions } from './Cart.jsx';
+import { AddToCart, CartView, cartErrorCopy } from './Cart.jsx';
 
 const NBSP = ' ';
 const listing = (variants) => ({ id: 'p1', title: 'Cơm tấm', imageUrl: null, price: 45000, stallId: 's1', stallName: 'Lan', operatingNow: true, fulfillmentModes: [], variants });
@@ -104,16 +104,6 @@ describe('CartView (ADR-005 D3, D7)', () => {
     rerender(<CartView cart={{ ...CART, totals: { ...CART.totals, complete: false, incompleteReasons: ['fulfillment_missing'] } }} onQuantity={() => {}} onRemove={() => {}} />);
     expect(screen.queryByText('Tổng tiền sẽ được cập nhật trước khi đặt hàng.')).toBeNull();
     expect(cartErrorCopy(offline).title).toBe('Không có kết nối mạng');
-  });
-
-  it('words the stall-switch dialog with both stalls, Keep as the safe action (ADR-001 D6)', () => {
-    expect(stallSwitchConfirmOptions({ currentStallName: 'Bếp Cô Ba', targetStallName: 'Cơm Nhà Lan' })).toEqual({
-      title: 'Giỏ hàng đang có món của Bếp Cô Ba',
-      description: 'Mỗi giỏ hàng chỉ gồm món của một gian hàng. Tạo giỏ hàng mới cho Cơm Nhà Lan sẽ bỏ giỏ hàng hiện tại.',
-      cancelLabel: 'Giữ giỏ hàng hiện tại',
-      confirmLabel: 'Tạo giỏ hàng mới',
-      destructive: true,
-    });
   });
 });
 

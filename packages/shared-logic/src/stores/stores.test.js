@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { initSharedLogic } from '../index.js';
 import { setStorageBackend } from '../storage.js';
-import { CART_STORAGE_KEY, needsStallSwitchConfirmation, useCartStore } from './cart-store.js';
+import { CART_STORAGE_KEY, useCartStore } from './cart-store.js';
 import { CLUSTER_STORAGE_KEY, CLUSTER_STORAGE_VERSION, useClusterStore } from './cluster-store.js';
 import { SessionStatus, getAccessToken, useSessionStore } from './session-store.js';
 
@@ -67,12 +67,14 @@ describe('useCartStore', () => {
     expect(useCartStore.getState().cartIdFor('stl_x')).toBeNull();
   });
 
-  it('startNewCart drops the current stall pointer and keeps the target stall pointer', () => {
+  it('selectStall makes a stall with a cart current and keeps every cart (ADR-025 D4)', () => {
     const cart = useCartStore.getState();
     cart.setCart('stl_b', 'cart_2');
     cart.setCart('stl_a', 'cart_1');
-    useCartStore.getState().startNewCart('stl_b');
-    expect(useCartStore.getState()).toMatchObject({ cartsByStall: { stl_b: { cartId: 'cart_2', guestToken: null } }, currentStallId: 'stl_b' });
+    useCartStore.getState().selectStall('stl_b');
+    expect(useCartStore.getState()).toMatchObject({ cartsByStall: { stl_a: { cartId: 'cart_1' }, stl_b: { cartId: 'cart_2' } }, currentStallId: 'stl_b' });
+    useCartStore.getState().selectStall('stl_none');
+    expect(useCartStore.getState().currentStallId).toBe('stl_b');
   });
 
   it('forgetCart removes the pointer and clears the current stall when it was current', () => {
@@ -81,7 +83,7 @@ describe('useCartStore', () => {
     expect(useCartStore.getState()).toMatchObject({ cartsByStall: {}, currentStallId: null });
   });
 
-  it('keeps a guest cart token with its cart, drops it after a claim, and forgets it with "start a new cart" (ADR-005 D2)', () => {
+  it('keeps a guest cart token with its cart, and drops it after a claim (ADR-005 D2)', () => {
     const cart = useCartStore.getState();
     cart.setCart('stl_a', 'cart_g', 'tok_guest_a');
     expect(useCartStore.getState().entryFor('stl_a')).toEqual({ cartId: 'cart_g', guestToken: 'tok_guest_a' });
@@ -89,26 +91,12 @@ describe('useCartStore', () => {
     expect(useCartStore.getState().entryFor('stl_a')).toEqual({ cartId: 'cart_merged', guestToken: null });
     useCartStore.getState().markClaimed('stl_none', 'cart_x');
     expect(useCartStore.getState().entryFor('stl_none')).toBeNull();
-    useCartStore.getState().setCart('stl_a', 'cart_g2', 'tok_guest_a2');
-    useCartStore.getState().startNewCart('stl_b');
-    expect(useCartStore.getState()).toMatchObject({ cartsByStall: {}, currentStallId: 'stl_b' });
     expect(() => useCartStore.getState().setCart('stl_a', 'cart_1', '')).toThrow(TypeError);
   });
 
   it('rejects empty IDs', () => {
     expect(() => useCartStore.getState().setCart('', 'cart_1')).toThrow(TypeError);
     expect(() => useCartStore.getState().setCart('stl_a', null)).toThrow(TypeError);
-  });
-});
-
-describe('needsStallSwitchConfirmation (ADR-001 D6)', () => {
-  it.each([
-    [{ currentStallId: 'stl_a', targetStallId: 'stl_b', currentLineCount: 2 }, true],
-    [{ currentStallId: 'stl_a', targetStallId: 'stl_b', currentLineCount: 0 }, false],
-    [{ currentStallId: 'stl_a', targetStallId: 'stl_a', currentLineCount: 2 }, false],
-    [{ currentStallId: null, targetStallId: 'stl_b', currentLineCount: 2 }, false],
-  ])('%o → %s', (input, expected) => {
-    expect(needsStallSwitchConfirmation(input)).toBe(expected);
   });
 });
 

@@ -9,7 +9,7 @@ export { resolveStorefrontConfig, resolveSignInConfig, isPublishableKey, ConfigP
 export { completeSignIn, loadCustomer, safeReturnPath, signInPath, SignInProblem } from './auth/sign-in.js';
 export { ZALO_DEVICE_KEY, ZALO_RENEW_AFTER_MS, forgetZaloDevice, renewZaloSession, signInWithZalo, useZaloSessionRenewal } from './auth/zalo-sign-in.js';
 export { IdentityLinkProblem, completeIdentityLink, requestIdentityLink, signInAfterLink } from './auth/identity-link.js';
-export { useCartStore, needsStallSwitchConfirmation } from './stores/cart-store.js';
+export { useCartStore } from './stores/cart-store.js';
 export { useSessionStore, SessionStatus, getAccessToken } from './stores/session-store.js';
 export { createQueryClient, shouldRetryQuery, MAX_QUERY_RETRIES } from './query/query-client.js';
 export { createQueryKeys } from './query/query-keys.js';
@@ -59,6 +59,7 @@ export {
   removeLine,
   claimGuestCarts,
   useCart,
+  useAllCarts,
   useAddToCart,
   useCartLineActions,
   useGuestCartClaim,

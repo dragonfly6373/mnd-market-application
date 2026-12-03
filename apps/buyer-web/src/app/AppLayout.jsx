@@ -4,7 +4,7 @@
 // cluster once per start, so one the backend no longer returns is cleared. The account entry (E02-T05,
 // ADR-004 D8) signs in or out and, signed in, opens "Đơn hàng của tôi" (E02-T10); it never shows the buyer's
 // name, email, or phone. Every order query is dropped when the session changes (useOrderCacheReset).
-import { SessionStatus, signInPath, useCart, useClusterStore, useGuestCartClaim, useOrderCacheReset, useSelectedClusterCheck, useSessionStore } from '@mnd-market/shared-logic';
+import { SessionStatus, signInPath, useAllCarts, useClusterStore, useGuestCartClaim, useOrderCacheReset, useSelectedClusterCheck, useSessionStore } from '@mnd-market/shared-logic';
 import { Icon } from '@mnd-market/ui';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
@@ -13,9 +13,9 @@ export const NAV_ITEMS = [
   { to: '/cart', label: 'Giỏ hàng', icon: 'cart-outline', cart: true },
 ];
 
-/** The current cart's item count on the cart item (ADR-005 D8). The link reads "Giỏ hàng 2 món": the visible number is part of its name. */
+/** The item count over every stall's cart on the cart item (ADR-005 D8). The link reads "Giỏ hàng 2 món": the visible number is part of its name. */
 function useCartCount() {
-  return useCart().data?.lineCount ?? 0;
+  return useAllCarts().count;
 }
 
 function CartCount({ count }) {

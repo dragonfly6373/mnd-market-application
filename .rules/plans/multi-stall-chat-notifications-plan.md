@@ -18,7 +18,7 @@
 ## 3. Work Breakdown Structure
 ### Current Phase: F (Option 7)
 - [x] E08-T01: booking push opens the bookings list ([ADR-025](../adr/025-multi-stall-chat-notifications.md) D1)
-- [ ] E08-T02: "Giỏ của tôi", the carts of every stall listed together (D4, D5)
+- [x] E08-T02: the carts of every stall listed together on the cart page (D4, D5)
 - [x] E08-T03: cancelled (M1 = M-A)
 - [ ] E08-T05: notification inbox and promotions opt-in (D7)
 - [ ] E08-T04: chat on the order detail (D6)

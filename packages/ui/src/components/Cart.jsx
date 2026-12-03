@@ -1,21 +1,10 @@
-// Cart building blocks (Storefront SAD §4 J4, §6; ADR-001 D5, D6; ADR-005). Presentational: the apps own the
+// Cart building blocks (Storefront SAD §4 J4, §6; ADR-001 D5; ADR-025 D4; ADR-005). Presentational: the apps own the
 // queries and mutations (shared-logic useCart, useAddToCart, useCartLineActions) and pass values and
 // callbacks in. Every amount comes from the latest backend read; nothing here adds prices up.
 import { MARKET_TIME_ZONE, bookingProblemText, bookingReasonProblem, formatVnd, isHoldLapsed, isStallNotOperating } from '@mnd-market/shared-logic';
 import { useId, useState } from 'react';
 import { Icon } from './Icon.jsx';
 import { EmptyState, ErrorState, LoadingState, errorCopy } from './states.jsx';
-
-/** The ADR-001 D6 dialog, for useConfirm(): Keep (the safe, focused action) or start a new cart. */
-export function stallSwitchConfirmOptions({ currentStallName, targetStallName }) {
-  return {
-    title: currentStallName ? `Giỏ hàng đang có món của ${currentStallName}` : 'Giỏ hàng đang có món của gian hàng khác',
-    description: `Mỗi giỏ hàng chỉ gồm món của một gian hàng. Tạo giỏ hàng mới cho ${targetStallName} sẽ bỏ giỏ hàng hiện tại.`,
-    cancelLabel: 'Giữ giỏ hàng hiện tại',
-    confirmLabel: 'Tạo giỏ hàng mới',
-    destructive: true,
-  };
-}
 
 /** Cart refusals by reason first (backend E07-T19, E17-T12; our R21, R32), then by error kind. */
 export function cartErrorCopy(error) {

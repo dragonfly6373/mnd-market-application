@@ -61,6 +61,7 @@ Plans: [buyer-feedback-booking-plan.md](../plans/buyer-feedback-booking-plan.md)
 | R38 | `MARKET-REQ-2026-12-03-multi-stall-checkout.md` (under `/contracts/backend-requests/`) | E08-T03 only: needed only if the user chooses M-B or M-C; **nothing is requested for M-A** | **Not needed** (user decision 2026-12-03 (decision 24), M1 = M-A); closed |
 | R39 | `MARKET-REQ-2026-12-03-buyer-seller-chat.md` | E08-T04: a conversation and message module (none exists; backend ADR-047 §3) | Approved by decision 24 (M2–M5); backend ADR-084 being built (store-api run 29); provisional mock until committed |
 | R40 | `MARKET-REQ-2026-12-03-notification-inbox-and-events.md` | E08-T05: a list of sent buyer messages and the event catalog | Approved by decision 24 (M6, M7); backend ADR-085 being built (store-api run 29); provisional mock until committed |
+| R41 | `MARKET-REQ-2026-12-03-open-carts-list.md` (written under `/contracts/backend-requests/`) | E08-T02: `GET /me/carts` lists a signed-in buyer's open carts across stalls (restores carts after a storage reset); small read, no schema change | Sent 2026-12-03, no outcome; the client does not call it until built (nothing visible depends on it) |
 
 Check each outcome in the backend `adr/INDEX.md` at session start when a dependent task is next. The R1–R5 outcomes are adopted by [ADR-003](../adr/003-backend-storefront-contracts.md) (approved 2026-11-23); each Epic 02 task then names its backend tasks.
 

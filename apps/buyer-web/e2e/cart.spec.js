@@ -24,7 +24,7 @@ test.afterEach(async ({}, testInfo) => {
   expect(testInfo.consoleErrors).toEqual([]);
 });
 
-test('add, switch stalls through the dialog, keep the guest cart across a reload, and change it on the cart page', async ({ page }, testInfo) => {
+test('add from two stalls (one cart each, no dialog), keep the guest carts across a reload, and change it on the cart page', async ({ page }, testInfo) => {
   await page.goto('/stalls/stl_mock_morning');
   await page.getByRole('button', { name: 'Thêm Xôi gà xé vào giỏ' }).click();
   await expect(page.getByRole('link', { name: 'Giỏ hàng 1 món' })).toBeVisible();
@@ -34,26 +34,24 @@ test('add, switch stalls through the dialog, keep the guest cart across a reload
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   expect(await axeViolations(page)).toEqual([]);
 
-  // Another stall: Keep changes nothing (ADR-001 D6).
+  // Another stall: no dialog, the first cart stays, the header counts both (ADR-025 D4).
   await page.goto('/stalls/stl_mock_lunch');
   await page.getByRole('button', { name: 'Thêm Phở bò tái vào giỏ' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Giỏ hàng đang có món của Bếp Cô Ba' });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Giữ giỏ hàng hiện tại' })).toBeFocused();
+  await expect(page.getByRole('link', { name: 'Giỏ hàng 3 món' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await axeViolations(page)).toEqual([]);
-  await page.screenshot({ path: testInfo.outputPath('stall-switch.png') });
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
-  await expect(page.getByRole('link', { name: 'Giỏ hàng 2 món' })).toBeVisible();
 
   // The guest cart (ID and token) survives a reload: the cart page reads it from the backend.
   await page.goto('/cart');
-  await expect(page.getByRole('list', { name: 'Món trong giỏ' }).getByRole('listitem')).toHaveCount(2);
+  const morningCard = page.getByRole('region', { name: 'Bếp Cô Ba' });
+  await expect(page.getByRole('region', { name: 'Cơm Nhà Lan' })).toBeVisible();
+  await expect(morningCard.getByRole('list', { name: 'Món trong giỏ' }).getByRole('listitem')).toHaveCount(2);
   await page.reload();
-  await expect(page.getByRole('list', { name: 'Món trong giỏ' }).getByRole('listitem')).toHaveCount(2);
-  await expect(page.locator('.cart-totals__row--total dd')).toHaveText(`55.000${NBSP}₫`);
-  await page.getByRole('button', { name: 'Tăng số lượng Xôi gà xé' }).click();
-  await expect(page.locator('.cart-totals__row--total dd')).toHaveText(`85.000${NBSP}₫`);
+  await expect(morningCard.getByRole('list', { name: 'Món trong giỏ' }).getByRole('listitem')).toHaveCount(2);
+  await expect(morningCard.locator('.cart-totals__row--total dd')).toHaveText(`55.000${NBSP}₫`);
+  await morningCard.getByRole('button', { name: 'Tăng số lượng Xôi gà xé' }).click();
+  await expect(morningCard.locator('.cart-totals__row--total dd')).toHaveText(`85.000${NBSP}₫`);
+  await expect(page.getByRole('link', { name: 'Giỏ hàng 4 món' })).toBeVisible();
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   expect(await axeViolations(page)).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('cart.png'), fullPage: true });
@@ -66,11 +64,4 @@ test('add, switch stalls through the dialog, keep the guest cart across a reload
   const token = state.cartsByStall.stl_mock_morning.guestToken;
   expect(token).toMatch(/^tok_mock_/);
   expect(testInfo.api.some((c) => c.path.includes(token))).toBe(false);
-
-  // Start a new cart: the old one is forgotten, token included.
-  await page.goto('/stalls/stl_mock_lunch');
-  await page.getByRole('button', { name: 'Thêm Phở bò tái vào giỏ' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Tạo giỏ hàng mới' }).click();
-  await expect(page.getByRole('link', { name: 'Giỏ hàng 1 món' })).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('mnd-market.cart'))).not.toContain(token);
 });

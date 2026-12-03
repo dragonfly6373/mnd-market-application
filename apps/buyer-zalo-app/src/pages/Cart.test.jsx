@@ -97,3 +97,29 @@ describe('buyer-zalo-app cart with a held slot (E05-T03)', () => {
     expect(after.data.items).toHaveLength(0);
   });
 });
+
+// E08-T02 (ADR-025 D4, user decision 2026-12-03 (decision 24), M1 = M-A): one card per stall, own checkout, summed header count.
+describe('buyer-zalo-app carts of several stalls (E08-T02)', () => {
+  it('lists a card per stall, counts both in the header, and a card\'s checkout makes its stall current', async () => {
+    useSessionStore.setState(useSessionStore.getInitialState(), true);
+    const mock = createStorefrontMockFetch();
+    const seed = createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl: mock });
+    const cluster = { salesChannelId: 'sc_mock_ehome3', regionId: 'reg_mock_vn' };
+    const dessert = await openCart(seed, { stall: { id: 'stl_mock_dessert', storeId: 'st_mock_dessert' }, cluster });
+    await seed.post(`/carts/${dessert.cartId}/line-items`, { variantId: 'var_mock_25_1', quantity: 2 }, { headers: { 'X-Cart-Token': dessert.guestToken } });
+    const evening = await openCart(seed, { stall: { id: 'stl_mock_evening', storeId: 'st_mock_evening' }, cluster });
+    await seed.post(`/carts/${evening.cartId}/line-items`, { variantId: 'var_mock_12_1', quantity: 1 }, { headers: { 'X-Cart-Token': evening.guestToken } });
+    const user = userEvent.setup();
+    const router = createMemoryRouter(routes, { initialEntries: ['/zapps/42/cart'], basename: '/zapps/42' });
+    render(<App router={router} queryClient={createQueryClient({ queries: { retryDelay: 0 } })} apiClient={createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl: mock })} />);
+
+    const dessertCard = await screen.findByRole('region', { name: 'Chè Cô Tư' });
+    const eveningCard = await screen.findByRole('region', { name: 'Ăn Vặt Bé Na' });
+    await waitFor(() => expect(within(dessertCard).getByText('Tạm tính')).toBeTruthy());
+    await waitFor(() => expect(within(eveningCard).getByText('Tạm tính')).toBeTruthy());
+    expect(await screen.findByRole('link', { name: /^Giỏ hàng\s?3\s?món$/ })).toBeTruthy();
+    await user.click(within(eveningCard).getByRole('link', { name: 'Đặt hàng' }));
+    expect(useCartStore.getState().currentStallId).toBe('stl_mock_evening');
+    expect(router.state.location.pathname).toBe('/zapps/42/checkout');
+  });
+});

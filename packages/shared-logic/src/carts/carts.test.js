@@ -165,6 +165,9 @@ const SAD_14_EXAMPLE = {
     totalsComplete: false, incompleteReasons: ['fulfillment_missing'] },
   paymentMethods: ['cod', 'vietqr_direct'],
   fulfillment: null,
+  promotionCode: null,
+  promotionCodeApplied: false,
+  promotionCodeReason: null,
 };
 // Cart SAD §14 (ADR-056 D2): the keys of a read's line.
 const SAD_14_ITEM_KEYS = ['booking', 'currencyCode', 'id', 'productId', 'productTitle', 'quantity', 'subtotal', 'thumbnail', 'title', 'unitPrice', 'variantId', 'variantTitle'];
@@ -182,7 +185,17 @@ describe('the built cart read (Cart SAD §14, backend E07-T21)', () => {
       hasBooking: false,
       lineCount: 2,
       totals: { subtotal: 90000, discount: 0, total: 90000, complete: false, incompleteReasons: ['fulfillment_missing'] },
+      promotion: null,
     });
+  });
+
+  it('reads the stored promotion code, its state and its reason (backend ADR-081 D6, E07-T30)', () => {
+    const read = (extra) => toCart({ ...SAD_14_EXAMPLE, ...extra }).promotion;
+    expect(read({ promotionCode: 'THANKS10', promotionCodeApplied: true, promotionCodeReason: null })).toEqual({ code: 'THANKS10', applied: true, reason: null });
+    expect(read({ promotionCode: 'THANKS10', promotionCodeApplied: false, promotionCodeReason: 'promotionUsageLimitReached' })).toEqual({ code: 'THANKS10', applied: false, reason: 'promotionUsageLimitReached' });
+    expect(read({ promotionCode: 'X', promotionCodeApplied: false })).toEqual({ code: 'X', applied: false, reason: null });
+    expect(read({})).toBeNull();
+    expect(read({ promotionCode: '  ', promotionCodeApplied: true })).toBeNull();
   });
 
   it('keeps a line whose whole quantity arrives as a decimal string, and drops a fractional one', () => {

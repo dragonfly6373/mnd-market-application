@@ -39,7 +39,7 @@ const quantity = (value) => (whole(value) > 0 ? whole(value) : null);
 
 /**
  * One cart read (Cart SAD §14) → `{ id, storeId, customerId, completed, items, lineCount, totals, paymentMethods,
- * fulfillment }`, or null. `items[]` is `{ id, productId, variantId, title, variantTitle, imageUrl, quantity,
+ * fulfillment, promotion }`, or null. `items[]` is `{ id, productId, variantId, title, variantTitle, imageUrl, quantity,
  * unitPrice }`; `totals` is `{ subtotal, discount, total, complete, incompleteReasons }` (toTotals). Amounts in another currency are left
  * out (phase 1 is VND). `paymentMethods` lists the known provider IDs checkout accepts, in the backend's order
  * (empty for a completed cart, or when none is offered). PROVISIONAL (backend ADR-058 D5): `fulfillment` is
@@ -85,7 +85,21 @@ export function toCart(raw) {
     hasBooking: items.some((i) => i.booking !== null),
     lineCount: items.reduce((sum, i) => sum + i.quantity, 0),
     totals: toTotals(raw.totals, raw.currencyCode),
+    promotion: toCartPromotion(raw),
   };
+}
+
+/**
+ * The code stored on the cart (backend ADR-081 D6, E07-T30): `promotionCode` (or null), `promotionCodeApplied` (it gave a
+ * discount in the last recalculation) and `promotionCodeReason` (null when applied; else a refusal reason name).
+ * → `{ code, applied, reason }`, or null when the cart holds no code (also for a backend that does not send the fields yet).
+ * A code that stops applying stays here with its reason until the buyer removes it.
+ */
+export function toCartPromotion(raw) {
+  const code = text(raw?.promotionCode);
+  if (!code) return null;
+  const applied = raw.promotionCodeApplied === true;
+  return { code, applied, reason: applied ? null : text(raw.promotionCodeReason) || null };
 }
 
 /**

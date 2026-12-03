@@ -37,3 +37,20 @@
 1. The Vietnamese wording of the six refusals, the "no longer applies" state, the checkout completion notice, and the single-use hint ("Mã dùng một lần sẽ hết hiệu lực sau khi bạn đặt hàng.").
 2. The control is shown on both the cart page and the checkout summary (not checkout only).
 3. The code is forgotten on a full page reload (D2).
+
+---
+
+## 5. Amendment 2026-12-03 (run 17): the cart read carries the code (E04-T08)
+
+Backend ADR-081 D6 (E07-T30, backend store run 22 at `6524080c`, additive) adds `promotionCode`, `promotionCodeApplied` and `promotionCodeReason` to the cart read (`CartDetailResponse`, also the claim answer; addendum of `MARKET-NOTICE-2026-12-03-cart-promotion-codes.md`). Quoted from the backend DTO: "`promotionCode` is the manual code on the cart (or null); `promotionCodeApplied` says whether it gave a discount in the last recalculation; when it did not, `promotionCodeReason` is the refusal reason in the apply route's vocabulary". ADR-081 D6: "a code that stops applying stays on the cart (shown with its reason) until the buyer removes it" (backend ASSUMPTION). The `PUT`/`DELETE` answers are unchanged.
+
+**Supersedes in part (this ADR's own text, which was a `PROPOSED`-time autopilot choice):**
+
+| Was | Now |
+|---|---|
+| D2 (code kept per cart ID in memory) | The applied code, "Bỏ mã" and the dropped state come from the read (`toCart().promotion = { code, applied, reason }`), so they survive a full reload and the web sign-in redirect. `usePromotionStore` keeps only the survey reward `prefill`. The `PUT`/`DELETE` answers still write the totals and the code into the cached cart at once (D3 stays). |
+| D4 (dropped detected from "kept code, no discount"; "Kiểm tra lại" re-sends the `PUT`) | `dropped` is `promotion.applied === false`; the reason is `promotion.reason` shown with the existing Vietnamese refusal copy (`promotionReasonText`), under "Mã giảm giá không còn áp dụng cho giỏ hàng này." **"Kiểm tra lại" is removed:** the read already gives the reason, and the backend re-checks the code at every cart change, so a second request adds nothing (the buyer can still type a code again or "Bỏ mã"). A stored code without a known reason shows only the dropped line. |
+| D7 (spent code forgotten at completion) | The spent code stays on the cart with `promotionUsageLimitReached` (backend D6); the client still asks `POST …/recalculate` and re-reads, and the field shows the reason "Mã này đã được dùng hết lượt." |
+| §3 first two bullets, §4 item 3 ("code forgotten on reload") | No longer true. A code from an automatic promotion alone is not shown as a code (the read has `promotionCode: null`). |
+
+§4 items 1 and 2 stay ASSUMPTIONS (needs user confirmation). New ASSUMPTION (needs user confirmation): a code that stops applying stays visible with its reason until the buyer removes it (follows the backend's own ASSUMPTION).

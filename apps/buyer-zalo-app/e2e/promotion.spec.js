@@ -4,7 +4,7 @@ import { axeViolations, horizontalOverflow, serveMockApi } from './checks.js';
 import { APP_ID, ORIGIN, serveMiniApp } from './zalo-host.js';
 
 // Promotion code on the cart and checkout in the Mini App (E04-T07, ADR-021) on the build with the zmp-sdk stand-in, 12:30. /api is the mock of backend
-// ADR-081 (`PUT|DELETE /carts/{id}/promotion-code`, refusal reasons, a code dropped at recalculation) and ADR-079 (a code taken
+// ADR-081 (`PUT|DELETE /carts/{id}/promotion-code`, refusal reasons, a code kept with its reason when it stops applying) and ADR-079 (a code taken
 // first refuses completion with 409 `promotionUsageLimitReached`); the Zalo sign-in stays in the app, as in checkout.spec.js.
 // Every intentional 4xx is a refusal of this feature: 400 (unknown code), 409 (refused codes, a spent code) and 403 (the
 // guest's first checkout, `signInRequired`).
@@ -70,14 +70,22 @@ test('cart: apply, refusals in Vietnamese, a code that stops applying, check aga
   await expect(page.getByText(/Mã giảm giá không còn áp dụng cho giỏ hàng này/)).toBeVisible();
   await expect(page.getByText('Giảm giá', { exact: true })).toHaveCount(0);
   await expect(totalRow(page, 'Tổng cộng')).toContainText('45.000');
-  await page.getByRole('button', { name: 'Kiểm tra lại' }).click();
-  await expect(page.getByRole('alert')).toHaveText('Mã này không áp dụng cho giỏ hàng hiện tại.');
+  // The cart read carries the stored code and why it does not apply (backend ADR-081 D6): no "Kiểm tra lại", and a reload keeps it.
+  await expect(page.getByText('Mã này không áp dụng cho giỏ hàng hiện tại.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Kiểm tra lại' })).toHaveCount(0);
   expect(await axeViolations(page)).toEqual([]);
+  await page.reload();
+  await expect(page.getByText(/Mã giảm giá không còn áp dụng cho giỏ hàng này/)).toBeVisible();
+  await expect(page.getByText('Mã này không áp dụng cho giỏ hàng hiện tại.')).toBeVisible();
+  await expect(page.locator('.promotion-code__status code')).toHaveText('GIAM10');
 
-  // Back to two portions, check again: it applies, then another code replaces it, then it is removed.
+  // Back to two portions: the backend checks the code again and it applies; a reload keeps it; another code replaces it; then it is removed.
   await page.getByRole('button', { name: 'Tăng số lượng Cơm gà xối mỡ' }).click();
   await expect(totalRow(page, 'Tổng cộng')).toContainText('90.000');
-  await page.getByRole('button', { name: 'Kiểm tra lại' }).click();
+  await expect(totalRow(page, 'Giảm giá')).toContainText('9.000');
+  await page.reload();
+  await expect(page.getByText(/Đã áp dụng mã/)).toBeVisible();
+  await expect(page.locator('.promotion-code__status code')).toHaveText('GIAM10');
   await expect(totalRow(page, 'Giảm giá')).toContainText('9.000');
   await applyCode(page, 'THUONG-MOCK-0001');
   await expect(page.locator('.promotion-code__status code')).toHaveText('THUONG-MOCK-0001');
@@ -115,6 +123,7 @@ test('checkout: a code taken first refuses completion, the cart stays open witho
   await expect(page).toHaveURL(`${BASE}/checkout?payment=cod`);
   await expect(page.getByText(/Giảm giá -/)).toHaveCount(0);
   await expect(page.getByText(/Đã áp dụng mã/)).toHaveCount(0);
+  await expect(page.getByText('Mã này đã được dùng hết lượt.')).toBeVisible();
   await expect(page.getByText(/Tổng cộng/)).toContainText('45.000');
   expect(testInfo.api.some((c) => c.method === 'POST' && c.path.endsWith('/recalculate'))).toBe(true);
   expect(await axeViolations(page)).toEqual([]);

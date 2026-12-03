@@ -94,7 +94,7 @@ function Checkout({ cart, entry, stall, payment }) {
         </p>
         <Link to="/cart">Sửa giỏ hàng</Link>
       </div>
-      <PromotionCode code={promotion.code} state={promotion.state} pending={promotion.pending} error={promotion.error} onApply={promotion.apply} onRemove={promotion.remove} onRecheck={promotion.recheck} initialValue={promotion.prefill ?? ''} />
+      <PromotionCode code={promotion.code} state={promotion.state} reason={promotion.reason} pending={promotion.pending} error={promotion.error} onApply={promotion.apply} onRemove={promotion.remove} initialValue={promotion.prefill ?? ''} />
       <CheckoutForm
         stall={stall}
         paymentMethods={paymentMethods}

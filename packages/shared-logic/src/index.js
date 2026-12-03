@@ -73,6 +73,7 @@ export {
   checkPromotionCode,
   promotionErrorText,
   promotionState,
+  promotionReasonText,
   applyPromotionCode,
   removePromotionCode,
   recalculateCart,

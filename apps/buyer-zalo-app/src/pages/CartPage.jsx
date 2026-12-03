@@ -45,7 +45,7 @@ function CartLines({ cart }) {
         pendingLineId={actions.pendingLineId}
         actionError={actions.error}
       />
-      {cart.data?.items.length > 0 && !cart.error && <PromotionCode code={promotion.code} state={promotion.state} pending={promotion.pending} error={promotion.error} onApply={promotion.apply} onRemove={promotion.remove} onRecheck={promotion.recheck} initialValue={promotion.prefill ?? ''} />}
+      {cart.data?.items.length > 0 && !cart.error && <PromotionCode code={promotion.code} state={promotion.state} reason={promotion.reason} pending={promotion.pending} error={promotion.error} onApply={promotion.apply} onRemove={promotion.remove} initialValue={promotion.prefill ?? ''} />}
       {cart.data?.items.length > 0 && !cart.error && (
         <Link to="/checkout" className="button button--primary cart-page__checkout">
           Đặt hàng

@@ -74,17 +74,24 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
     return cart;
   };
   const header = (c) => ({ id: c.id, customerId: c.customerId, storeId: c.storeId, regionId: c.regionId, salesChannelId: c.salesChannelId, currencyCode: 'VND', email: null, locale: 'vi', completedAt: c.completedAt });
+  /** Why the cart's code gives no discount now (the backend's refusal reason), or null while it applies. */
+  const promoReason = (c, subtotal) => {
+    const def = c.promo ? MOCK_PROMOTION_CODES[c.promo] : null;
+    if (!def) return null;
+    if (def.refusal) return def.refusal;
+    if (spent.has(c.promo)) return 'promotionUsageLimitReached';
+    return subtotal < def.minimum ? 'promotionNotApplicable' : null;
+  };
   /** The discount of the cart's code now: 0 once it no longer applies (the backend checks it at every recalculation). */
   const promoDiscount = (c, subtotal) => {
     const def = c.promo ? MOCK_PROMOTION_CODES[c.promo] : null;
-    if (!def || def.refusal || spent.has(c.promo) || subtotal < def.minimum) return 0;
-    return Math.floor((subtotal * def.percent) / 100);
+    return def && !promoReason(c, subtotal) ? Math.floor((subtotal * def.percent) / 100) : 0;
   };
   const totals = (c) => {
     const subtotal = c.lines.reduce((sum, l) => sum + l.quantity * variantOf(l.variantId).amount, 0);
     const discount = promoDiscount(c, subtotal);
-    // Backend ADR-081 D5: a code that stops giving a discount loses its link at the recalculation, and does not come back by itself.
-    if (c.promo && discount === 0) c.promo = null;
+    // Backend ADR-081 D6 (E07-T30): a code that stops applying stays on the cart with its reason until the buyer removes it.
+    c.promoReason = promoReason(c, subtotal);
     // ADR-058 D4: a stall cart's totals are complete once its fulfillment is set (no carrier quote needed).
     const incompleteReasons = c.lines.length === 0 ? ['empty_cart'] : c.fulfillment ? [] : ['fulfillment_missing'];
     return { cartId: c.id, currencyCode: 'VND', currencyPrecision: 0, merchandiseSubtotal: subtotal, merchandiseDiscount: discount, merchandiseTax: 0, shippingSubtotal: 0, shippingDiscount: 0, shippingTax: 0, creditTotal: 0, total: subtotal - discount, totalsComplete: incompleteReasons.length === 0, incompleteReasons };
@@ -103,7 +110,7 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
   };
   // Backend ADR-077 (E07-T26): a cart with a booking line does not offer cash, whatever else it holds.
   const offered = (c) => (c.lines.some((l) => l.slot) ? paymentMethods.filter((id) => id !== 'cod') : paymentMethods);
-  const detail = (c) => ({ ...header(c), items: c.lines.map(item), totals: totals(c), paymentMethods: c.completedAt ? [] : offered(c), fulfillment: c.fulfillment });
+  const detail = (c) => ({ ...header(c), items: c.lines.map(item), totals: totals(c), paymentMethods: c.completedAt ? [] : offered(c), fulfillment: c.fulfillment, promotionCode: c.promo, promotionCodeApplied: c.promo !== null && c.promoReason === null, promotionCodeReason: c.promo ? c.promoReason : null });
   const iso = (ms) => new Date(ms).toISOString().replace('.000Z', 'Z');
   /**
    * Booking rules at checkout (ADR-017 D6, D9; backend E17-T12 reasons): a started slot is closed (`slotClosed`) and a

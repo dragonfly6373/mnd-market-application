@@ -5,10 +5,11 @@
 // Refusals carry `reason` (cart and earlier code stay unchanged): `400 promotionCodeNotFound`; `409`
 // `promotionUsageLimitReached`, `promotionNotActive`, `promotionBudgetReached`, `promotionNotApplicable`,
 // `betterDiscountApplied`; `400` without a reason for a blank or over-long (> 64) code.
-// Backend limits designed around: the cart read does NOT return the stored code, so the client keeps it from the `PUT`
-// answer, per cart ID, in memory only (never persisted, logged or put in a URL; ADR-020 D4); the backend checks the code at
-// every recalculation and may silently drop its discount, so a kept code whose read shows no discount is "dropped" and
-// "Kiểm tra lại" sends the `PUT` again to get the reason. A reward code is single-use but not bound to a customer.
+// The cart read carries the stored code (backend ADR-081 D6, E07-T30; ADR-021 note 2026-12-03): `promotionCode`,
+// `promotionCodeApplied`, `promotionCodeReason` (toCartPromotion), so the applied code, "Bỏ mã" and the "no longer applies"
+// state with its reason come from the read and survive a reload. The `PUT`/`DELETE` answers only give immediate totals.
+// A code that stops applying stays on the cart with its reason until the buyer removes it (backend ASSUMPTION).
+// A reward code is single-use but not bound to a customer (user decision 2026-12-03).
 import { useCallback, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { create } from 'zustand';
@@ -64,16 +65,11 @@ export function promotionErrorText(error) {
   return reason ? REASON_COPY[reason] : GENERIC_COPY;
 }
 
-/** The codes kept per cart ID, in memory only (the cart read does not return the stored code). */
+/** A code the buyer chose to use at checkout (the survey reward shortcut, ADR-021 D6): pre-fills the field, memory only. */
 export const usePromotionStore = create((set) => ({
-  codeByCart: {},
-  /** A code the buyer chose to use at checkout (the survey reward shortcut, ADR-021 D6): pre-fills the field, memory only. */
   prefill: null,
   setPrefill: (code) => set({ prefill: typeof code === 'string' && code.trim() ? code.trim() : null }),
-  keep: (cartId, code) => set((state) => ({ codeByCart: { ...state.codeByCart, [cartId]: code } })),
-  forget: (cartId) =>
-    set((state) => ({ codeByCart: Object.fromEntries(Object.entries(state.codeByCart).filter(([id]) => id !== cartId)) })),
-  reset: () => set({ codeByCart: {}, prefill: null }),
+  reset: () => set({ prefill: null }),
 }));
 
 const headersFor = (entry) => (entry.guestToken ? { [CART_TOKEN_HEADER]: entry.guestToken } : undefined);
@@ -101,51 +97,55 @@ export async function recalculateCart(apiClient, entry) {
 export const queuePromotionCode = (code) => usePromotionStore.getState().setPrefill(code);
 
 /**
- * The state of the code for the cart read `cart`: `none` (no code), `applied` (kept, and the read shows a discount) or
- * `dropped` (kept, but the read shows none: the backend stopped applying it).
+ * The state of the code on the cart read `cart` (`cart.promotion`): `none` (no code), `applied` (the read says it gave a
+ * discount) or `dropped` (stored but not applied: the backend keeps it with its reason until the buyer removes it).
  */
-export function promotionState(code, cart) {
-  if (!code) return 'none';
-  return cart && cart.totals.discount > 0 ? 'applied' : 'dropped';
+export function promotionState(cart) {
+  const promotion = cart?.promotion ?? null;
+  if (!promotion) return 'none';
+  return promotion.applied ? 'applied' : 'dropped';
+}
+
+/** The buyer text of a stored code's refusal reason; null without a known reason (the control then shows only the dropped line). */
+export function promotionReasonText(reason) {
+  return typeof reason === 'string' && Object.hasOwn(REASON_COPY, reason) ? REASON_COPY[reason] : null;
 }
 
 /**
- * The promotion-code control's logic for one stall cart. After every answer the cart read in the query cache takes the
- * answer's totals, so the discount line and the total change without waiting for a re-read.
+ * The promotion-code control's logic for one stall cart. The code, its state and its reason come from the cart read
+ * (`cart.promotion`); after a `PUT` or `DELETE` the cart in the query cache takes the answer's totals and code, so the
+ * discount line and the total change without waiting for a re-read.
  * @param {{ cartId: string, guestToken: string|null }} entry
  * @param {object|null} cart the latest cart read (toCart)
- * @returns {{ code: string|null, prefill: string|null, state: 'none'|'applied'|'dropped', pending: boolean, error: string|null,
- *   apply: (value: string) => Promise<boolean>, remove: () => Promise<boolean>, recheck: () => Promise<boolean> }}
+ * @returns {{ code: string|null, prefill: string|null, state: 'none'|'applied'|'dropped', reason: string|null, pending: boolean,
+ *   error: string|null, apply: (value: string) => Promise<boolean>, remove: () => Promise<boolean> }}
  */
 export function usePromotionCode(entry, cart) {
   const apiClient = useApiClient();
   const queryClient = useQueryClient();
-  const code = usePromotionStore((state) => state.codeByCart[entry.cartId] ?? null);
   const prefill = usePromotionStore((state) => state.prefill);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(null);
 
-  const writeTotals = useCallback(
-    (totals) => queryClient.setQueryData(cartKeys.detail(entry.cartId), (current) => (current ? { ...current, totals } : current)),
+  const writeAnswer = useCallback(
+    (totals, promotion) =>
+      queryClient.setQueryData(cartKeys.detail(entry.cartId), (current) => (current ? { ...current, totals, promotion } : current)),
     [queryClient, entry.cartId],
   );
 
-  const run = useCallback(
-    async (action) => {
-      setError(null);
-      setPending(true);
-      try {
-        await action();
-        return true;
-      } catch (reason) {
-        setError(promotionErrorText(reason));
-        return false;
-      } finally {
-        setPending(false);
-      }
-    },
-    [],
-  );
+  const run = useCallback(async (action) => {
+    setError(null);
+    setPending(true);
+    try {
+      await action();
+      return true;
+    } catch (reason) {
+      setError(promotionErrorText(reason));
+      return false;
+    } finally {
+      setPending(false);
+    }
+  }, []);
 
   const apply = useCallback(
     (value) => {
@@ -156,29 +156,30 @@ export function usePromotionCode(entry, cart) {
       }
       return run(async () => {
         const answer = await applyPromotionCode(apiClient, entry, checked.code);
-        if (answer.applied) {
-          usePromotionStore.getState().keep(entry.cartId, answer.code);
-          usePromotionStore.getState().setPrefill(null);
-        }
-        else usePromotionStore.getState().forget(entry.cartId);
-        writeTotals(answer.totals);
+        usePromotionStore.getState().setPrefill(null);
+        writeAnswer(answer.totals, { code: answer.code, applied: answer.applied, reason: null });
       });
     },
-    [apiClient, entry, run, writeTotals],
+    [apiClient, entry, run, writeAnswer],
   );
 
   const remove = useCallback(
     () =>
       run(async () => {
         const answer = await removePromotionCode(apiClient, entry);
-        usePromotionStore.getState().forget(entry.cartId);
-        writeTotals(answer.totals);
+        writeAnswer(answer.totals, null);
       }),
-    [apiClient, entry, run, writeTotals],
+    [apiClient, entry, run, writeAnswer],
   );
 
-  /** "Kiểm tra lại": sends the kept code again, to get the reason it no longer applies (or to apply it again). */
-  const recheck = useCallback(() => (code ? apply(code) : Promise.resolve(false)), [apply, code]);
-
-  return { code, prefill, state: promotionState(code, cart), pending, error, apply, remove, recheck };
+  return {
+    code: cart?.promotion?.code ?? null,
+    prefill,
+    state: promotionState(cart),
+    reason: promotionReasonText(cart?.promotion?.reason),
+    pending,
+    error,
+    apply,
+    remove,
+  };
 }

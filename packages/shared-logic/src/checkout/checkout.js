@@ -24,7 +24,7 @@ import { ErrorKind } from '@mnd-market/api-client';
 import { useApiClient } from '../api/storefront-api.js';
 import { BookingProblem, bookingKeys, bookingReasonProblem } from '../booking/booking.js';
 import { CART_TOKEN_HEADER, cartKeys, fetchCart, isStallNotOperating } from '../carts/carts.js';
-import { PromotionReason, recalculateCart, usePromotionStore } from '../promotions/promotions.js';
+import { PromotionReason, recalculateCart } from '../promotions/promotions.js';
 import { useCartStore } from '../stores/cart-store.js';
 
 export const PaymentMethod = Object.freeze({ COD: 'cod', VIETQR: 'vietqr_direct' });
@@ -145,9 +145,8 @@ export async function placeOrder(apiClient, { stallId, entry, details, providerI
   } catch (error) {
     const result = toCheckoutProblem(error);
     if (result.problem === CheckoutProblem.PROMOTION_USAGE_LIMIT) {
-      // The code is spent: forget it, and have the backend check the cart again so the next read shows the totals
+      // The code is spent: have the backend check the cart again so the next read shows the totals and the code's reason
       // without the discount (the refusal leaves the cart open). A failed re-check is left to the next read.
-      usePromotionStore.getState().forget(entry.cartId);
       await recalculateCart(apiClient, entry).catch(() => null);
     }
     return { ok: false, ...result };

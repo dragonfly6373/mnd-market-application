@@ -13,6 +13,7 @@ import {
   checkPromotionCode,
   promotionErrorText,
   promotionState,
+  promotionReasonText,
   removePromotionCode,
   usePromotionStore,
 } from './promotions.js';
@@ -58,10 +59,10 @@ describe('applying and removing a code (backend ADR-081 D1)', () => {
     expect(answer).toEqual({ code: 'GIAM10', applied: true, totals: expect.objectContaining({ subtotal: 90000, discount: 9000, total: 81000 }) });
     expect(calls().at(-1)).toBe('PUT /api/carts/cart_mock_1/promotion-code');
     expect(headers(calls().length - 1).get('X-Cart-Token')).toBe(entry.guestToken);
-    // The cart read does not return the stored code, only the discount.
+    // The cart read carries the stored code (backend ADR-081 D6).
     const read = await fetchCart(apiClient, entry);
     expect(read.totals).toMatchObject({ discount: 9000, total: 81000 });
-    expect(JSON.stringify(read)).not.toContain('GIAM10');
+    expect(read.promotion).toEqual({ code: 'GIAM10', applied: true, reason: null });
   });
 
   it('replaces the earlier code, and removing it brings the totals back', async () => {
@@ -124,17 +125,19 @@ describe('a code that stops applying (backend: re-checked at every recalculation
     const { apiClient } = client();
     const entry = await guestCart(apiClient);
     await applyPromotionCode(apiClient, entry, 'GIAM10');
-    usePromotionStore.getState().keep(entry.cartId, 'GIAM10');
-    const code = usePromotionStore.getState().codeByCart[entry.cartId];
-    expect(promotionState(code, await fetchCart(apiClient, entry))).toBe('applied');
+    expect(promotionState(await fetchCart(apiClient, entry))).toBe('applied');
     const [line] = (await fetchCart(apiClient, entry)).items;
     await setLineQuantity(apiClient, entry, line.id, 1);
     const read = await fetchCart(apiClient, entry);
     expect(read.totals).toMatchObject({ discount: 0, total: 45000 });
-    expect(promotionState(code, read)).toBe('dropped');
-    expect(promotionState(null, read)).toBe('none');
-    const error = await refusal(applyPromotionCode(apiClient, entry, code));
-    expect(promotionErrorText(error)).toContain('không áp dụng cho giỏ hàng');
+    // The code stays on the cart with its reason (backend ADR-081 D6), until it is removed.
+    expect(read.promotion).toEqual({ code: 'GIAM10', applied: false, reason: PromotionReason.NOT_APPLICABLE });
+    expect(promotionState(read)).toBe('dropped');
+    expect(promotionReasonText(read.promotion.reason)).toContain('không áp dụng cho giỏ hàng');
+    await removePromotionCode(apiClient, entry);
+    const removed = await fetchCart(apiClient, entry);
+    expect(removed.promotion).toBeNull();
+    expect(promotionState(removed)).toBe('none');
   });
 });
 
@@ -143,14 +146,12 @@ describe('counting at checkout (backend ADR-079)', () => {
     const { apiClient, calls } = client();
     const entry = await signedInCart(apiClient);
     await applyPromotionCode(apiClient, entry, 'DUALUOT');
-    usePromotionStore.getState().keep(entry.cartId, 'DUALUOT');
     expect((await fetchCart(apiClient, entry)).totals.discount).toBe(9000);
     const result = await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'cod' });
     expect(result).toMatchObject({ ok: false, problem: CheckoutProblem.PROMOTION_USAGE_LIMIT });
     expect(calls().at(-1)).toBe('POST /api/carts/cart_mock_1/recalculate');
     // The cart stays open and is still ours; the spent code is forgotten.
     expect(useCartStore.getState().entryFor(LUNCH_STALL.id)).toEqual(entry);
-    expect(usePromotionStore.getState().codeByCart[entry.cartId]).toBeUndefined();
     expect((await fetchCart(apiClient, entry)).totals).toMatchObject({ discount: 0, total: 90000 });
     // Placing the order again without the discount works.
     expect(await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'cod' })).toMatchObject({ ok: true });

@@ -117,28 +117,37 @@ describe('buyer-web promotion code on the cart (ADR-021)', () => {
     expect(screen.getByText('GIAM10', { selector: 'code' })).toBeTruthy();
   });
 
-  it('shows "no longer applies" when a change drops the discount, and "Kiểm tra lại" gives the reason', async () => {
+  it('shows "no longer applies" with the reason from the cart read, adds the code back by itself when the cart applies again, and keeps the code over a reload', async () => {
     const user = userEvent.setup();
     const mock = createStorefrontMockFetch({ now: () => LUNCH });
     await addDish(user, mock, 2);
-    renderAt('/cart', { mock });
+    const first = renderAt('/cart', { mock });
     await screen.findByText('Tổng cộng');
     await typeCode(user, 'GIAM10');
     await screen.findByText(/Đã áp dụng mã/);
 
     await user.click(screen.getByRole('button', { name: 'Giảm số lượng Cơm gà xối mỡ' }));
     expect(await screen.findByText(/Mã giảm giá không còn áp dụng cho giỏ hàng này/)).toBeTruthy();
+    // The reason comes from the read: no second request, no "Kiểm tra lại".
+    expect(screen.getByText('Mã này không áp dụng cho giỏ hàng hiện tại.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Kiểm tra lại' })).toBeNull();
     expect(screen.queryByText('Giảm giá')).toBeNull();
     expect(screen.getByText('Tổng cộng').nextSibling.textContent).toMatch(/^45\.000/);
 
-    await user.click(screen.getByRole('button', { name: 'Kiểm tra lại' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Mã này không áp dụng cho giỏ hàng hiện tại.');
-    // Adding back brings it again with another check.
+    // A full reload (a new query cache) still shows the stored code, its state and its reason.
+    first.unmount();
+    renderAt('/cart', { mock });
+    expect(await screen.findByText(/Mã giảm giá không còn áp dụng cho giỏ hàng này/)).toBeTruthy();
+    expect(screen.getByText('Mã này không áp dụng cho giỏ hàng hiện tại.')).toBeTruthy();
+
+    // The backend checks the code again at every change: adding back applies it again.
     await user.click(screen.getByRole('button', { name: 'Tăng số lượng Cơm gà xối mỡ' }));
-    await waitFor(() => expect(screen.getByText('Tổng cộng').nextSibling.textContent).toMatch(/^90\.000/));
-    await user.click(await screen.findByRole('button', { name: 'Kiểm tra lại' }));
     await waitFor(() => expect(screen.getByText('Giảm giá').nextSibling.textContent).toMatch(/^-9\.000/));
-    expect(screen.queryByRole('button', { name: 'Kiểm tra lại' })).toBeNull();
+    expect(await screen.findByText(/Đã áp dụng mã/)).toBeTruthy();
+
+    // "Bỏ mã" removes it for good, also after a reload.
+    await user.click(screen.getByRole('button', { name: 'Bỏ mã' }));
+    await waitFor(() => expect(screen.queryByText(/Đã áp dụng mã/)).toBeNull());
   });
 });
 
@@ -169,6 +178,7 @@ describe('buyer-web promotion code at checkout (ADR-021, backend ADR-079)', () =
     // The cart stays open, the spent code is gone from the summary and from the totals.
     await waitFor(() => expect(screen.queryByText(/Giảm giá -/)).toBeNull());
     expect(screen.queryByText(/Đã áp dụng mã/)).toBeNull();
+    expect(screen.getByText('Mã này đã được dùng hết lượt.')).toBeTruthy();
     expect(useCartStore.getState().entryFor('stl_mock_lunch')).toBeTruthy();
     expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/recalculate'))).toBe(true);
     expect(await axeViolations(document.body)).toEqual([]);

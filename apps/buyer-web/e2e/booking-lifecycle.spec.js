@@ -106,9 +106,12 @@ test('waitlist: "Báo khi có chỗ" on the full slot, then "Đang chờ chỗ" 
 test('reminders: opt in with the default lead, then another lead; no personal data is promised or sent', async ({ page }, testInfo) => {
   await signInTo(page, '/bookings');
   const section = page.getByRole('region', { name: 'Nhắc lịch' });
-  await section.getByRole('checkbox', { name: 'Nhắc tôi trước giờ hẹn' }).check();
+  // The controls show the saved preference: each one changes when the PUT answers, so click and wait for the state
+  // (Playwright's check() expects the box to flip on the click itself).
+  await section.getByRole('checkbox', { name: 'Nhắc tôi trước giờ hẹn' }).click();
   await expect.poll(() => calls(testInfo, 'PUT', '/booking/me/reminder-preferences').length).toBe(1);
-  await section.getByRole('radio', { name: '30 phút' }).check();
+  await expect(section.getByRole('checkbox', { name: 'Nhắc tôi trước giờ hẹn' })).toBeChecked();
+  await section.getByRole('radio', { name: '30 phút' }).click();
   await expect.poll(() => calls(testInfo, 'PUT', '/booking/me/reminder-preferences').length).toBe(2);
   await expect(section.getByRole('radio', { name: '30 phút' })).toBeChecked();
   expect(await axeViolations(page)).toEqual([]);

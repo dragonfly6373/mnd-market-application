@@ -49,7 +49,7 @@ test('the document carries the policy and the transport headers', async ({ page 
   expect(csp).toMatch(/style-src 'self' 'sha256-/);
   expect(csp).toContain('https://media.mock.mnd-market.test');
   expect(csp).toContain('https://id.e2e.test');
-  await expect(page.getByRole('heading', { level: 1, name: 'Chọn chợ của bạn' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Ehome 3' })).toBeVisible();
 });
 
 test('browse, stall photos, cart, sign-in, checkout and VietQR payment run without a violation', async ({ page, context }) => {
@@ -81,7 +81,7 @@ test('the stall photos from the media host load under img-src', async ({ page })
 
 test('a script, a style and an image from another origin are blocked, and the page cannot be framed', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Chọn chợ của bạn' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Ehome 3' })).toBeVisible();
   const blocked = await page.evaluate(() => new Promise((resolve) => {
     const seen = [];
     document.addEventListener('securitypolicyviolation', (e) => seen.push(e.effectiveDirective));

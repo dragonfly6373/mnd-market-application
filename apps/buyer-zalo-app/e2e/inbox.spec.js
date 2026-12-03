@@ -53,7 +53,8 @@ test('signed in with Zalo: the inbox from the account bar, next page, read marks
 
   const promotions = page.getByRole('checkbox', { name: 'Nhận thông báo khuyến mãi' });
   await expect(promotions).not.toBeChecked();
-  await promotions.check();
+  // Server-confirmed control: the box changes only when the PUT answers, so click and await the state (never check()).
+  await promotions.click();
   await expect(promotions).toBeChecked();
   await expect.poll(() => testInfo.api.some((c) => c.method === 'PUT' && c.path.endsWith('/me/notification-preferences'))).toBe(true);
 });

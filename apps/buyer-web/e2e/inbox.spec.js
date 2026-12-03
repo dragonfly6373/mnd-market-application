@@ -50,15 +50,22 @@ test('signed out → sign in → inbox: next page, read marks, the account count
   await expect(rows).toHaveCount(25);
   await page.getByRole('button', { name: /^Đánh dấu đã đọc:/ }).first().click();
   await expect(page.getByText('Bạn có 16 thông báo chưa đọc')).toBeVisible();
-  await page.getByText('Tài khoản').click();
+  // Below the mobile breakpoint the toggle shows only its icon; open and close the menu through its summary.
+  const accountToggle = page.getByRole('banner').locator('summary');
+  await accountToggle.click();
   await expect(page.getByRole('link', { name: /^Hộp thư 16 chưa đọc$/ })).toBeVisible();
+  // The open menu covers the page content: close it before acting on the inbox.
+  await accountToggle.click();
   await page.getByRole('button', { name: 'Đánh dấu tất cả đã đọc' }).click();
   await expect(page.getByText('Bạn đã đọc hết thông báo')).toBeVisible();
+  await accountToggle.click();
   await expect(page.getByRole('link', { name: 'Hộp thư', exact: true })).toBeVisible();
+  await accountToggle.click();
 
   const promotions = page.getByRole('checkbox', { name: 'Nhận thông báo khuyến mãi' });
   await expect(promotions).not.toBeChecked();
-  await promotions.check();
+  // Server-confirmed control: the box changes only when the PUT answers, so click and await the state (never check()).
+  await promotions.click();
   await expect(promotions).toBeChecked();
   await expect.poll(() => testInfo.api.some((c) => c.method === 'PUT' && c.path.endsWith('/me/notification-preferences'))).toBe(true);
   expect(await axeViolations(page)).toEqual([]);

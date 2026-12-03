@@ -48,7 +48,7 @@ export function RewardCode({ reward, onCheck, checking = false, problem = false,
       <p className="survey-reward__text">Mã thưởng dùng một lần của bạn: sau khi có đơn hàng dùng mã, mã hết hiệu lực. Mã không phụ thuộc vào câu trả lời của bạn.</p>
       <p className="survey-receipt__code" aria-label={`Mã thưởng${suffix}: ${reward.code}`}><code>{reward.code}</code></p>
       <button type="button" className="button button--secondary" onClick={copy} aria-label={`Sao chép mã thưởng${suffix}`}>{copied ? 'Đã sao chép' : 'Sao chép mã thưởng'}</button>
-      <button type="button" className="button button--secondary" onClick={useAtCheckout} aria-label={`Dùng mã thưởng khi đặt hàng${suffix}`}>Dùng mã khi đặt hàng</button>
+      <button type="button" className="button button--secondary" onClick={useAtCheckout} aria-label={`Dùng mã thưởng khi đặt hàng${suffix}`}>Dùng mã thưởng khi đặt hàng</button>
       {queued && <p className="order-detail__muted" role="status">Mã đã được điền sẵn ở ô Mã giảm giá trong giỏ hàng và trang đặt hàng.</p>}
     </div>
   );

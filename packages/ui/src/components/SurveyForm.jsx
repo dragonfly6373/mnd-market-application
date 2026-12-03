@@ -1,8 +1,9 @@
 // Answering one survey (Storefront SAD §4 J10, ADR-016 D4–D7, D12, D13). Presentational: the apps pass the flow of
 // shared-logic's `useSurveyAnswering()` in. One screen per survey page, then the collection notice and the profile
 // fields. Answers stay in the flow's state; nothing here logs, stores or puts them in a URL.
-import { SCALE_RANGES, SurveyProblem, SurveyQuestionType, askableProfileFields, surveyProblemText } from '@mnd-market/shared-logic';
+import { SCALE_RANGES, SurveyProblem, SurveyQuestionType, askableProfileFields, rewardNoticeItem, surveyProblemText } from '@mnd-market/shared-logic';
 import { useEffect, useId, useRef, useState } from 'react';
+import { RewardCode } from './RewardCode.jsx';
 import { ErrorState, LoadingState } from './states.jsx';
 import { useOnline } from './use-online.js';
 
@@ -175,7 +176,7 @@ export function SurveyForm({ flow, done = null, leave = null }) {
     heading.current?.focus();
   }, [flow.stepIndex, flow.receipt]);
 
-  if (flow.receipt) return <SurveyReceipt receipt={flow.receipt} survey={survey} done={done} />;
+  if (flow.receipt) return <SurveyReceipt receipt={flow.receipt} survey={survey} done={done} reward={flow.reward} rewardCheck={{ onCheck: flow.checkReward, checking: flow.checkingReward, problem: flow.rewardProblem }} />;
   if (query.isPending) return <LoadingState label="Đang tải khảo sát…" />;
   if (query.error) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
   if (!survey) return <p className="order-detail__muted" role="status">{surveyProblemText(SurveyProblem.NOT_FOUND)}</p>;
@@ -189,6 +190,8 @@ export function SurveyForm({ flow, done = null, leave = null }) {
   }
 
   const last = flow.isLast;
+  // The reward line of the notice is shown on the first screen, before any answer (ADR-020 D1).
+  const rewardLine = rewardNoticeItem(survey);
   async function submit(event) {
     event.preventDefault();
     setShowProblemFor(flow.stepIndex);
@@ -205,7 +208,8 @@ export function SurveyForm({ flow, done = null, leave = null }) {
         <Question key={question.key} question={question} value={flow.answers[question.key]} error={flow.errors[question.key]} onChange={(v) => flow.setAnswer(question.key, v)} disabled={flow.busy} />
       ))}
       {step.kind === 'profile' && <ProfileFields flow={flow} disabled={flow.busy} />}
-      {step.notice && <Notice items={survey.notice.items} />}
+      {flow.stepIndex === 0 && rewardLine && <p className="survey-reward survey-reward__text" role="note">{rewardLine.text}</p>}
+      {step.notice && <Notice items={flow.stepIndex === 0 && rewardLine ? survey.notice.items.filter((item) => item !== rewardLine) : survey.notice.items} />}
       {last && survey.respondentMode === 'identified' && (
         <label className="survey-form__option">
           <input type="checkbox" checked={flow.contactRequested} onChange={(e) => flow.setContactRequested(e.target.checked)} disabled={flow.busy} />
@@ -235,7 +239,7 @@ export function SurveyForm({ flow, done = null, leave = null }) {
  * The thanks after a submission and the one-time receipt code (ADR-016 D6): shown once, with a copy button. The code
  * is a credential: it is never stored or logged, and it is gone when the page closes.
  */
-export function SurveyReceipt({ receipt, survey, done = null }) {
+export function SurveyReceipt({ receipt, survey, done = null, reward = receipt?.reward ?? null, rewardCheck = {} }) {
   const [copied, setCopied] = useState(false);
   const heading = useRef(null);
   useEffect(() => heading.current?.focus(), []);
@@ -261,6 +265,7 @@ export function SurveyReceipt({ receipt, survey, done = null }) {
           <button type="button" className="button button--secondary" onClick={copy}>{copied ? 'Đã sao chép' : 'Sao chép mã'}</button>
         </>
       )}
+      <RewardCode reward={reward} {...rewardCheck} />
       {done}
     </div>
   );

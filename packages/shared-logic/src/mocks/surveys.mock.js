@@ -7,7 +7,10 @@
 //   order `order_mock_past_1`.
 // - `POST /me/feedback/survey-invitations/:id/dismissal`: `404` unknown, `409` already answered or dismissed.
 // - `GET /feedback/surveys/:id`: the respondent view; `sv_mock_csat` (three pages, conditions, profile fields),
-//   `sv_mock_short` (one page, confidential), `sv_mock_closed` (`open: false`).
+//   `sv_mock_short` (one page, confidential), `sv_mock_closed` (`open: false`),
+//   `sv_mock_reward` (one page, identified, a reward named in the notice; backend E16-T20, ADR-037 D9; no invitation).
+// - A rewarded submission answers `reward: {code: null}` (issuing pending); the first answered-list read after it issues
+//   the code (`MOCK_REWARD_CODE`), as the backend retries issuance on that read (a fictional value).
 // - `POST /feedback/surveys/:id/responses`: checks the version and notice hash (`409`), required shown questions
 //   (`400`), the minimum age (`422`), a second answer (`409`); the one-time `receiptCode` comes back once.
 // - `GET /me/feedback/surveys/answered`, `GET /me/feedback/surveys/:id/results`, `GET|DELETE
@@ -24,6 +27,8 @@ const MIN_AGE = 16;
 const NOTICE = { locale: 'vi', items: [{ code: 'purpose', requirement: 'required', text: 'Câu trả lời giúp gian hàng cải thiện món ăn.' }, { code: 'profile', requirement: 'optional', text: 'Thông tin hồ sơ là tùy chọn.' }], noticeHash: 'nh_mock_1' };
 const REFERENCE = { version: 'ref_mock_1', cities: [{ code: 'HCM', label: 'TP. Hồ Chí Minh' }, { code: 'HN', label: 'Hà Nội' }], religions: [{ code: 'none', label: 'Không' }, { code: 'other', label: 'Khác' }] };
 const q = (key, type, label, extra = {}) => ({ key, type, label, required: false, options: [], maxLength: null, page: 1, showIf: null, ...extra });
+
+const REWARD_NOTICE = { locale: 'vi', items: [{ code: 'account.identified', requirement: null, text: 'Câu trả lời của bạn được gắn với tài khoản của bạn.' }, { code: 'reward', requirement: null, text: 'Nếu bạn đã đăng nhập, bạn nhận được một mã thưởng dùng một lần khi tham gia. Bạn nhận được mã dù trả lời thế nào: mã không bao giờ phụ thuộc vào câu trả lời của bạn. Mã gắn với lời mời này, không gắn với câu trả lời của bạn.' }, { code: 'receipt', requirement: null, text: 'Sau khi gửi, bạn nhận được một mã biên nhận.' }], noticeHash: 'nh_mock_reward' };
 
 /** The seeded surveys by id: the respondent view (`MOCK_SURVEYS`) the mock serves. */
 export const MOCK_SURVEYS = Object.freeze({
@@ -44,6 +49,11 @@ export const MOCK_SURVEYS = Object.freeze({
     questions: [q('rating', 'rating', 'Bạn chấm mấy sao cho bữa sáng?', { required: true })],
     profileFields: [], notice: { locale: 'vi', items: [], noticeHash: 'nh_mock_2' }, noticeHash: 'nh_mock_2', referenceLists: { version: REFERENCE.version, cities: [], religions: [] }, profilePlacement: 'first',
   },
+  sv_mock_reward: {
+    id: 'sv_mock_reward', storeId: 'st_mock_lunch', name: 'Khảo sát có quà', trigger: 'always_on', open: true, closedReason: null, opensAt: null, closesAt: null, surveyVersion: 1, respondentMode: 'identified', locale: 'vi',
+    questions: [q('rating', 'rating', 'Bạn chấm mấy sao cho bữa trưa?', { required: true })],
+    profileFields: [], notice: REWARD_NOTICE, noticeHash: REWARD_NOTICE.noticeHash, referenceLists: { version: REFERENCE.version, cities: [], religions: [] }, profilePlacement: 'first',
+  },
   sv_mock_closed: {
     id: 'sv_mock_closed', storeId: 'st_mock_lunch', name: 'Khảo sát tháng 10', trigger: 'order_delivered', open: false, closedReason: 'closed', opensAt: null, closesAt: '2026-10-31T16:59:59Z', surveyVersion: 1, respondentMode: 'identified', locale: 'vi',
     questions: [], profileFields: [], notice: { locale: 'vi', items: [], noticeHash: 'nh_mock_3' }, noticeHash: 'nh_mock_3', referenceLists: { version: REFERENCE.version, cities: [], religions: [] }, profilePlacement: 'first',
@@ -57,6 +67,8 @@ const INVITATIONS = [
 
 /** The receipt code the mock hands out (a fictional value; the real one is a credential). */
 export const MOCK_RECEIPT_CODE = 'RC-MOCK-0001';
+/** The reward code the mock issues on the first answered-list read after a rewarded submission (fictional). */
+export const MOCK_REWARD_CODE = 'THUONG-MOCK-0001';
 
 export function surveyRoutes() {
   const invitations = new Map(INVITATIONS.map((i) => [i.invitationId, { ...i, state: 'pending' }]));
@@ -117,8 +129,8 @@ export function surveyRoutes() {
       if (profile?.birthdate && ageOf(profile.birthdate) < MIN_AGE) return failure(422, 'UNPROCESSABLE_ENTITY', 'The respondent is under the minimum age', 'minor');
       if (invitation) invitation.state = 'answered';
       receiptSeq += 1;
-      answered.set(survey.id, { surveyId: survey.id, name: survey.name, storeId: survey.storeId, answers, receiptCode: receiptSeq === 1 ? MOCK_RECEIPT_CODE : `RC-MOCK-${String(receiptSeq).padStart(4, '0')}` });
-      return { status: 201, body: envelope({ surveyId: survey.id, surveyVersion, respondentMode: survey.respondentMode, receiptCode: answered.get(survey.id).receiptCode, submittedOn: '2026-11-23', submittedAt: NOW, withdrawn: false, answers: answers.map((a) => ({ questionKey: a.questionKey, value: a.value ?? null, choices: a.choices ?? null, text: a.text ?? null })), profile: null }) };
+      answered.set(survey.id, { reward: survey.id === 'sv_mock_reward' ? { code: null } : null, surveyId: survey.id, name: survey.name, storeId: survey.storeId, answers, receiptCode: receiptSeq === 1 ? MOCK_RECEIPT_CODE : `RC-MOCK-${String(receiptSeq).padStart(4, '0')}` });
+      return { status: 201, body: envelope({ surveyId: survey.id, surveyVersion, respondentMode: survey.respondentMode, receiptCode: answered.get(survey.id).receiptCode, submittedOn: '2026-11-23', submittedAt: NOW, withdrawn: false, answers: answers.map((a) => ({ questionKey: a.questionKey, value: a.value ?? null, choices: a.choices ?? null, text: a.text ?? null })), profile: null, reward: answered.get(survey.id).reward }) };
     },
     'GET /me/feedback/surveys/answered': (request) => {
       const refused = needSession(request);
@@ -126,7 +138,9 @@ export function surveyRoutes() {
       const page = Number(request.query.get('page') ?? 0);
       const limit = Number(request.query.get('limit') ?? 20);
       if (!Number.isInteger(page) || page < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100) return failure(400, 'VALIDATION_ERROR', 'Invalid paging', 'invalid');
-      const rows = [...answered.values()].map((a) => ({ surveyId: a.surveyId, storeId: a.storeId, name: a.name, answeredOn: '2026-11-23', resultsAvailable: a.surveyId === 'sv_mock_csat', reply: a.surveyId === 'sv_mock_csat' ? 'Cảm ơn bạn đã góp ý!' : null, repliedAt: a.surveyId === 'sv_mock_csat' ? NOW : null }));
+      // The backend retries a pending issue on this read (E16-T20): the mock issues the code on the first read.
+      for (const a of answered.values()) if (a.reward && a.reward.code === null) a.reward = { code: MOCK_REWARD_CODE };
+      const rows = [...answered.values()].map((a) => ({ reward: a.reward ?? null, surveyId: a.surveyId, storeId: a.storeId, name: a.name, answeredOn: '2026-11-23', resultsAvailable: a.surveyId === 'sv_mock_csat', reply: a.surveyId === 'sv_mock_csat' ? 'Cảm ơn bạn đã góp ý!' : null, repliedAt: a.surveyId === 'sv_mock_csat' ? NOW : null }));
       return { body: envelope({ data: rows.slice(page * limit, page * limit + limit), total: rows.length, page, limit }) };
     },
     'GET /me/feedback/surveys/:surveyId/results': (request) => {

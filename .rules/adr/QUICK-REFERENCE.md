@@ -1,6 +1,6 @@
 # ADR Quick Reference
 
-**Last Updated:** 2026-12-02 (ADR-019 approved, autopilot); 2026-12-02 (ADR-018 approved, autopilot); 2026-12-02 (ADR-015, ADR-016, ADR-017 approved, autopilot); 2026-12-02 (ADR-014 approved, autopilot); 2026-12-01 (ADR-013 approved); 2026-11-27 (ADR-011 approved; ADR-012 approved).
+**Last Updated:** 2026-12-03 (ADR-020 approved, autopilot); 2026-12-02 (ADR-019 approved, autopilot); 2026-12-02 (ADR-018 approved, autopilot); 2026-12-02 (ADR-015, ADR-016, ADR-017 approved, autopilot); 2026-12-02 (ADR-014 approved, autopilot); 2026-12-01 (ADR-013 approved); 2026-11-27 (ADR-011 approved; ADR-012 approved).
 
 | Topic | What | How | Why | ADR |
 |---|---|---|---|---|
@@ -26,6 +26,7 @@
 | Booking | Slot picker for a bookable variant; the cart add-line holds the slot; prepaid only; `/bookings` | `GET /booking/resources/{id}/availability?channelId&regionId`; R30 Blocking (mock) | User decision 2026-12-02; the backend owns capacity, hold and price | 017 (APPROVED autopilot) |
 | Backend answers of 2026-12-02 | Line reviews: `items[].id` + `GET /me/reviews?orderId=`; listing rating and booking discovery parked | Client follows backend ADR-075; two questions for the user (ADR-018 D3, D6) | The backend owns the dependency directions | 018 (APPROVED autopilot) |
 | User decisions on R26 and R30 | No rating on listing cards in phase 1; bookable variants are sold and found by a booking-owned lookup | R35 batch lookup `variantId` → `{resourceId, kind, durationMinutes}` (built, backend E17-T14); E03-T06 deferred | `localmarket` takes no booking dependency (backend ADR-047) | 019 (APPROVED autopilot; D1, D2 the user's) |
+| Survey reward code | The reward line shows before answering; the code shows on the receipt and the answered list with copy; a pending code is re-read once on demand | `reward {code}` (`code` null = pending, absent = none); backend retries issuance on the answered-list read; no checkout field | The code is never stored or logged; no polling | 020 (APPROVED autopilot) |
 | Payment screen | Read the order, then draw the backend's VietQR payload unchanged | `GET /me/orders/{id}` → for `vietqr_direct`, `GET /orders/{id}/payment-instructions` (R13, provisional); `uqr` SVG in `ui` `QrCode`; copy with fallback, PNG save; cash instructions for `cod`; payee data in the query cache only | Banks scan a NAPAS EMVCo string; the buyer often pays on the same phone; no "I have paid" | 007 D1–D8 (APPROVED) |
 | Stall profile | Delivery area, seating, staff-approved photos | "Giao trong <cluster>" from the modes; `dineIn` and `deliveryNote` (R14); `photos` approved by platform staff (R15); `ui` gallery and `<dialog>` viewer, no library | Trust for household stalls without stored flags that phase 1 makes constant | 008 D1–D6 (APPROVED) |
 | Payment links | Banking-app links only from the backend | `bankApps` in the payment instructions (R16); text buttons by bank name; in-app browser hint with them; amount copy and a 300 px code now | Payee data never goes to a third party from the client; the backend owns the payload | 009 D1–D6 (APPROVED) |

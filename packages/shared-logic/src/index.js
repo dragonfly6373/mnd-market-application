@@ -216,6 +216,8 @@ export {
   toAnsweredSurveys,
   toPendingSurveys,
   toRespondentSurvey,
+  toReward,
+  rewardNoticeItem,
   toSharedResults,
   toSubmissionReceipt,
   toWireAnswers,

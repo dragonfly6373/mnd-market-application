@@ -3,8 +3,9 @@
 // The one-time `receiptCode` of a submission lives in this hook's state and is gone when the page closes.
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import { useApiClient } from '../api/storefront-api.js';
 import { SessionStatus, useSessionStore } from '../stores/session-store.js';
-import { SurveyProblem, buildSubmission, invalidFields, surveyProblem, usePendingSurveys, useSurvey, useSurveyMutations, surveyDefinitionKey, validateAnswers, visibleQuestions } from './surveys.js';
+import { SurveyProblem, answeredSurveysKey, buildSubmission, fetchAnsweredSurveys, invalidFields, surveyProblem, usePendingSurveys, useSurvey, useSurveyMutations, surveyDefinitionKey, validateAnswers, visibleQuestions } from './surveys.js';
 
 /** The profile fields a respondent fills in: `time` is collected by the server, so nothing is asked (ADR-016 D7). */
 export const askableProfileFields = (survey) => survey.profileFields.filter((f) => f.field !== 'time');
@@ -64,6 +65,7 @@ const deviceTimeZone = () => {
  * exist (ADR-016 D12). `dirty` is true while there is something to lose.
  */
 export function useSurveyAnswering({ surveyId, invitationId = null }) {
+  const apiClient = useApiClient();
   const queryClient = useQueryClient();
   const signedIn = useSessionStore((s) => s.status) === SessionStatus.SIGNED_IN;
   const query = useSurvey(surveyId, { enabled: signedIn });
@@ -76,6 +78,10 @@ export function useSurveyAnswering({ surveyId, invitationId = null }) {
   const [problem, setProblem] = useState(null);
   const [receipt, setReceipt] = useState(null);
   const [reloaded, setReloaded] = useState(false);
+  // The reward code once a re-read of the answered list found it (ADR-020 D3); `checkingReward` and `rewardProblem` follow that read.
+  const [rewardRead, setRewardRead] = useState(null);
+  const [checkingReward, setCheckingReward] = useState(false);
+  const [rewardProblem, setRewardProblem] = useState(false);
   const key = useRef(null);
 
   const survey = query.data ?? null;
@@ -105,6 +111,25 @@ export function useSurveyAnswering({ surveyId, invitationId = null }) {
     errors,
     problem,
     receipt,
+    /** The reward of the submission: `{ code }` (`code` null while pending) or null for "no reward" (ADR-020 D2, D3). */
+    reward: rewardRead ?? receipt?.reward ?? null,
+    checkingReward,
+    rewardProblem,
+    /** One re-read of the answered list, which makes the backend retry a pending issue; no polling (ADR-020 D3). */
+    checkReward: async () => {
+      setCheckingReward(true);
+      setRewardProblem(false);
+      try {
+        const answered = await queryClient.fetchQuery({ queryKey: answeredSurveysKey(0), queryFn: ({ signal }) => fetchAnsweredSurveys(apiClient, { page: 0, signal }), staleTime: 0 });
+        const row = answered.items.find((item) => item.surveyId === surveyId);
+        if (row?.reward) setRewardRead(row.reward);
+        else setRewardProblem(true);
+      } catch {
+        setRewardProblem(true);
+      } finally {
+        setCheckingReward(false);
+      }
+    },
     reloaded,
     dirty,
     busy: submit.isPending,

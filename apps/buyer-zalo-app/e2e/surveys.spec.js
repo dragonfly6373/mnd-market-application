@@ -109,3 +109,34 @@ test('answered history and my answers by receipt code', async ({ page }) => {
   await page.getByRole('button', { name: 'Xem', exact: true }).click();
   await expect(page.getByText('Bạn chấm mấy sao cho bữa sáng?')).toBeVisible();
 });
+
+// E04-T06 (ADR-020, backend E16-T20): a rewarded survey. The notice line is shown before the first answer; the receipt
+// holds a pending reward until one re-read of the answered list finds the code; the code is copied and shows in the
+// answered history. The session lives in memory: sign in from the survey's own link and stay inside the app.
+test('rewarded survey: the notice line, the pending code, the re-read, the copy and the history', async ({ page, context }, testInfo) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto(`${BASE}/sign-in?returnTo=%2Fsurveys%2Fsv_mock_reward`);
+  await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
+  const form = page.getByRole('form', { name: 'Khảo sát có quà' });
+  await expect(form.getByRole('note')).toContainText('không bao giờ phụ thuộc vào câu trả lời');
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await form.getByRole('radio', { name: '5', exact: true }).check();
+  await form.getByRole('button', { name: 'Gửi' }).click();
+
+  const reward = page.getByRole('group', { name: 'Mã thưởng' });
+  await expect(reward).toContainText('đang được cấp');
+  expect(await axeViolations(page)).toEqual([]);
+  await reward.getByRole('button', { name: 'Kiểm tra lại mã thưởng' }).click();
+  await expect(reward.getByText('THUONG-MOCK-0001')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('survey-reward.png'), fullPage: true });
+  await reward.getByRole('button', { name: 'Sao chép mã thưởng' }).click();
+  await expect(reward.getByRole('button', { name: 'Sao chép mã thưởng' })).toHaveText('Đã sao chép');
+  await expect.poll(() => testInfo.api.filter((c) => c.path.endsWith('/me/feedback/surveys/answered')).length).toBeGreaterThanOrEqual(1);
+
+  await page.getByRole('link', { name: 'Về danh sách khảo sát' }).click();
+  const history = page.getByRole('list', { name: 'Khảo sát đã trả lời' });
+  await expect(history.getByText('THUONG-MOCK-0001')).toBeVisible();
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+});

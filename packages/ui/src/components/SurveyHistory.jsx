@@ -4,6 +4,7 @@
 import { historyProblemText, surveyProblemText } from '@mnd-market/shared-logic';
 import { useId, useState } from 'react';
 import { useConfirm } from './ConfirmDialog.jsx';
+import { RewardCode } from './RewardCode.jsx';
 import { EmptyState, ErrorState, LoadingState } from './states.jsx';
 
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });
@@ -74,6 +75,7 @@ export function AnsweredSurveys({ history, renderResultsLink, renderOwn }) {
                 <strong>Quán phản hồi:</strong> {item.reply}
               </blockquote>
             )}
+            <RewardCode reward={item.reward} name={item.name} onCheck={history.onRetry} checking={history.isFetching} />
             <div className="seller-rating__actions">
               {item.resultsAvailable && renderResultsLink(item, 'Xem kết quả')}
             </div>

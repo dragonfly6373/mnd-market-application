@@ -21,6 +21,9 @@ import {
   toAnsweredSurveys,
   toPendingSurveys,
   toRespondentSurvey,
+  toReward,
+  rewardNoticeItem,
+  toSubmissionReceipt,
   toSharedResults,
   toWireAnswers,
   validateAnswers,
@@ -59,7 +62,7 @@ describe('adapters', () => {
   });
 
   it('reads answered history and shared results with suppression, never deriving numbers', () => {
-    expect(toAnsweredSurveys({ data: [{ surveyId: 's1', name: 'A', answeredOn: '2026-11-23', resultsAvailable: true, reply: ' Cảm ơn ' }, { name: 'no id' }], total: 1, page: 0, limit: 20 })).toEqual({ items: [{ surveyId: 's1', storeId: null, name: 'A', answeredOn: '2026-11-23', resultsAvailable: true, reply: 'Cảm ơn', repliedAt: null }], total: 1, page: 0, limit: 20 });
+    expect(toAnsweredSurveys({ data: [{ surveyId: 's1', name: 'A', answeredOn: '2026-11-23', resultsAvailable: true, reply: ' Cảm ơn ' }, { name: 'no id' }], total: 1, page: 0, limit: 20 })).toEqual({ items: [{ surveyId: 's1', storeId: null, name: 'A', answeredOn: '2026-11-23', resultsAvailable: true, reply: 'Cảm ơn', repliedAt: null, reward: null }], total: 1, page: 0, limit: 20 });
     const results = toSharedResults({ surveyId: 's1', suppressed: false, responseCount: 12, questions: [{ key: 'nps', type: 'nps', suppressed: false, answered: 12, nps: 42, distribution: [{ value: '10', count: 6, suppressed: false }, { value: '9', count: null, suppressed: true }] }, { key: 'x', type: 'rating', suppressed: true, mean: '4.25' }], featuredAnswers: [{ questionKey: 'c', text: 'Ngon' }, { questionKey: 'c', text: '' }] });
     expect(results.questions[0]).toMatchObject({ nps: 42, mean: null });
     expect(results.questions[0].distribution[1]).toEqual({ value: '9', count: null, suppressed: true });
@@ -238,5 +241,40 @@ describe('the own response by account (backend E16-T27, built)', () => {
     expect((await failureOf(fetchOwnResponse(api, 'sv_mock_short'))).kind).toBe(ErrorKind.NOT_FOUND);
     await withdrawOwnResponse(api, 'sv_mock_csat');
     expect((await failureOf(fetchOwnResponse(api, 'sv_mock_csat'))).kind).toBe(ErrorKind.NOT_FOUND);
+  });
+});
+
+describe('survey reward (ADR-020, backend E16-T20)', () => {
+  it('reads {code}, a pending {code: null} and treats an absent or malformed reward as none', () => {
+    expect(toReward({ code: 'ABC-1' })).toEqual({ code: 'ABC-1' });
+    expect(toReward({ code: null })).toEqual({ code: null });
+    expect(toReward({ code: '  ' })).toEqual({ code: null });
+    expect(toReward({})).toEqual({ code: null });
+    expect(toReward(null)).toBeNull();
+    expect(toReward(undefined)).toBeNull();
+    expect(toReward('ABC')).toBeNull();
+    expect(toReward(['ABC'])).toBeNull();
+  });
+
+  it('carries the reward on the receipt and on answered rows; no reward key means none', () => {
+    expect(toSubmissionReceipt({ surveyId: 's1', reward: { code: 'C1' } }).reward).toEqual({ code: 'C1' });
+    expect(toSubmissionReceipt({ surveyId: 's1' }).reward).toBeNull();
+    const rows = toAnsweredSurveys({ data: [{ surveyId: 's1', name: 'A', reward: { code: null } }, { surveyId: 's2', name: 'B' }], total: 2, page: 0, limit: 20 }).items;
+    expect(rows.map((r) => r.reward)).toEqual([{ code: null }, null]);
+  });
+
+  it('finds the reward line of a notice by its code', () => {
+    const survey = { notice: { items: [{ code: 'retention', text: 'a' }, { code: 'reward', text: 'b' }] } };
+    expect(rewardNoticeItem(survey).text).toBe('b');
+    expect(rewardNoticeItem({ notice: { items: [] } })).toBeNull();
+    expect(rewardNoticeItem(null)).toBeNull();
+  });
+
+  it('the mock answers a rewarded submission with a pending reward and issues the code on the answered-list read', async () => {
+    const api = client();
+    const sent = await submitSurvey(api, 'sv_mock_reward', { surveyVersion: 1, noticeHash: 'nh_mock_reward', answers: [{ questionKey: 'rating', value: 5 }] });
+    expect(sent.reward).toEqual({ code: null });
+    const list = await fetchAnsweredSurveys(api);
+    expect(list.items[0].reward).toEqual({ code: 'THUONG-MOCK-0001' });
   });
 });

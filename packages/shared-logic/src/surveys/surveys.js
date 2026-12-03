@@ -8,9 +8,9 @@
 //   maxLength, page, showIf}], profileFields [{field, requirement}], notice {locale, items [{code, requirement, text}],
 //   noticeHash}, noticeHash, referenceLists {version, cities, religions}, profilePlacement}`.
 // - `POST /feedback/surveys/{id}/responses` (`201`) `{surveyVersion, noticeHash, invitationId, answers [{questionKey,
-//   value | choices | text}], profile {…}, contactRequested}` → the stored response with the one-time `receiptCode`.
+//   value | choices | text}], profile {…}, contactRequested}` → the stored response with the one-time `receiptCode` and, for a rewarded survey, `reward {code}`.
 // - `GET /me/feedback/surveys/answered?page&limit` → `{data: [{surveyId, storeId, name, answeredOn, resultsAvailable,
-//   reply, repliedAt}], total, page, limit}`; `GET /me/feedback/surveys/{id}/results` → the shared results.
+//   reply, repliedAt, reward {code}}], total, page, limit}` (`reward` only for a rewarded survey, `code` null while pending); `GET /me/feedback/surveys/{id}/results` → the shared results.
 // - `GET|DELETE /feedback/survey-responses/mine` with `X-Survey-Receipt` (the receipt code, used once).
 // Answers, profile values and the receipt code are personal data: held in component state and the query cache only,
 // never logged, stored, or put in a URL (ADR-016 D13). The backend re-checks everything; the client's checks only
@@ -127,11 +127,25 @@ export function toRespondentSurvey(raw) {
   };
 }
 
+/**
+ * The survey reward of a response or an answered survey (backend E16-T20, ADR-037 D9): `{ code }`, where `code` is the
+ * single-use code once issued and `null` while issuing is pending (the backend retries it on the next answered-list
+ * read). An absent or `null` `reward` is "no reward" (`null` here). The code is held in state and the query cache only:
+ * it is never logged or stored (ADR-020).
+ */
+export function toReward(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  return { code: optionalText(raw.code) };
+}
+
+/** The reward line of a survey's notice (`code: 'reward'`), or null when the survey names no reward. */
+export const rewardNoticeItem = (survey) => survey?.notice?.items?.find((item) => item.code === 'reward') ?? null;
+
 /** The result of a submission: the one-time `receiptCode` (a credential, shown once) and the survey it answered. */
 export function toSubmissionReceipt(raw) {
   const surveyId = text(raw?.surveyId);
   if (!surveyId) return null;
-  return { surveyId, respondentMode: optionalText(raw.respondentMode), receiptCode: optionalText(raw.receiptCode), submittedOn: day(raw.submittedOn) };
+  return { surveyId, respondentMode: optionalText(raw.respondentMode), receiptCode: optionalText(raw.receiptCode), submittedOn: day(raw.submittedOn), reward: toReward(raw.reward) };
 }
 
 /** `{ items, total, page, limit }`; `reply` is the owner's reply, when there is one. */
@@ -142,7 +156,7 @@ export function toAnsweredSurveys(raw) {
       const surveyId = text(row?.surveyId);
       const name = text(row?.name);
       if (!surveyId || !name) return null;
-      return { surveyId, storeId: optionalText(row.storeId), name, answeredOn: day(row.answeredOn), resultsAvailable: row.resultsAvailable === true, reply: optionalText(row.reply), repliedAt: instant(row.repliedAt) };
+      return { surveyId, storeId: optionalText(row.storeId), name, answeredOn: day(row.answeredOn), resultsAvailable: row.resultsAvailable === true, reply: optionalText(row.reply), repliedAt: instant(row.repliedAt), reward: toReward(row.reward) };
     })
     .filter(Boolean);
   return { items, total: wholeCount(raw?.total) ?? items.length, page: wholeCount(raw?.page) ?? 0, limit: wholeCount(raw?.limit) ?? ANSWERED_PAGE_SIZE };

@@ -23,6 +23,7 @@ export function useAnsweredHistory() {
     page,
     pages,
     isLoading: query.isPending,
+    isFetching: query.isFetching,
     error: query.error,
     onRetry: () => query.refetch(),
     previous: page > 0 ? () => setPage(page - 1) : null,

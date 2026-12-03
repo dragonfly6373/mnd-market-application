@@ -225,3 +225,16 @@
   justify-content: space-between;
   gap: var(--space-2);
 }
+
+.survey-reward {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.survey-reward__text {
+  margin: 0;
+}

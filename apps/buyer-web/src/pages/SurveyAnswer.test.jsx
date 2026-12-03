@@ -212,4 +212,58 @@ describe('survey answering page', () => {
     await screen.findByRole('heading', { level: 1, name: 'Đơn hàng #1001' });
     expect(screen.queryByRole('region', { name: 'Khảo sát về đơn này' })).toBeNull();
   });
+
+  // Survey reward code (E04-T06, ADR-020, backend E16-T20): the notice line before answering, the code on the receipt
+  // with a pending state and one re-read of the answered list, and no reward line for a survey that names none.
+  describe('survey reward', () => {
+    const REWARD_FORM = 'Khảo sát có quà';
+    const REWARD_LINE = /mã thưởng dùng một lần.*không bao giờ phụ thuộc vào câu trả lời/;
+
+    it('shows the reward line of the notice before the first answer, once, and the receipt then holds a pending state', async () => {
+      const user = userEvent.setup();
+      const { requests } = renderAt('/surveys/sv_mock_reward');
+      const view = within(await screen.findByRole('form', { name: REWARD_FORM }));
+      expect(view.getAllByText(REWARD_LINE)).toHaveLength(1);
+      expect(view.getByRole('note').textContent).toMatch(REWARD_LINE);
+      await user.click(view.getByRole('radio', { name: '5' }));
+      await user.click(view.getByRole('button', { name: 'Gửi' }));
+
+      const reward = await screen.findByRole('group', { name: 'Mã thưởng' });
+      expect(within(reward).getByText(/đang được cấp/)).toBeTruthy();
+      expect(screen.queryByText('THUONG-MOCK-0001')).toBeNull();
+      const answeredReads = () => requests().filter((r) => r.path.endsWith('/me/feedback/surveys/answered')).length;
+      const before = answeredReads();
+      await user.click(within(reward).getByRole('button', { name: 'Kiểm tra lại mã thưởng' }));
+      expect(await screen.findByText('THUONG-MOCK-0001')).toBeTruthy();
+      expect(answeredReads()).toBe(before + 1);
+      await user.click(screen.getByRole('button', { name: 'Sao chép mã thưởng' }));
+      expect(await screen.findByRole('button', { name: 'Sao chép mã thưởng' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Sao chép mã thưởng' }).textContent).toBe('Đã sao chép');
+    });
+
+    it('a re-read that fails keeps the pending state and says so', async () => {
+      const user = userEvent.setup();
+      let fail = false;
+      renderAt('/surveys/sv_mock_reward', { overrides: { '/me/feedback/surveys/answered': (url, init) => (fail ? json(null, 500) : createStorefrontMockFetch()(url, init)) } });
+      const view = within(await screen.findByRole('form', { name: REWARD_FORM }));
+      await user.click(view.getByRole('radio', { name: '5' }));
+      await user.click(view.getByRole('button', { name: 'Gửi' }));
+      const reward = await screen.findByRole('group', { name: 'Mã thưởng' });
+      fail = true;
+      await user.click(within(reward).getByRole('button', { name: 'Kiểm tra lại mã thưởng' }));
+      expect(await within(reward).findByText(/chưa sẵn sàng/)).toBeTruthy();
+      expect(within(reward).getByText(/đang được cấp/)).toBeTruthy();
+    });
+
+    it('a survey that names no reward shows no reward line and no reward on the receipt', async () => {
+      const user = userEvent.setup();
+      renderAt('/surveys/sv_mock_short');
+      const view = within(await screen.findByRole('form', { name: 'Góp ý nhanh' }));
+      expect(view.queryByRole('note')).toBeNull();
+      await user.click(view.getByRole('radio', { name: '5' }));
+      await user.click(view.getByRole('button', { name: 'Gửi' }));
+      await screen.findByText('Cảm ơn bạn đã trả lời khảo sát');
+      expect(screen.queryByRole('group', { name: /Mã thưởng/ })).toBeNull();
+    });
+  });
 });

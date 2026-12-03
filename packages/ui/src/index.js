@@ -13,6 +13,7 @@ export { LineReview } from './components/LineReview.jsx';
 export { ProductReviews, ReviewsPanel } from './components/ProductReviews.jsx';
 export { SurveyList } from './components/SurveyList.jsx';
 export { AnsweredSurveys, OwnAnswers, ReceiptLookup, SurveyResults } from './components/SurveyHistory.jsx';
+export { RewardCode } from './components/RewardCode.jsx';
 export { SurveyForm, SurveyOrderCard, SurveyReceipt } from './components/SurveyForm.jsx';
 export { RatingInput, SellerRating } from './components/SellerRating.jsx';
 export { StallHeader } from './components/Stall.jsx';

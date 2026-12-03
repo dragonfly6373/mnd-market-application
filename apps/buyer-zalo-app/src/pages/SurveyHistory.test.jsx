@@ -129,4 +129,45 @@ describe('shared results page', () => {
     renderAt('/surveys/sv_mock_csat/results');
     expect(await screen.findByText('Đăng nhập để xem kết quả')).toBeTruthy();
   });
+
+  // Survey reward code (E04-T06, ADR-020): the answered list carries `reward {code}`; `code` null is pending.
+  describe('survey reward', () => {
+    const REWARD = { surveyVersion: 1, noticeHash: 'nh_mock_reward', answers: [{ questionKey: 'rating', value: 5 }] };
+
+    it('shows the code of an answered survey with a copy button, and nothing for a survey without a reward', async () => {
+      const user = userEvent.setup();
+      await answer('sv_mock_reward', REWARD);
+      await answer('sv_mock_short', SHORT);
+      renderAt('/surveys');
+      const list = await screen.findByRole('list', { name: 'Khảo sát đã trả lời' });
+      expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+      expect(within(list).getAllByRole('group', { name: /Mã thưởng/ })).toHaveLength(1);
+      expect(within(list).getByText('THUONG-MOCK-0001')).toBeTruthy();
+      await user.click(within(list).getByRole('button', { name: 'Sao chép mã thưởng Khảo sát có quà' }));
+      expect(within(list).getByRole('button', { name: 'Sao chép mã thưởng Khảo sát có quà' }).textContent).toBe('Đã sao chép');
+    });
+
+    it('a pending reward shows the pending line, and "Kiểm tra lại" re-reads the list once', async () => {
+      const user = userEvent.setup();
+      await answer('sv_mock_reward', REWARD);
+      const real = mock;
+      let pending = true;
+      mock = async (url, init) => {
+        const response = await real(url, init);
+        if (!pending || !String(url).includes('/me/feedback/surveys/answered')) return response;
+        const body = await response.json();
+        body.data.data = body.data.data.map((row) => ({ ...row, reward: { code: null } }));
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      };
+      const { fetchImpl } = renderAt('/surveys');
+      const group = await screen.findByRole('group', { name: 'Mã thưởng Khảo sát có quà' });
+      expect(within(group).getByText(/đang được cấp/)).toBeTruthy();
+      const reads = () => fetchImpl.mock.calls.filter(([url]) => String(url).includes('/me/feedback/surveys/answered')).length;
+      expect(reads()).toBe(1);
+      pending = false;
+      await user.click(within(group).getByRole('button', { name: 'Kiểm tra lại mã thưởng Khảo sát có quà' }));
+      expect(await screen.findByText('THUONG-MOCK-0001')).toBeTruthy();
+      expect(reads()).toBe(2);
+    });
+  });
 });

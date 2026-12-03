@@ -16,11 +16,11 @@
 
 ## 3. Work Breakdown Structure
 - [ ] E06-T01: CSP and transport headers for the web image, e2e without violation
-- [ ] E07-T01..T06 (see Epic 07)
+- [x] E07-T01..T06 (see Epic 07; on the R36 mock, host e2e pending)
 
 ## 4. Phase Verification Gates
 - **Entry Criteria:** E04-T08 host e2e passed at 76925ea.
 - **Exit Criteria:** `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2`, `yarn build`, `npx playwright test --list`; e2e host-only; every OPEN policy has a single config home.
 
 ## 5. Decisions & Progress
-- 2026-12-03: plan written by autopilot run 18 after decision 16.
+- 2026-12-03: plan written by autopilot run 18 after decision 16; Epics 06 and 07 delivered the same day (host e2e pending; R36 not built; P1–P5 OPEN). Option 7 is the next staged item.

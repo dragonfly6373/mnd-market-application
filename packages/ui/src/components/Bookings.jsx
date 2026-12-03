@@ -1,8 +1,10 @@
-// The buyer's bookings (Storefront SAD §4 J11, ADR-017 D8, D12; E05-T05). Presentational: the app passes the bookings read
-// by shared-logic (`useMyBookings`) and renders the router link to the order itself. No cancel or reschedule: the backend
-// defers self-cancellation (backend ADR-043 D7).
-import { BookingStatus, bookingStatusLabel, isUpcomingBooking, MARKET_TIME_ZONE } from '@mnd-market/shared-logic';
-import { useState } from 'react';
+// The buyer's bookings (Storefront SAD §4 J11, ADR-017 D8, D12; E05-T05; ADR-023 D4, D5, D6, D7). Presentational: the app passes
+// the bookings read by shared-logic (`useMyBookings`) and renders the router link to the order itself. "Hủy lịch" and "Đổi giờ"
+// sit under the row (never inside the order link) and appear only when the backend's offer on the row allows them (R36,
+// provisional); the waitlist section and the reminder preferences are separate components below.
+import { BOOKING_POLICY, BookingStatus, bookingStatusLabel, cancelPolicyText, formatVnd, isUpcomingBooking, isWaitlistOpened, leadTimeText, MARKET_TIME_ZONE, offerReasonText, refundStateText, waitlistStatusLabel } from '@mnd-market/shared-logic';
+import { useId, useState } from 'react';
+import { ConfirmDialog } from './ConfirmDialog.jsx';
 import { Icon, Spinner } from './Icon.jsx';
 import { EmptyState, ErrorState, LoadingState } from './states.jsx';
 
@@ -22,6 +24,9 @@ export function BookingStatusPill({ status }) {
 const dayFormat = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: MARKET_TIME_ZONE });
 const timeFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: MARKET_TIME_ZONE });
 const dayText = (iso) => dayFormat.format(new Date(iso));
+const stampFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', hourCycle: 'h23', timeZone: MARKET_TIME_ZONE });
+/** "08:00, 10/12": an instant for a cutoff line. */
+export const stampText = (iso) => stampFormat.format(new Date(iso));
 const rangeText = (booking) => `${timeFormat.format(new Date(booking.startsAt))}–${timeFormat.format(new Date(booking.endsAt))}`;
 
 const FILTERS = [
@@ -37,7 +42,7 @@ const FILTERS = [
  *   wraps a row's content in a link to its order (only called for a booking with an `orderId`), with the class `order-row`
  * @param {number|Date} [props.now] the clock, for the filters
  */
-export function BookingList({ bookings, isLoading, error, onRetry, hasMore, isLoadingMore, onLoadMore, renderOrderLink, emptyAction, now }) {
+export function BookingList({ bookings, isLoading, error, onRetry, hasMore, isLoadingMore, onLoadMore, renderOrderLink, emptyAction, now, onCancel = null, onReschedule = null }) {
   const [filter, setFilter] = useState('upcoming');
   const [clock] = useState(() => now ?? Date.now());
   if (isLoading) return <LoadingState label="Đang tải lịch đặt…" />;
@@ -88,12 +93,189 @@ export function BookingList({ bookings, isLoading, error, onRetry, hasMore, isLo
                 {booking.orderId && <Icon name="chevron-right" className="order-row__chevron" />}
               </>
             );
-            return <li key={booking.instanceId}>{booking.orderId ? renderOrderLink(booking, content) : <div className="order-row">{content}</div>}</li>;
+            return (
+              <li key={booking.instanceId}>
+                {booking.orderId ? renderOrderLink(booking, content) : <div className="order-row">{content}</div>}
+                <BookingActions booking={booking} now={clock} onCancel={onCancel} onReschedule={onReschedule} />
+              </li>
+            );
           })}
         </ul>
       )}
       {error && <ErrorState error={error} onRetry={onRetry} />}
       {more}
     </div>
+  );
+}
+
+/** Words that name one booking, for an accessible name that starts with the visible text. */
+const nameOf = (booking) => `${booking.title ?? 'Đặt giờ'} ${dayText(booking.startsAt)} ${rangeText(booking)}`;
+
+/**
+ * What the buyer can do with one booking (ADR-023 D4, D5): cancel and reschedule when the row's offer allows it, the
+ * reason in words when it does not, and for a canceled booking who canceled and what happens to the money.
+ */
+function BookingActions({ booking, now, onCancel, onReschedule }) {
+  if (booking.status === BookingStatus.CANCELED) {
+    const refund = refundStateText(booking.refund);
+    if (!refund && booking.canceledBy !== 'customer') return null;
+    return (
+      <div className="booking-actions">
+        {booking.canceledBy === 'customer' && <p className="booking-actions__note">Bạn đã hủy lịch này.</p>}
+        {refund && (
+          <p className="booking-actions__note">
+            {refund}
+            {booking.refund.amount !== null && booking.refund.state !== 'none' ? `: ${formatVnd(booking.refund.amount)}` : ''}
+          </p>
+        )}
+      </div>
+    );
+  }
+  if (booking.status !== BookingStatus.CONFIRMED || !isUpcomingBooking(booking, now)) return null;
+  const { cancel, reschedule } = booking;
+  const cancelNote = cancel && !cancel.allowed ? offerReasonText(cancel.reason, { cutoffText: cancel.cutoffAt ? stampText(cancel.cutoffAt) : null, action: 'hủy' }) : null;
+  const rescheduleNote = reschedule && !reschedule.allowed && reschedule.reason !== 'cutoffPassed' ? offerReasonText(reschedule.reason, { action: 'đổi giờ' }) : null;
+  const canCancel = Boolean(onCancel && cancel?.allowed);
+  const canMove = Boolean(onReschedule && reschedule?.allowed);
+  if (!canCancel && !canMove && !cancelNote && !rescheduleNote) return null;
+  return (
+    <div className="booking-actions">
+      {(canCancel || canMove) && (
+        <div className="booking-actions__buttons">
+          {canMove && (
+            <button type="button" className="button button--secondary" aria-label={`Đổi giờ ${nameOf(booking)}`} onClick={() => onReschedule(booking)}>
+              Đổi giờ
+            </button>
+          )}
+          {canCancel && (
+            <button type="button" className="button button--secondary" aria-label={`Hủy lịch ${nameOf(booking)}`} onClick={() => onCancel(booking)}>
+              Hủy lịch
+            </button>
+          )}
+        </div>
+      )}
+      {canMove && reschedule.changesLeft !== null && <p className="booking-actions__note">Còn {reschedule.changesLeft} lượt đổi giờ.</p>}
+      {(cancelNote || rescheduleNote) && <p className="booking-actions__note">{[cancelNote, rescheduleNote].filter(Boolean).join(' ')}</p>}
+    </div>
+  );
+}
+
+/**
+ * The buyer's open waitlist entries (ADR-023 D6): "Đang chờ chỗ" with the position, or "Có chỗ rồi" once a place opened (first to
+ * book wins, P4 option A), and "Bỏ chờ". `renderStallLink(entry, content)` links an opened entry to its stall when the app can.
+ * @param {{ entries: object[], onLeave: (entry: object) => void, busyId?: string|null, renderStallLink?: Function }} props
+ */
+export function WaitlistSection({ entries, onLeave, busyId = null, renderStallLink = null }) {
+  const headingId = useId();
+  if (!entries.length) return null;
+  return (
+    <section className="waitlist" aria-labelledby={headingId}>
+      <h2 id={headingId} className="waitlist__title">
+        Đang chờ chỗ
+      </h2>
+      <ul className="waitlist__items" aria-label="Giờ đang chờ">
+        {entries.map((entry) => {
+          const opened = isWaitlistOpened(entry);
+          const name = `${entry.title ?? 'Đặt giờ'} ${dayText(entry.startsAt)} ${rangeText(entry)}`;
+          return (
+            <li key={entry.id} className="waitlist__item">
+              <span className="order-row__title">{entry.title ?? 'Đặt giờ'}</span>
+              <span className="order-row__stall">{dayText(entry.startsAt)}</span>
+              <span className="order-row__time">
+                {rangeText(entry)} · {entry.quantity} chỗ
+              </span>
+              <span className="booking-actions__note">
+                {waitlistStatusLabel(entry.status)}
+                {!opened && entry.position ? ` · Số ${entry.position} trong hàng chờ` : ''}
+              </span>
+              {opened && (
+                <span className="booking-actions__note">
+                  Đặt ngay trước khi có người khác đặt.{' '}
+                  {renderStallLink?.(entry, 'Mở gian hàng để đặt')}
+                </span>
+              )}
+              <button type="button" className="button button--secondary" aria-label={`Bỏ chờ ${name}`} disabled={busyId === entry.id} onClick={() => onLeave(entry)}>
+                {busyId === entry.id ? 'Đang bỏ…' : 'Bỏ chờ'}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * Reminder preferences (ADR-023 D7): a switch and one lead time. `usable` is false when this app can deliver none of the backend's
+ * channels (the Mini App: Zalo ZNS is not live), which only explains. Every change is saved at once through `onChange`.
+ * @param {{ preferences: object|null, usable: boolean, busy?: boolean, problem?: string|null, onChange: (next: { enabled: boolean, leadMinutes: number[] }) => void, isLoading?: boolean }} props
+ */
+export function ReminderPreferences({ preferences, usable, busy = false, problem = null, onChange, isLoading = false }) {
+  const ids = useId();
+  if (isLoading) return null;
+  if (!preferences) return null;
+  const lead = preferences.leadMinutes[0] ?? preferences.allowedLeadMinutes[0] ?? null;
+  return (
+    <section className="reminders" aria-labelledby={`${ids}-title`}>
+      <h2 id={`${ids}-title`} className="waitlist__title">
+        Nhắc lịch
+      </h2>
+      {!usable ? (
+        <p className="booking-actions__note">Nhắc lịch qua ứng dụng này sẽ có sau. Bạn vẫn xem được lịch ở đây.</p>
+      ) : (
+        <>
+          <label className="push-settings__choice">
+            <input type="checkbox" checked={preferences.enabled} disabled={busy} onChange={(event) => onChange({ enabled: event.target.checked, leadMinutes: lead ? [lead] : [] })} />
+            <span>Nhắc tôi trước giờ hẹn</span>
+          </label>
+          {preferences.enabled && (
+            <fieldset className="reminders__lead" disabled={busy}>
+              <legend>Nhắc trước</legend>
+              {preferences.allowedLeadMinutes.map((minutes) => (
+                <label key={minutes} className="push-settings__choice">
+                  <input type="radio" name={`${ids}-lead`} checked={lead === minutes} onChange={() => onChange({ enabled: true, leadMinutes: [minutes] })} />
+                  <span>{leadTimeText(minutes)}</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+          <p className="booking-actions__note">Lời nhắc chỉ cho biết giờ hẹn và nơi xem lịch, không kèm thông tin cá nhân.</p>
+        </>
+      )}
+      {problem && (
+        <p className="push-settings__error" role="alert">
+          {problem}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/**
+ * The cancel confirmation (ADR-023 D4): which booking, the policy in words (the backend's cutoff when the row carries it, else
+ * the policy module's lead, and the refund line), with "Giữ lịch" as the safe action.
+ * @param {{ booking: object|null, onConfirm: () => void, onCancel: () => void }} props
+ */
+export function BookingCancelDialog({ booking, onConfirm, onCancel }) {
+  return (
+    <ConfirmDialog
+      open={Boolean(booking)}
+      title="Hủy lịch này?"
+      description={
+        booking && (
+          <>
+            <span className="booking-actions__note">
+              {booking.title ?? 'Đặt giờ'} · {dayText(booking.startsAt)} · {rangeText(booking)}
+            </span>
+            <span className="booking-actions__note">{cancelPolicyText({ cutoffText: booking.cancel?.cutoffAt ? stampText(booking.cancel.cutoffAt) : null }, BOOKING_POLICY)}</span>
+          </>
+        )
+      }
+      confirmLabel="Hủy lịch"
+      cancelLabel="Giữ lịch"
+      destructive
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
   );
 }

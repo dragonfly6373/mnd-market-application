@@ -12,6 +12,7 @@ import { createOrderBook, orderRoutes } from './orders.mock.js';
 import { notificationRoutes } from './notifications.mock.js';
 import { createReviewLedger, feedbackRoutes } from './feedback.mock.js';
 import { bookingRoutes } from './booking.mock.js';
+import { bookingLifecycleRoutes, createBookingLedger } from './booking-lifecycle.mock.js';
 import { surveyRoutes } from './surveys.mock.js';
 
 export { MOCK_CLUSTERS, MOCK_ZALO_LOCATIONS, clusterRoutes } from './clusters.mock.js';
@@ -21,6 +22,7 @@ export { MOCK_PHOTO_ORIGIN, MOCK_STALL_PHOTOS, stallRoutes, toMockStallProfile }
 export { BOOKING_HOLD_MS, MOCK_PROMOTION_CODES, cartRoutes } from './carts.mock.js';
 export { MOCK_REVIEWED_PRODUCT, MOCK_STORE_RATING_COUNTS, createReviewLedger, feedbackRoutes } from './feedback.mock.js';
 export { MOCK_BOOKING_VARIANT, bookingRoutes } from './booking.mock.js';
+export { MOCK_WAITLIST_STALL, bookingLifecycleRoutes, createBookingLedger } from './booking-lifecycle.mock.js';
 export { MOCK_RECEIPT_CODE, MOCK_REWARD_CODE, MOCK_SURVEYS, surveyRoutes } from './surveys.mock.js';
 export { MAX_MOCK_SUBSCRIPTIONS, MOCK_VAPID_PUBLIC_KEY, notificationRoutes } from './notifications.mock.js';
 export { MOCK_PAYEE, createOrderBook, crc16, orderRoutes, vietQrPayload } from './orders.mock.js';
@@ -30,8 +32,9 @@ export { MOCK_PAYEE, createOrderBook, crc16, orderRoutes, vietQrPayload } from '
  * mock server's clock (stall profiles' "operating now" and the cart's stall rule). Each call has its own carts
  * and orders; a completed checkout becomes an order there.
  */
-export function createStorefrontMockFetch({ baseUrl = '/api', clusters = MOCK_CLUSTERS, categories, now, paymentMethods, webPush = true } = {}) {
+export function createStorefrontMockFetch({ baseUrl = '/api', clusters = MOCK_CLUSTERS, categories, now, paymentMethods, webPush = true, bookingPolicy } = {}) {
   const book = createOrderBook();
   const ledger = createReviewLedger();
-  return createMockFetch({ baseUrl, routes: { ...clusterRoutes({ clusters }), ...listingRoutes({ clusters, categories, now }), ...stallRoutes({ now }), ...cartRoutes({ now, orders: book, paymentMethods }), ...orderRoutes({ book }), ...feedbackRoutes({ book, ledger }), ...surveyRoutes(), ...bookingRoutes({ now }), ...authRoutes(), ...notificationRoutes({ enabled: webPush }) } });
+  const bookingLedger = createBookingLedger({ policy: bookingPolicy ?? undefined });
+  return createMockFetch({ baseUrl, routes: { ...clusterRoutes({ clusters }), ...listingRoutes({ clusters, categories, now }), ...stallRoutes({ now }), ...cartRoutes({ now, orders: book, paymentMethods }), ...orderRoutes({ book }), ...feedbackRoutes({ book, ledger }), ...surveyRoutes(), ...bookingRoutes({ now, decorate: bookingLedger.decorate }), ...bookingLifecycleRoutes({ ledger: bookingLedger, now, policy: bookingPolicy }), ...authRoutes(), ...notificationRoutes({ enabled: webPush }) } });
 }

@@ -48,6 +48,11 @@ export const MOCK_BOOKING_VARIANT = { variantId: 'var_mock_court_hour', productI
 
 const price = (slot) => ({ amount: slot.markdown ? 120000 : 150000, currencyCode: 'VND', source: slot.markdown ? 'MARKDOWN' : 'BASE', discountBp: slot.markdown ? 2000 : null, nextChangeAt: null });
 
+/** The seeded bookings of the signed-in buyer at `nowMs` (the lifecycle mock reads them by ID, R36). */
+export function mockBookings(nowMs) {
+  return bookings(nowMs);
+}
+
 function bookings(nowMs) {
   const rows = [];
   for (let i = 0; i < 26; i += 1) {
@@ -58,7 +63,8 @@ function bookings(nowMs) {
   return rows;
 }
 
-export function bookingRoutes({ now } = {}) {
+// `decorate(row, nowMs)` adds the R36 lifecycle fields (booking-lifecycle.mock.js); without it a row is the built backend's as is.
+export function bookingRoutes({ now, decorate = (row) => row } = {}) {
   const clock = () => (typeof now === 'function' ? now() : new Date(NOW)).getTime();
   return {
     'GET /booking/resources/:resourceId/availability': ({ params, query, headers }) => {
@@ -91,7 +97,7 @@ export function bookingRoutes({ now } = {}) {
       const limit = query.get('limit') === null ? 20 : Number(query.get('limit'));
       if (!Number.isInteger(page) || page < 0 || !Number.isInteger(limit) || limit < 1 || limit > 50) return failure(400, 'BAD_REQUEST', 'page must be 0 or more and limit between 1 and 50', 'invalidPaging');
       if (query.get('status') && !STATUSES.includes(query.get('status'))) return failure(400, 'BAD_REQUEST', 'Unknown status', 'invalidStatus');
-      const all = bookings(clock()).filter((b) => !query.get('status') || b.status === query.get('status')).sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt));
+      const all = bookings(clock()).map((row) => decorate(row, clock())).filter((b) => !query.get('status') || b.status === query.get('status')).sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt));
       return { body: envelope(all.slice(page * limit, page * limit + limit), { total: all.length, page, limit, cursor: null }) };
     },
   };

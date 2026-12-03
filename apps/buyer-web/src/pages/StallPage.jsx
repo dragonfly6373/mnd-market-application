@@ -1,6 +1,6 @@
 // Stall detail (Storefront SAD §4 J3, E02-T03): the public profile, then the stall's products. Ordering
 // starts in E02-T04 and Contact via Zalo in E02-T11; no phone is ever shown (ADR-001 D9).
-import { SessionStatus, signInPath, useAddToCart, useClusterStore, useProductReviewsPanel, useSessionStore, useSlotAvailability, useSlotPicking, useStallDetail, useStoreRating, useVariantResources } from '@mnd-market/shared-logic';
+import { SessionStatus, signInPath, useAddToCart, useClusterStore, useProductReviewsPanel, useSessionStore, useSlotAvailability, useSlotPicking, useSlotWaitlist, useStallDetail, useStoreRating, useVariantResources } from '@mnd-market/shared-logic';
 import { AddToCart, EmptyState, ErrorState, ListingResults, LoadingState, ProductReviews, RatingSummary, SlotPicker, StallHeader, StallPhotos, ZaloContactHint, cartErrorCopy, stallSwitchConfirmOptions, useConfirm } from '@mnd-market/ui';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
@@ -76,6 +76,8 @@ function useStallOrdering({ stall, cluster, listings }) {
   }, [lookup.error]);
   const picker = useSlotPicking({ stall, cluster, add, clearError, onHeld: (listing) => setAdded(listing.title) });
   const picking = picker.picking;
+  // ADR-023 D6: "Báo khi có chỗ" on a full slot; the waitlist is read only while the picker is open.
+  const waitlist = useSlotWaitlist({ enabled: Boolean(picker.picking) });
   const useSlotsFor = (days) => useSlotAvailability({ resourceId: picking?.booking?.resourceId ?? null, cluster, days });
   const failure = error ? cartErrorCopy(error) : null;
   return {
@@ -97,7 +99,14 @@ function useStallOrdering({ stall, cluster, listings }) {
             busy={picker.busy}
             problem={picker.problem}
             onConfirm={picker.confirm}
-            onCancel={picker.close}
+            onCancel={() => {
+              waitlist.clearProblem();
+              picker.close();
+            }}
+            onWaitlist={waitlist.join}
+            waitlisted={waitlist.waiting}
+            waitlistBusySlotId={waitlist.busySlotId}
+            waitlistProblem={waitlist.problem}
           />
         )}
       </>

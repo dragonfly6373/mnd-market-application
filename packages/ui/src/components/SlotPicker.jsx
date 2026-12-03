@@ -4,6 +4,8 @@
 // `useSlots` (shared-logic useSlotAvailability; ui may not import hooks) to read the availability, `problem` for a refusal
 // of the add, and `signIn` for a signed-out buyer (who sees the slots but no confirm button, ADR-017 D4). The price shown is
 // informational: the hold locks the real price and the client never sends one (ADR-001 D5). Nothing is stored.
+// ADR-023 D5, D6: the same picker reschedules a booking (`title`, `confirmLabel`, `fixedQuantity`, `excludeSlotId`) and offers
+// "Báo khi có chỗ" on a full slot (`onWaitlist`); every added prop is optional, so the stall page's use is unchanged.
 import { DEFAULT_WINDOW_DAYS, MARKET_TIME_ZONE, MAX_WINDOW_DAYS, bookingProblem, bookingProblemText, formatVnd, groupSlotsByDay, maxSlotQuantity } from '@mnd-market/shared-logic';
 import { useId, useRef, useState } from 'react';
 import { Icon } from './Icon.jsx';
@@ -36,8 +38,17 @@ export function slotLabel(slot) {
  * @param {string|null} [props.problem] the Vietnamese refusal of the last add, or null
  * @param {(choice: { slotId: string, quantity: number }) => void} props.onConfirm
  * @param {() => void} props.onCancel
+ * @param {string} [props.title] the dialog's title (default "Chọn giờ")
+ * @param {string} [props.confirmLabel] and `busyLabel`: the confirm button's words (default "Giữ chỗ")
+ * @param {number|null} [props.fixedQuantity] a reschedule keeps the booking's quantity: no stepper, and a slot with fewer places is unavailable
+ * @param {string|null} [props.excludeSlotId] the booking's current slot, not offered
+ * @param {string|null} [props.notice] a line shown above the slots (e.g. a missing cluster)
+ * @param {((slot: object) => void)|null} [props.onWaitlist] shows "Báo khi có chỗ" on a full slot for a signed-in buyer
+ * @param {Set<string>} [props.waitlisted] slot IDs the buyer already waits for
+ * @param {string|null} [props.waitlistBusySlotId] the slot whose waitlist call is running
+ * @param {string|null} [props.waitlistProblem] the Vietnamese refusal of the last waitlist call
  */
-export function SlotPicker({ dish, variantTitle = '', durationMinutes = null, useSlots, signedIn, signIn = null, busy = false, problem = null, onConfirm, onCancel }) {
+export function SlotPicker({ dish, variantTitle = '', durationMinutes = null, useSlots, signedIn, signIn = null, busy = false, problem = null, onConfirm, onCancel, title = 'Chọn giờ', confirmLabel = 'Giữ chỗ', busyLabel = 'Đang giữ chỗ…', fixedQuantity = null, excludeSlotId = null, notice = null, onWaitlist = null, waitlisted = new Set(), waitlistBusySlotId = null, waitlistProblem = null }) {
   const dialogRef = useRef(null);
   const cancelRef = useRef(null);
   const ids = useId();
@@ -49,15 +60,18 @@ export function SlotPicker({ dish, variantTitle = '', durationMinutes = null, us
   useModalDialog(dialogRef, cancelRef);
   const query = useSlots(days);
 
-  const groups = groupSlotsByDay(query.data ?? []);
+  const slots = (query.data ?? []).filter((s) => s.slotId !== excludeSlotId);
+  const unavailable = (s) => s.remaining === 0 || (fixedQuantity !== null && s.remaining < fixedQuantity);
+  const groups = groupSlotsByDay(slots);
   const group = groups.find((g) => g.day === dayChoice) ?? groups[0] ?? null;
-  const slot = (query.data ?? []).find((s) => s.slotId === slotId) ?? null;
+  const slot = slots.find((s) => s.slotId === slotId) ?? null;
   const limit = maxSlotQuantity(slot);
+  const chosenQuantity = fixedQuantity ?? quantity;
   const refusal = query.error ? bookingProblem(query.error) : null;
   const canRetry = refusal !== null && !refusal.startsWith('region') && refusal !== 'not-found';
   const canWiden = days < MAX_WINDOW_DAYS && !query.error;
   const stale = !online && Boolean(query.data);
-  const ready = Boolean(slot) && quantity >= 1 && quantity <= limit && !busy && !stale;
+  const ready = Boolean(slot) && chosenQuantity >= 1 && chosenQuantity <= limit && !busy && !stale;
 
   const choose = (next) => {
     setSlotId(next.slotId);
@@ -89,7 +103,7 @@ export function SlotPicker({ dish, variantTitle = '', durationMinutes = null, us
     >
       <div className="confirm-dialog__panel slot-picker">
         <h2 id={`${ids}-title`} className="confirm-dialog__title">
-          Chọn giờ
+          {title}
         </h2>
         <p className="order-detail__muted">
           {dish}
@@ -97,6 +111,7 @@ export function SlotPicker({ dish, variantTitle = '', durationMinutes = null, us
           {durationMinutes ? ` · ${durationMinutes} phút` : ''}
         </p>
 
+        {notice && <p className="slot-picker__status">{notice}</p>}
         {query.isLoading && (
           <p className="slot-picker__status" role="status">
             <Icon name="loading" className="mdi-spin" /> Đang tải giờ trống…
@@ -145,8 +160,9 @@ export function SlotPicker({ dish, variantTitle = '', durationMinutes = null, us
             <div role="tabpanel" id={`${ids}-panel`} aria-labelledby={`${ids}-tab-${group.day}`}>
               <div role="radiogroup" aria-label={`Giờ trống ${dayLongFormat.format(dayDate(group.day))}`} className="slot-picker__slots">
                 {group.slots.map((s) => (
-                  <label key={s.slotId} className={s.remaining === 0 ? 'slot-picker__slot slot-picker__slot--full' : 'slot-picker__slot'}>
-                    <input type="radio" name={`${ids}-slot`} value={s.slotId} checked={slotId === s.slotId} disabled={s.remaining === 0} aria-label={slotLabel(s)} onChange={() => choose(s)} />
+                  <div key={s.slotId} className="slot-picker__row">
+                  <label className={unavailable(s) ? 'slot-picker__slot slot-picker__slot--full' : 'slot-picker__slot'}>
+                    <input type="radio" name={`${ids}-slot`} value={s.slotId} checked={slotId === s.slotId} disabled={unavailable(s)} aria-label={slotLabel(s)} onChange={() => choose(s)} />
                     <span className="slot-picker__time">
                       {clock(s.startsAt)}–{clock(s.endsAt)}
                     </span>
@@ -161,8 +177,24 @@ export function SlotPicker({ dish, variantTitle = '', durationMinutes = null, us
                       </span>
                     )}
                   </label>
+                  {onWaitlist && signedIn && s.remaining === 0 &&
+                    (waitlisted.has(s.slotId) ? (
+                      <p className="slot-picker__waiting">
+                        <Icon name="clock-outline" /> Đang chờ chỗ
+                      </p>
+                    ) : (
+                      <button type="button" className="button button--secondary slot-picker__waitlist" aria-label={`Báo khi có chỗ ${clock(s.startsAt)}–${clock(s.endsAt)}`} disabled={waitlistBusySlotId !== null} onClick={() => onWaitlist(s)}>
+                        {waitlistBusySlotId === s.slotId ? 'Đang đăng ký…' : 'Báo khi có chỗ'}
+                      </button>
+                    ))}
+                  </div>
                 ))}
               </div>
+              {waitlistProblem && (
+                <p className="slot-picker__problem" role="alert">
+                  {waitlistProblem}
+                </p>
+              )}
             </div>
           </>
         )}
@@ -172,7 +204,7 @@ export function SlotPicker({ dish, variantTitle = '', durationMinutes = null, us
           </button>
         )}
 
-        {slot && (
+        {slot && fixedQuantity === null && (
           <div className="slot-picker__quantity">
             <span id={`${ids}-qty`}>Số lượng</span>
             <div className="stepper" role="group" aria-labelledby={`${ids}-qty`}>
@@ -200,8 +232,8 @@ export function SlotPicker({ dish, variantTitle = '', durationMinutes = null, us
             Đóng
           </button>
           {signedIn ? (
-            <button type="button" className="button button--primary" disabled={!ready} onClick={() => onConfirm({ slotId: slot.slotId, quantity })}>
-              {busy ? 'Đang giữ chỗ…' : 'Giữ chỗ'}
+            <button type="button" className="button button--primary" disabled={!ready} onClick={() => onConfirm({ slotId: slot.slotId, quantity: chosenQuantity })}>
+              {busy ? busyLabel : confirmLabel}
             </button>
           ) : (
             signIn

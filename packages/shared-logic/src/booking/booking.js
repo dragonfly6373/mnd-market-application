@@ -87,6 +87,23 @@ export function toAvailableSlots(raw) {
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
 }
 
+/**
+ * The `cancel` or `reschedule` offer of a my-bookings row (R36 A, provisional): `{allowed, reason, cutoffAt, changesLeft}`, or null when the
+ * backend does not send it (then no action is shown, ADR-023 D2).
+ */
+export function toBookingOffer(raw) {
+  if (!raw || typeof raw !== 'object' || typeof raw.allowed !== 'boolean') return null;
+  return { allowed: raw.allowed, reason: optionalText(raw.reason), cutoffAt: instant(raw.cutoffAt), changesLeft: Number.isInteger(raw.changesLeft) && raw.changesLeft >= 0 ? raw.changesLeft : null };
+}
+
+/** The refund of a canceled row (R36 A): `{state, amount}`, or null. `amount` is the backend's whole VND number, or null. */
+export function toBookingRefund(raw) {
+  const state = text(raw?.state);
+  if (!state) return null;
+  const amount = typeof raw.amount?.amount === 'string' ? Number(raw.amount.amount) : raw.amount?.amount;
+  return { state, amount: typeof amount === 'number' && Number.isFinite(amount) && amount >= 0 && raw.amount.currencyCode === 'VND' ? amount : null };
+}
+
 /** One booking of the buyer; `title` and `storeId` are null until the backend sends them (E17-T13). */
 export function toMyBooking(row) {
   const instanceId = text(row?.instanceId);
@@ -105,6 +122,11 @@ export function toMyBooking(row) {
     status,
     title: optionalText(row.title),
     storeId: optionalText(row.storeId),
+    // R36 (provisional, ADR-023 D2): absent on a backend that has not built the lifecycle.
+    cancel: toBookingOffer(row.cancel),
+    reschedule: toBookingOffer(row.reschedule),
+    refund: toBookingRefund(row.refund),
+    canceledBy: row.canceledBy === 'customer' || row.canceledBy === 'store' ? row.canceledBy : null,
   };
 }
 

@@ -101,3 +101,22 @@
   color: var(--color-danger);
   font-size: var(--font-size-sm);
 }
+
+.slot-picker__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.slot-picker__waitlist {
+  align-self: flex-start;
+}
+
+.slot-picker__waiting {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}

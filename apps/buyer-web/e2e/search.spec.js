@@ -10,7 +10,8 @@ const EXPECTED_404 = /^Failed to load resource: .* 404 .*\/api\/search\?q=com&ch
 test.beforeEach(async ({ page }, testInfo) => {
   testInfo.api = [];
   testInfo.consoleErrors = [];
-  page.on('console', (message) => message.type() === 'error' && testInfo.consoleErrors.push(message.text()));
+  // The 404 rule matches the resource URL, which Chromium keeps in the location, not in the text (as returns.spec does).
+  page.on('console', (message) => message.type() === 'error' && testInfo.consoleErrors.push(`${message.text()} ${message.location().url}`));
   page.on('pageerror', (error) => testInfo.consoleErrors.push(String(error)));
   await page.clock.setFixedTime(LUNCH);
   await page.addInitScript((cluster) => localStorage.setItem('mnd-market.cluster', JSON.stringify({ state: { cluster }, version: 2 })), EHOME3);

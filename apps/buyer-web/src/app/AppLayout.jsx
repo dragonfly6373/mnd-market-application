@@ -4,7 +4,7 @@
 // cluster once per start, so one the backend no longer returns is cleared. The account entry (E02-T05,
 // ADR-004 D8) signs in or out and, signed in, opens "Đơn hàng của tôi" (E02-T10); it never shows the buyer's
 // name, email, or phone. Every order query is dropped when the session changes (useOrderCacheReset).
-import { SessionStatus, signInPath, useAllCarts, useClusterStore, useGuestCartClaim, useOrderCacheReset, useSelectedClusterCheck, useSessionStore } from '@mnd-market/shared-logic';
+import { SessionStatus, signInPath, useAllCarts, useInboxCacheReset, useInboxUnreadCount, useClusterStore, useGuestCartClaim, useOrderCacheReset, useSelectedClusterCheck, useSessionStore } from '@mnd-market/shared-logic';
 import { Icon } from '@mnd-market/ui';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
@@ -32,6 +32,7 @@ export function AppLayout() {
   useSelectedClusterCheck();
   useGuestCartClaim();
   useOrderCacheReset();
+  useInboxCacheReset();
   const cartCount = useCartCount();
   const clusterName = useClusterStore((state) => state.cluster?.name ?? null);
   return (
@@ -82,8 +83,20 @@ const here = (location) => `${location.pathname}${location.search}`;
 /** Closes the account menu after a choice, as a native menu would. */
 const closeMenu = (event) => event.currentTarget.closest('details')?.removeAttribute('open');
 
+/** The unread inbox count after "Hộp thư" in the account menu; hidden for 0. The visible number is part of the link's name. */
+function UnreadCount({ count }) {
+  if (!count) return null;
+  return (
+    <span className="app-nav__count">
+      {count}
+      <span className="visually-hidden"> chưa đọc</span>
+    </span>
+  );
+}
+
 /** "Đăng nhập" when signed out; "Tài khoản" with "Đăng xuất" when signed in (memory only, ADR-004 D5). */
 function AccountEntry() {
+  const unread = useInboxUnreadCount();
   const location = useLocation();
   const status = useSessionStore((state) => state.status);
   if (status === SessionStatus.SIGNED_IN) {
@@ -92,6 +105,7 @@ function AccountEntry() {
         <summary className="app-account__toggle">
           <Icon name="account-circle" />
           <span className="app-account__label">Tài khoản</span>
+          {unread > 0 && <span className="app-account__dot" aria-hidden="true" />}
         </summary>
         <div className="app-account__menu">
           <Link to="/orders" className="app-account__item" onClick={closeMenu}>
@@ -101,6 +115,11 @@ function AccountEntry() {
           <Link to="/bookings" className="app-account__item" onClick={closeMenu}>
             <Icon name="calendar-clock-outline" />
             Lịch đặt của tôi
+          </Link>
+          <Link to="/inbox" className="app-account__item" onClick={closeMenu}>
+            <Icon name="bell-outline" />
+            Hộp thư
+            <UnreadCount count={unread} />
           </Link>
           <Link to="/surveys" className="app-account__item" onClick={closeMenu}>
             <Icon name="clipboard-text-outline" />

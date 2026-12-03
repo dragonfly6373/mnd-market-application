@@ -34,6 +34,7 @@
 .cart-page,
 .checkout-page,
 .orders-page,
+.inbox-page,
 .order-detail-page,
 .order-payment-page {
   display: flex;
@@ -284,4 +285,19 @@
   border: var(--border-width) solid var(--color-warning);
   border-radius: var(--radius-md);
   background: var(--color-surface);
+}
+
+// An unread inbox message: a dot on the account toggle (decorative; the count is in the menu item, ADR-025 D7).
+.app-account__toggle {
+  position: relative;
+}
+
+.app-account__dot {
+  position: absolute;
+  top: var(--space-1);
+  inset-inline-end: var(--space-1);
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-strong);
 }

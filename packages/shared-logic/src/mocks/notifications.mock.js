@@ -3,7 +3,7 @@
 //   → `{ publicKey }`, `503` with the channel off; `POST /me/push-subscriptions` `{ endpoint, keys: { p256dh, auth } }`
 //   → `201` `{ id, createdAt }`, idempotent on the endpoint, at most 10 per buyer (`409`), `400` for a bad endpoint or
 //   keys; `DELETE /me/push-subscriptions/{id}` (`204`, `404` when unknown); `GET`/`PUT /me/notification-preferences`
-//   `{ channels: [{ channel: 'web_push', optedOut }] }` / `{ channel, optedOut }`, opted in by default.
+//   `{ channels: [{ channel: 'web_push', optedOut }] }` / `{ channel, optedOut }`, opted in by default; the channel `promotions` (backend ADR-085 B4) is opted out until the buyer opts in.
 // The mock key is a valid base64url P-256 point shape (65 bytes), fictional: it signs nothing.
 
 const envelope = (data) => ({ data, meta: null, errors: [] });
@@ -20,6 +20,9 @@ export function notificationRoutes({ enabled = true } = {}) {
   /** endpoint → ID */
   const subscriptions = new Map();
   let optedOut = false;
+  // `promotions` is opt-in: no row means opted out (backend ADR-085 B4); the answer lists it as `optedOut: true` until the buyer opts in.
+  let promotionsOptedOut = true;
+  const channels = () => [{ channel: 'web_push', optedOut }, { channel: 'promotions', optedOut: promotionsOptedOut }];
   return {
     'GET /notifications/web-push/vapid-public-key': () => (enabled ? { body: envelope({ publicKey: MOCK_VAPID_PUBLIC_KEY }) } : failure(503, 'SERVICE_UNAVAILABLE', 'Web Push is not available')),
     'POST /me/push-subscriptions': ({ headers, body }) => {
@@ -41,13 +44,14 @@ export function notificationRoutes({ enabled = true } = {}) {
       subscriptions.delete(entry[0]);
       return { status: 204, body: null };
     },
-    'GET /me/notification-preferences': ({ headers }) => signedIn(headers) ?? { body: envelope({ channels: [{ channel: 'web_push', optedOut }] }) },
+    'GET /me/notification-preferences': ({ headers }) => signedIn(headers) ?? { body: envelope({ channels: channels() }) },
     'PUT /me/notification-preferences': ({ headers, body }) => {
       const denied = signedIn(headers);
       if (denied) return denied;
-      if (body?.channel !== 'web_push' || typeof body.optedOut !== 'boolean') return failure(400, 'VALIDATION_ERROR', 'Unknown channel or opt-out');
-      optedOut = body.optedOut;
-      return { body: envelope({ channels: [{ channel: 'web_push', optedOut }] }) };
+      if ((body?.channel !== 'web_push' && body?.channel !== 'promotions') || typeof body.optedOut !== 'boolean') return failure(400, 'VALIDATION_ERROR', 'Unknown channel or opt-out');
+      if (body.channel === 'promotions') promotionsOptedOut = body.optedOut;
+      else optedOut = body.optedOut;
+      return { body: envelope({ channels: channels() }) };
     },
   };
 }

@@ -185,6 +185,19 @@ export {
   turnOffPush,
   PushChannelOffError,
 } from './notifications/web-push.js';
+export {
+  INBOX_PAGE_SIZE,
+  PROMOTIONS_CHANNEL,
+  fetchInboxPage,
+  inboxKeys,
+  toInboxItem,
+  toPromotionsOptedIn,
+  useInbox,
+  useInboxActions,
+  useInboxCacheReset,
+  useInboxUnreadCount,
+  usePromotionsOptIn,
+} from './notifications/inbox.js';
 export { useHomeDiscovery, readDiscoveryParams, writeDiscoveryParams, ALL_CATEGORIES } from './listings/use-home-discovery.js';
 export { formatVnd, formatDistance, formatMarketDateTime, variantOption } from './utils/format.js';
 export { getTimeSlot, toMarketTime, TimeSlotCode, MARKET_TIME_ZONE } from './utils/time-slot.js';

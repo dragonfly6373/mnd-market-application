@@ -1,0 +1,57 @@
+// Inbox (src/components/Inbox.jsx). Tokens only. Rows reuse `.order-row`.
+.inbox__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.inbox__summary {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.inbox-row {
+  align-items: flex-start;
+}
+
+.inbox-row--unread {
+  border-color: var(--color-primary);
+}
+
+.inbox-row__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.inbox-row__title {
+  font-weight: 600;
+}
+
+.inbox-row__body,
+.inbox-row__time {
+  color: var(--color-text-muted);
+}
+
+.inbox-row__time {
+  font-size: var(--font-size-sm);
+}
+
+.inbox-row__mark {
+  margin-top: var(--space-2);
+}
+
+.promotions-opt-in {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.promotions-opt-in__title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}

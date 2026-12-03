@@ -3,7 +3,7 @@
 // the bottom navigation. The shell re-reads the selected cluster once per start, so one the backend no longer
 // returns is cleared (E02-T01); it claims guest carts at sign-in (ADR-005 D5) and keeps the session alive
 // (ADR-012 D4).
-import { SessionStatus, forgetZaloDevice, signInPath, useAllCarts, useGuestCartClaim, useOrderCacheReset, useSelectedClusterCheck, useSessionStore, useZaloSessionRenewal } from '@mnd-market/shared-logic';
+import { SessionStatus, forgetZaloDevice, signInPath, useAllCarts, useInboxCacheReset, useInboxUnreadCount, useGuestCartClaim, useOrderCacheReset, useSelectedClusterCheck, useSessionStore, useZaloSessionRenewal } from '@mnd-market/shared-logic';
 import { Icon } from '@mnd-market/ui';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { useZalo } from './zalo.js';
@@ -39,8 +39,20 @@ function signOut(event) {
   useSessionStore.getState().signOut();
 }
 
+/** The unread inbox count after "Hộp thư" in the account menu; hidden for 0. The visible number is part of the link's name. */
+function UnreadCount({ count }) {
+  if (!count) return null;
+  return (
+    <span className="app-nav__count">
+      {count}
+      <span className="visually-hidden"> chưa đọc</span>
+    </span>
+  );
+}
+
 /** "Đăng nhập" when signed out; "Tài khoản" with "Đơn hàng của tôi" and "Đăng xuất" when signed in (ADR-012 D1). */
 function AccountEntry() {
+  const unread = useInboxUnreadCount();
   const status = useSessionStore((state) => state.status);
   const location = useLocation();
   if (status === SessionStatus.SIGNED_IN) {
@@ -49,6 +61,7 @@ function AccountEntry() {
         <summary className="app-account__toggle">
           <Icon name="account-circle" />
           <span>Tài khoản</span>
+          {unread > 0 && <span className="app-account__dot" aria-hidden="true" />}
         </summary>
         <div className="app-account__menu">
           <Link to="/orders" className="app-account__item" onClick={closeMenu}>
@@ -58,6 +71,11 @@ function AccountEntry() {
           <Link to="/bookings" className="app-account__item" onClick={closeMenu}>
             <Icon name="calendar-clock-outline" />
             Lịch đặt của tôi
+          </Link>
+          <Link to="/inbox" className="app-account__item" onClick={closeMenu}>
+            <Icon name="bell-outline" />
+            Hộp thư
+            <UnreadCount count={unread} />
           </Link>
           <Link to="/surveys" className="app-account__item" onClick={closeMenu}>
             <Icon name="clipboard-text-outline" />
@@ -99,6 +117,7 @@ export function AppLayout() {
   useGuestCartClaim();
   // Every order query (with the buyer's address and the payee) is dropped when the session changes (E02-T29).
   useOrderCacheReset();
+  useInboxCacheReset();
   const { renewing } = useZaloSessionRenewal(useZalo());
   const expired = useSessionStore((state) => state.status === SessionStatus.EXPIRED);
   const cartCount = useCartCount();

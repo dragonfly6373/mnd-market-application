@@ -27,4 +27,5 @@ export { BookingCancelDialog, BookingList, BookingStatusPill, ReminderPreference
 export { SlotPicker, slotLabel } from './components/SlotPicker.jsx';
 export { ZALO_CONTACT_HINT, ZaloContactButton, ZaloContactHint } from './components/Contact.jsx';
 export { PushSettings } from './components/PushSettings.jsx';
+export { InboxList, PromotionsOptIn } from './components/Inbox.jsx';
 export { IdentityLink } from './components/IdentityLink.jsx';

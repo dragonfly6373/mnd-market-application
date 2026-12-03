@@ -205,6 +205,6 @@ describe('buyer-zalo-app checkout (E02-T09)', () => {
     await user.click(screen.getByRole('button', { name: 'Đặt hàng bằng số dư ví' }));
     expect(await screen.findByText('Đã thanh toán bằng số dư ví')).toBeTruthy();
     const posts = calls.filter((c) => c.method === 'POST' && /\/checkout/.test(c.path)).map((c) => [c.path.replace(/^.*\/carts\/[^/]+/, ''), c.body]);
-    expect(posts).toEqual([['/checkout', {}], ['/checkout/complete', {}]]);
+    expect(posts).toEqual([['/checkout/complete-with-credit', null]]);
   });
 });

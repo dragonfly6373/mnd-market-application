@@ -198,15 +198,6 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       const { cart, error } = access(request);
       if (error) return error;
       const providerId = request.body?.providerId;
-      // PROVISIONAL (align with store run 37; ADR-031 §3): a body without `providerId` prepares a provider-free placement when
-      // the credit covers the whole total (net total 0): no payment session, the hold is spent at completion.
-      if (!isId(providerId) && cart.credit > 0 && totals(cart).total === 0 && !cart.token) {
-        const free = totals(cart);
-        if (!free.totalsComplete) return failure(409, 'DOMAIN_CONFLICT', `Cart totals are incomplete: ${free.incompleteReasons.join(', ')}`, 'incompleteTotals');
-        if (cart.credit > wallet.balance) return failure(409, 'DOMAIN_CONFLICT', 'The wallet credit is no longer available', 'walletCreditUnavailable');
-        cart.attempt = { providerId: null, total: 0, sessionId: null };
-        return { body: envelope({ operationId: `checkout_${cart.id}`, cartId: cart.id, storeId: cart.storeId, customerId: cart.customerId, totals: free, paymentSession: null }) };
-      }
       if (!isId(providerId)) return fieldFailure({ providerId: 'must not be blank' });
       // Cart SAD §14 (E07-T21): a provider outside the cart's `paymentMethods` is refused (logged providerNotOffered).
       const prepaidRefused = prepaidOnly(cart, providerId);
@@ -234,6 +225,42 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       cart.attempt = null;
       cart.credit = 0; // E07-T04: reset releases the hold and removes the credit line
       return { body: envelope({ cartId: cart.id, reset: true }) };
+    }),
+    // Built (backend ADR-089 D3, store run 37): the whole cart paid with credit, no body, no prepare; a repeat replays.
+    'POST /carts/:cartId/checkout/complete-with-credit': withKey(({ params, headers }) => {
+      const cart = carts.get(params.cartId);
+      if (!cart || (cart.token ? headers.get('X-Cart-Token') !== cart.token : !bearer(headers))) return failure(404, 'NOT_FOUND', 'Cart was not found');
+      const result = (replayed) => ({ body: envelope({ cartId: cart.id, orderId: cart.orderId, operationId: cart.orderId, status: 'pending', currencyCode: 'VND', replayed }) });
+      if (cart.orderId) return result(true);
+      if (cart.credit <= 0) return failure(409, 'DOMAIN_CONFLICT', 'The cart has no wallet credit', 'walletCreditRequired');
+      const free = totals(cart);
+      if (free.total > 0) return failure(409, 'DOMAIN_CONFLICT', 'The wallet credit does not cover the total', 'walletCreditPartial');
+      if (!free.totalsComplete) return failure(409, 'DOMAIN_CONFLICT', `Cart totals are incomplete: ${free.incompleteReasons.join(', ')}`, 'incompleteTotals');
+      const stall = MOCK_STALLS.find((s) => s.storeId === cart.storeId);
+      if (!isOpen(stall, toMarketTime(now()))) return failure(409, 'DOMAIN_CONFLICT', 'The stall is not taking orders now (closed)', 'stallNotOperating');
+      if (!stall.modes.includes(cart.fulfillment.mode)) return failure(409, 'DOMAIN_CONFLICT', 'The stall no longer offers this fulfillment mode; choose another one', 'fulfillmentModeUnavailable');
+      const bookingRefused = bookingRefusal(cart, { renew: true });
+      if (bookingRefused) return bookingRefused;
+      if (cart.credit > wallet.balance) return failure(409, 'DOMAIN_CONFLICT', 'The wallet credit is no longer available', 'walletCreditUnavailable');
+      const creditTotal = cart.credit;
+      wallet.balance -= creditTotal;
+      cart.orderId = `order_mock_${cart.id.slice(10)}`;
+      cart.completedAt = new Date(0).toISOString();
+      orders?.record({
+        id: cart.orderId,
+        storeId: cart.storeId,
+        providerId: null,
+        total: creditTotal,
+        creditTotal,
+        // A normal pending order with no payment collection (backend ADR-089 D4).
+        paymentState: null,
+        buyerStatus: 'preparing',
+        fulfillmentMode: cart.fulfillment.mode === 'PICKUP' ? 'PICKUP' : 'DELIVERY',
+        lines: cart.lines.map(({ variantId, quantity }) => ({ variantId, quantity })),
+        address: cart.fulfillment.address,
+        note: cart.fulfillment.note,
+      });
+      return result(false);
     }),
     // Built (E07-T20): authorizes an offline session and creates the order; a completed cart replays.
     'POST /carts/:cartId/checkout/complete': withKey(({ params, headers, body }) => {
@@ -270,8 +297,6 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
         storeId: cart.storeId,
         providerId: cart.attempt.providerId,
         total: cart.attempt.total,
-        // PROVISIONAL: a provider-free order is paid from the start (paid state of the other prepaid paths).
-        ...(cart.attempt.providerId === null ? { paymentState: 'captured', buyerStatus: 'preparing' } : {}),
         fulfillmentMode: cart.fulfillment.mode === 'PICKUP' ? 'PICKUP' : 'DELIVERY',
         lines: cart.lines.map(({ variantId, quantity }) => ({ variantId, quantity })),
         address: cart.fulfillment.address,

@@ -266,6 +266,6 @@ describe('buyer-web checkout (ADR-006)', () => {
     await screen.findByRole('heading', { level: 1, name: 'Thanh toán đơn hàng' });
     expect(await screen.findByText('Đã thanh toán bằng số dư ví')).toBeTruthy();
     const posts = calls.filter((c) => c.method === 'POST' && /\/checkout/.test(c.path)).map((c) => [c.path.replace(/^.*\/carts\/[^/]+/, ''), c.body]);
-    expect(posts).toEqual([['/checkout', {}], ['/checkout/complete', {}]]);
+    expect(posts).toEqual([['/checkout/complete-with-credit', null]]);
   });
 });

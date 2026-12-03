@@ -18,6 +18,9 @@
 //   `slotNotFound` (the slot is gone) and `holdLapsed` send the buyer back to the cart to choose another time.
 // - Promotion code (backend ADR-079 D6, ADR-081; our ADR-021): completion may refuse `409` `promotionUsageLimitReached`; the cart stays open.
 // - Wallet credit (backend E07-T04; our ADR-031 D6): prepare and completion may refuse `409` `walletCreditUnavailable` (a lapsed hold); the buyer applies the credit again.
+// - Full credit (backend ADR-089 D3, store run 37; our ADR-031 D8): a cart whose net total is 0 is placed by ONE call,
+//   `POST …/checkout/complete-with-credit` (no body, no prepare, no `/checkout`, no session), answering `{orderId, replayed}`;
+//   `409` `walletCreditRequired` / `walletCreditPartial` mean the credit no longer matches the total (CheckoutProblem.WALLET_CHANGED).
 // The address and note are the buyer's personal data: never logged or stored, only sent (SAD §12).
 import { useCallback, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -54,6 +57,8 @@ export const CheckoutProblem = Object.freeze({
   SURVEY_REWARD_NEEDS_ACCOUNT: 'survey-reward-needs-account',
   /** The wallet hold lapsed or the balance went (`409` `walletCreditUnavailable`, ADR-031 D6): apply the credit again. */
   WALLET_UNAVAILABLE: 'wallet-unavailable',
+  /** The credit does not match the total at placement (`409` `walletCreditRequired`, `walletCreditPartial`, backend ADR-089 D6): refresh, choose again. */
+  WALLET_CHANGED: 'wallet-changed',
   INVALID: 'invalid',
   FAILED: 'failed',
 });
@@ -117,11 +122,13 @@ class ProviderNotOffered extends Error {
   }
 }
 
+/** The completion route: with a session after prepare, or with the credit alone (no body, backend ADR-089 D3). */
+const completionRoute = (entry, fullCredit) => `${cartPath(entry)}/checkout/${fullCredit ? 'complete-with-credit' : 'complete'}`;
+
 async function prepare(apiClient, entry, providerId) {
-  // PROVISIONAL (align with store run 37, ADR-031 §3): a provider-free placement sends no `providerId` and gets no session.
-  const { data } = await apiClient.post(`${cartPath(entry)}/checkout`, providerId ? { providerId } : {}, { headers: headersFor(entry) });
+  const { data } = await apiClient.post(`${cartPath(entry)}/checkout`, { providerId }, { headers: headersFor(entry) });
   const sessionId = text(data?.paymentSession?.id);
-  if (!sessionId && providerId) throw new Error('The checkout snapshot has no payment session');
+  if (!sessionId) throw new Error('The checkout snapshot has no payment session');
   return sessionId;
 }
 
@@ -134,9 +141,11 @@ async function prepare(apiClient, entry, providerId) {
 export async function placeOrder(apiClient, { stallId, entry, details, providerId, creditTotal = 0, completionAttempts = 3 }) {
   try {
     await apiClient.put(`${cartPath(entry)}/fulfillment`, details, { headers: headersFor(entry) });
-    let sessionId;
+    // A cart the credit covers in full has no provider: skip prepare entirely (backend ADR-089 D3).
+    const fullCredit = !providerId && creditTotal > 0;
+    let sessionId = null;
     try {
-      sessionId = await prepare(apiClient, entry, providerId);
+      if (!fullCredit) sessionId = await prepare(apiClient, entry, providerId);
     } catch (error) {
       if (refused(error, 'incompleteTotals')) {
         // The statement carries no list: the cart read does (backend ADR-069 D5).
@@ -152,7 +161,7 @@ export async function placeOrder(apiClient, { stallId, entry, details, providerI
     let lastError;
     for (let attempt = 0; attempt < completionAttempts; attempt += 1) {
       try {
-        const { data } = await apiClient.post(`${cartPath(entry)}/checkout/complete`, sessionId ? { sessionId } : {}, { headers: headersFor(entry) });
+        const { data } = await apiClient.post(completionRoute(entry, fullCredit), fullCredit ? undefined : { sessionId }, { headers: headersFor(entry) });
         useCartStore.getState().forgetCart(stallId);
         return { ok: true, orderId: data.orderId };
       } catch (error) {
@@ -196,6 +205,7 @@ export function toCheckoutProblem(error) {
   if (isStallNotOperating(error)) return { problem: CheckoutProblem.STALL_NOT_OPERATING };
   if (refused(error, PromotionReason.USAGE_LIMIT_REACHED)) return { problem: CheckoutProblem.PROMOTION_USAGE_LIMIT };
   if (refused(error, WalletReason.CREDIT_UNAVAILABLE)) return { problem: CheckoutProblem.WALLET_UNAVAILABLE };
+  if (refused(error, WalletReason.CREDIT_REQUIRED) || refused(error, WalletReason.CREDIT_PARTIAL)) return { problem: CheckoutProblem.WALLET_CHANGED };
   if (refused(error, PromotionReason.SURVEY_REWARD_BOUND)) return { problem: CheckoutProblem.SURVEY_REWARD_BOUND };
   if (refused(error, PromotionReason.SURVEY_REWARD_NEEDS_ACCOUNT)) return { problem: CheckoutProblem.SURVEY_REWARD_NEEDS_ACCOUNT };
   if (refused(error, 'fulfillmentModeUnavailable') || refused(error, 'fulfillmentNotSupported')) return { problem: CheckoutProblem.INVALID, fieldErrors: { mode: MODE_UNAVAILABLE } };

@@ -92,7 +92,7 @@ function toDeliveryAddress(raw) {
 }
 
 /**
- * `BuyerOrderDetail` → `{ id, displayId, storeId, total, providerId, paymentState, buyerStatus, fulfillmentMode,
+ * `BuyerOrderDetail` → `{ id, displayId, storeId, total, creditTotal, providerId, paymentState, buyerStatus, fulfillmentMode,
  * lines, deliveryAddress, createdAt, canceledAt }`, or null without an ID. `total` is whole VND or null; an
  * unknown payment state is null; `buyerStatus` is kept as sent (buyerStatusLabel() words an unknown value).
  */
@@ -108,6 +108,7 @@ export function toOrder(raw) {
     total: isVnd ? vnd(raw.totals?.total) : null,
     providerId: text(raw.payment?.providerId) || null,
     paymentState: PAYMENT_STATES.includes(state) ? state : null,
+    creditTotal: isVnd ? vnd(raw.totals?.creditTotal) ?? 0 : 0,
     buyerStatus: text(raw.buyerStatus) || null,
     fulfillmentMode,
     lines: (Array.isArray(raw.items) ? raw.items : []).map((line) => toOrderLine(line, isVnd)).filter(Boolean),
@@ -330,13 +331,16 @@ export const buyerStatusLabel = (value) => (isKnownBuyerStatus(value) ? BUYER_ST
 export const PaymentView = Object.freeze({
   VIETQR: 'vietqr',
   CASH: 'cash',
-  /** PROVISIONAL (align with store run 37, ADR-031 D8): paid in full from the wallet, no provider. */
+  /** Paid in full from the wallet: no payment object and `totals.creditTotal` covers the total (backend ADR-089 D4). */
   WALLET: 'wallet',
   CAPTURED: 'captured',
   CANCELED: 'canceled',
   PROCESSING: 'processing',
   UNAVAILABLE: 'unavailable',
 });
+
+/** No payment state, no provider and credit covering the total: the order was paid with wallet credit (backend ADR-089 D4). */
+export const isPaidWithCredit = (order) => !order?.providerId && !order?.paymentState && order?.creditTotal > 0 && order.total !== null && order.creditTotal >= order.total;
 
 /** A `vietqr_direct` order awaiting payment: the only case that loads the instructions (D1). */
 export const needsPaymentInstructions = (order) =>
@@ -348,7 +352,8 @@ export const needsPaymentInstructions = (order) =>
  */
 export function paymentViewFor(order, instructions) {
   if (order.buyerStatus === 'canceled' || order.paymentState === PaymentState.CANCELED) return PaymentView.CANCELED;
-  if (order.paymentState === PaymentState.CAPTURED) return order.providerId ? PaymentView.CAPTURED : PaymentView.WALLET;
+  if (order.paymentState === PaymentState.CAPTURED) return PaymentView.CAPTURED;
+  if (isPaidWithCredit(order)) return PaymentView.WALLET;
   if (order.providerId === 'cod') return PaymentView.CASH;
   if (!needsPaymentInstructions(order)) return PaymentView.PROCESSING;
   if (!instructions) return PaymentView.UNAVAILABLE;

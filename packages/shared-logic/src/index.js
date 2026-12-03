@@ -90,6 +90,7 @@ export {
 } from './promotions/promotions.js';
 export {
   WalletReason,
+  WALLET_CHANGED_COPY,
   WALLET_LAPSED_COPY,
   walletReasonOf,
   walletErrorText,

@@ -78,6 +78,7 @@ describe('the order and its instructions (mock)', () => {
       displayId: '1043',
       storeId: 'st_mock_lunch',
       total: 90000,
+      creditTotal: 0,
       providerId: 'vietqr_direct',
       paymentState: 'pending_collection',
       buyerStatus: 'awaiting_payment_confirmation',
@@ -141,7 +142,7 @@ describe('instructions after confirmation or cancellation (backend ADR-060 D7)',
 describe('toOrder and toPaymentInstructions', () => {
   it('reads the order whitelist only, whole VND', () => {
     const order = toOrder({ id: 'o1', displayId: '7', currencyCode: 'VND', totals: { currencyCode: 'VND', total: '45000.00' }, payment: { providerId: 'cod', state: 'weird' }, fulfillment: { mode: 'PICKUP' }, deliveryAddress: { address1: 'Block A2' }, items: [{ title: 'x' }] });
-    expect(order).toEqual({ id: 'o1', displayId: '7', storeId: null, total: 45000, providerId: 'cod', paymentState: null, buyerStatus: null, fulfillmentMode: 'PICKUP', lines: [], deliveryAddress: null, createdAt: null, canceledAt: null });
+    expect(order).toEqual({ id: 'o1', displayId: '7', storeId: null, total: 45000, creditTotal: 0, providerId: 'cod', paymentState: null, buyerStatus: null, fulfillmentMode: 'PICKUP', lines: [], deliveryAddress: null, createdAt: null, canceledAt: null });
     // A pickup order has no delivery address to show; a line without a quantity is left out.
     expect(JSON.stringify(order)).not.toMatch(/Block A2/);
     expect(toOrder({ id: 'o2', totals: { currencyCode: 'USD', total: 5 } }).total).toBeNull();

@@ -4,7 +4,7 @@ import { serveOidcIssuer } from './oidc-issuer.js';
 
 // Wallet credit at checkout (E11-T04, ADR-031) on the production build, 12:30. /api is the mock of the built cart credit routes (backend
 // E07-T04: `PUT|DELETE /carts/{id}/wallet-credit`, the 409 reasons, a 200.000 đ balance) and of the built `GET /me/wallet` (backend ADR-089 D2);
-// the provider-free placement is PROVISIONAL (align with store run 37). Sign-in and /me/customer are stubbed as in checkout.spec.js.
+// the full-credit placement is `POST /carts/{id}/checkout/complete-with-credit` (backend ADR-089 D3). Sign-in and /me/customer are stubbed as in checkout.spec.js.
 // Every intentional 4xx is a refusal of this feature: 403 (the guest's first checkout, `signInRequired`) and 409 (a credit above the total).
 // There is no expected 404 here, so no console location URL rule is needed.
 const LUNCH = new Date('2026-11-23T12:30:00+07:00');
@@ -82,16 +82,18 @@ test('checkout: a guest has no wallet control; signed in, the buyer sees the bal
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toMatch(/availableAmount|wallet-credit/);
 });
 
-test('checkout: credit that covers the whole total hides the payment step and places the order without a provider (PROVISIONAL shape)', async ({ page }, testInfo) => {
+test('checkout: credit that covers the whole total hides the payment step and places the order with one complete-with-credit call', async ({ page }, testInfo) => {
   await reachCheckoutSignedIn(page);
   await wallet(page).getByRole('button', { name: 'Áp dụng' }).click(); // the suggestion: 45.000 covers the dish
   await expect(page.getByTestId('full-credit')).toBeVisible();
   await expect(page.getByRole('group', { name: 'Thanh toán' })).toHaveCount(0);
   expect(await axeViolations(page)).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('wallet-full-credit.png'), fullPage: true });
+  // The guest's refused attempt in reachCheckoutSignedIn also posted /checkout; only the placement is counted here.
+  testInfo.api.length = 0;
   await page.getByRole('button', { name: 'Đặt hàng bằng số dư ví' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Thanh toán đơn hàng' })).toBeVisible();
   await expect(page.getByText('Đã thanh toán bằng số dư ví')).toBeVisible();
-  const checkout = testInfo.api.filter((c) => c.method === 'POST' && /\/checkout(\/complete)?$/.test(c.path));
-  expect(checkout.map((c) => c.path.split('/').slice(-1)[0])).toEqual(['checkout', 'complete']);
+  const checkout = testInfo.api.filter((c) => c.method === 'POST' && /\/checkout(\/|$)/.test(c.path));
+  expect(checkout.map((c) => c.path.split('/').slice(-1)[0])).toEqual(['complete-with-credit']);
 });

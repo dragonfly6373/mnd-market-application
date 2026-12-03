@@ -10,6 +10,7 @@ import {
   offeredPaymentMethods,
   signInPath,
   USAGE_LIMIT_AT_CHECKOUT_COPY,
+  WALLET_CHANGED_COPY,
   WALLET_LAPSED_COPY,
   SURVEY_REWARD_BOUND_COPY,
   SURVEY_REWARD_NEEDS_ACCOUNT_COPY,
@@ -139,6 +140,13 @@ function CheckoutNotice({ outcome }) {
       return (
         <div className="checkout__notice" role="alert">
           <p>{WALLET_LAPSED_COPY}</p>
+        </div>
+      );
+    case CheckoutProblem.WALLET_CHANGED:
+      return (
+        <div className="checkout__notice" role="alert">
+          <p>{WALLET_CHANGED_COPY}</p>
+          <Link to="/cart">Xem lại giỏ hàng</Link>
         </div>
       );
     case CheckoutProblem.PROMOTION_USAGE_LIMIT:

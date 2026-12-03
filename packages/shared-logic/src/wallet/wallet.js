@@ -5,6 +5,8 @@
 // `walletNeedsAccount`, `walletCurrencyUnsupported`, `walletCreditUnavailable`, `walletCreditExceedsTotal` (nothing changes).
 // `prepare` renews the hold, `complete` spends it; a hold that lapsed makes both `409 walletCreditUnavailable`: the buyer
 // applies the credit again (ADR-031 D6). The client sends only the amount, never a price (ADR-001 D5).
+// A cart the credit covers in full is placed by `POST /carts/{id}/checkout/complete-with-credit` (backend ADR-089 D3): no body,
+// no prepare, no provider; its extra refusals are `walletCreditRequired` and `walletCreditPartial` (ADR-089 D6).
 import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApiClient } from '../api/storefront-api.js';
@@ -41,7 +43,8 @@ export function useWalletBalance({ enabled = true } = {}) {
     queryKey: [...walletKeys.all, 'me'],
     queryFn: ({ signal }) => fetchWallet(apiClient, { signal }),
     enabled: enabled && status === SessionStatus.SIGNED_IN,
-    retry: 1,
+    // An ambiguous or guest read will not change by retrying: the balance simply stays hidden (ADR-031 D7).
+    retry: (count, error) => count < 1 && !error?.hasReason?.(WalletReason.CUSTOMER_AMBIGUOUS) && !error?.hasReason?.(WalletReason.NEEDS_ACCOUNT),
   });
 }
 
@@ -51,7 +54,16 @@ export const WalletReason = Object.freeze({
   CURRENCY_UNSUPPORTED: 'walletCurrencyUnsupported',
   CREDIT_UNAVAILABLE: 'walletCreditUnavailable',
   EXCEEDS_TOTAL: 'walletCreditExceedsTotal',
+  /** `complete-with-credit` on a cart without credit (backend ADR-089 D6). */
+  CREDIT_REQUIRED: 'walletCreditRequired',
+  /** `complete-with-credit` on a cart whose credit leaves a payable rest (backend ADR-089 D6). */
+  CREDIT_PARTIAL: 'walletCreditPartial',
+  /** `GET /me/wallet` with several linked customers and none named (backend ADR-089 D5): the balance stays hidden. */
+  CUSTOMER_AMBIGUOUS: 'walletCustomerAmbiguous',
 });
+
+/** Shown when the cart's credit no longer matches its total at placement (`walletCreditRequired`, `walletCreditPartial`). */
+export const WALLET_CHANGED_COPY = 'Số dư ví đã áp dụng không còn khớp với giỏ hàng. Hãy làm mới trang rồi chọn lại cách thanh toán.';
 
 /** Shown when prepare or complete finds the hold lapsed or the balance gone (ADR-031 D6). */
 export const WALLET_LAPSED_COPY = 'Số dư ví không còn đủ hoặc đã hết hạn giữ. Hãy áp dụng lại số dư rồi đặt hàng.';
@@ -61,6 +73,8 @@ const REASON_COPY = Object.freeze({
   [WalletReason.CURRENCY_UNSUPPORTED]: 'Số dư ví chỉ dùng được cho giỏ hàng tính bằng đồng.',
   [WalletReason.CREDIT_UNAVAILABLE]: 'Số dư ví khả dụng không đủ cho số tiền này. Hãy nhập số nhỏ hơn.',
   [WalletReason.EXCEEDS_TOTAL]: 'Số tiền vượt quá số cần thanh toán. Hãy nhập số nhỏ hơn.',
+  [WalletReason.CREDIT_REQUIRED]: WALLET_CHANGED_COPY,
+  [WalletReason.CREDIT_PARTIAL]: WALLET_CHANGED_COPY,
 });
 const BLANK_COPY = 'Nhập số tiền muốn dùng từ ví.';
 const INVALID_COPY = 'Số tiền phải là số nguyên lớn hơn 0.';
@@ -72,7 +86,7 @@ export const walletReasonOf = (error) => Object.values(WalletReason).find((name)
 /** A refusal of the wallet-credit route → Vietnamese buyer text; an unknown reason gets the generic line. */
 export function walletErrorText(error) {
   const reason = walletReasonOf(error);
-  return reason ? REASON_COPY[reason] : GENERIC_COPY;
+  return (reason && REASON_COPY[reason]) || GENERIC_COPY;
 }
 
 /** Client-side check of the typed amount (digits, spaces and dots allowed as separators) → `{ amount, error }`. */

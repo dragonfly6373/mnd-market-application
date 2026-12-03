@@ -85,7 +85,7 @@ function pastOrder(i) {
 export function createOrderBook({ history = 22 } = {}) {
   const orders = new Map();
   let displaySequence = 1040;
-  const record = ({ id, storeId, providerId, total, fulfillmentMode, paymentState = 'pending_collection', buyerStatus = 'awaiting_payment_confirmation', displayId, lines = [], address = null, note = null }) => {
+  const record = ({ id, storeId, providerId, total, creditTotal = 0, fulfillmentMode, paymentState = 'pending_collection', buyerStatus = 'awaiting_payment_confirmation', displayId, lines = [], address = null, note = null }) => {
     displaySequence += 1;
     const order = {
       id,
@@ -93,6 +93,7 @@ export function createOrderBook({ history = 22 } = {}) {
       storeId,
       providerId,
       total,
+      creditTotal,
       fulfillmentMode,
       paymentState,
       buyerStatus,
@@ -135,7 +136,8 @@ const header = (o) => ({
   currencyCode: 'VND',
 });
 const footer = (o) => ({
-  payment: { providerId: o.providerId, state: o.paymentState },
+  // A wallet-credit order has no payment collection: the buyer read carries no payment object (backend ADR-089 D4).
+  payment: o.providerId === null && o.paymentState === null ? null : { providerId: o.providerId, state: o.paymentState },
   fulfillment: { mode: o.fulfillmentMode, state: fulfillmentState(o) },
 });
 const times = (o) => ({ createdAt: o.createdAt, updatedAt: canceledAt(o) ?? o.createdAt, canceledAt: canceledAt(o) });
@@ -146,7 +148,7 @@ const listItem = (o) => ({ ...header(o), total: o.total, itemCount: o.lines.leng
 /** `BuyerOrderDetail`; the address's name and phone are fictional and must never be read by the storefront. */
 const detail = (o) => ({
   ...header(o),
-  totals: { currencyCode: 'VND', total: o.total, merchandiseSubtotal: o.total, merchandiseDiscount: 0, merchandiseTax: 0, shippingSubtotal: 0, shippingDiscount: 0, shippingTax: 0, creditTotal: 0 },
+  totals: { currencyCode: 'VND', total: o.total, merchandiseSubtotal: o.total, merchandiseDiscount: 0, merchandiseTax: 0, shippingSubtotal: 0, shippingDiscount: 0, shippingTax: 0, creditTotal: o.creditTotal },
   items: o.lines.map(toLine(o.id)),
   ...footer(o),
   fulfillment: { ...footer(o).fulfillment, note: o.note ?? null },

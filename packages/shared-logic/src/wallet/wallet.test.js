@@ -87,7 +87,7 @@ describe('refusals in Vietnamese (backend E07-T04 reasons)', () => {
     const error = await refusal(applyWalletCredit(apiClient, entry, 1000));
     expect(error.hasReason(WalletReason.NEEDS_ACCOUNT)).toBe(true);
     expect(walletErrorText(error)).toMatch(/đăng nhập/);
-    for (const reason of Object.values(WalletReason)) expect(walletErrorText({ hasReason: (name) => name === reason })).not.toMatch(/Chưa áp dụng được/);
+    for (const reason of Object.values(WalletReason).filter((name) => name !== WalletReason.CUSTOMER_AMBIGUOUS)) expect(walletErrorText({ hasReason: (name) => name === reason })).not.toMatch(/Chưa áp dụng được/);
     expect(walletErrorText(new Error('x'))).toMatch(/Chưa áp dụng được/);
   });
 
@@ -164,37 +164,73 @@ describe('the balance read (backend ADR-089 D2, store-api E07-T31)', () => {
   });
 });
 
-describe('full-credit placement (ADR-031 D8; PROVISIONAL, align with store run 37)', () => {
-  it('places a fully covered cart without a provider: no providerId, no session, the order is paid and the balance is spent', async () => {
+describe('full-credit placement (ADR-031 D8; backend ADR-089 D3, store run 37)', () => {
+  const posts = (fetchImpl) => fetchImpl.mock.calls.filter(([, init]) => init?.method === 'POST').map(([url]) => new URL(String(url), 'http://x').pathname.replace(/^.*\/carts\/[^/]+/, ''));
+
+  it('places a fully covered cart with ONE call, complete-with-credit: no prepare, no /checkout, no body, the balance is spent', async () => {
     const { apiClient, fetchImpl } = client();
     const entry = await cartOf(apiClient);
     const totals = await applyWalletCredit(apiClient, entry, 90000);
     expect(isFullyCovered(totals)).toBe(true);
     const result = await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: null, creditTotal: totals.credit });
     expect(result.ok).toBe(true);
-    const posts = fetchImpl.mock.calls.filter(([, init]) => init.method === 'POST').map(([url, init]) => [new URL(String(url), 'http://x').pathname, JSON.parse(init.body)]);
-    expect(posts.find(([path]) => path.endsWith('/checkout'))[1]).toEqual({});
-    expect(posts.find(([path]) => path.endsWith('/checkout/complete'))[1]).toEqual({});
+    expect(posts(fetchImpl).filter((path) => path.startsWith('/checkout'))).toEqual(['/checkout/complete-with-credit']);
+    const call = fetchImpl.mock.calls.find(([url]) => String(url).endsWith('/checkout/complete-with-credit'));
+    expect(call[1].body ?? '').toBe('');
     expect((await fetchWallet(apiClient)).balance).toBe(110000);
     const order = await apiClient.get(`/me/orders/${result.orderId}`);
-    expect(order.data.payment).toMatchObject({ state: 'captured' });
+    expect(order.data.payment).toBeNull();
+    expect(order.data.totals.creditTotal).toBe(90000);
     expect(useCartStore.getState().entryFor(LUNCH_STALL.id)).toBeNull();
   });
 
-  it('a partly covered cart still needs a provider, and checkout details skip the payment check only when fully covered', async () => {
-    const { apiClient } = client();
+  it('a partly covered cart keeps the provider path: exactly one prepare, then one complete with the session', async () => {
+    const { apiClient, fetchImpl } = client();
     const entry = await cartOf(apiClient);
     await applyWalletCredit(apiClient, entry, 50000);
-    const result = await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: null, creditTotal: 50000 });
-    expect(result.ok).toBe(false);
+    const result = await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'cod', creditTotal: 50000 });
+    expect(result.ok).toBe(true);
+    expect(posts(fetchImpl).filter((path) => path.startsWith('/checkout'))).toEqual(['/checkout', '/checkout/complete']);
+  });
+
+  it('refuses a partly covered cart without a provider on the client side, and checkout details skip the payment check only when fully covered', async () => {
     const base = { mode: 'PICKUP', paymentMethod: '' };
     const options = { modes: ['PICKUP'], paymentMethods: ['cod'] };
     expect(toCheckoutDetails(base, options).fieldErrors.providerId).toBeTruthy();
     expect(toCheckoutDetails(base, { ...options, fullCredit: true }).fieldErrors.providerId).toBeUndefined();
   });
 
-  it('shows a paid order without a provider as paid from the wallet', () => {
-    expect(paymentViewFor({ buyerStatus: 'preparing', paymentState: 'captured', providerId: null })).toBe('wallet');
-    expect(paymentViewFor({ buyerStatus: 'preparing', paymentState: 'captured', providerId: 'vietqr_direct' })).toBe(PaymentView.CAPTURED);
+  it('answers walletCreditPartial when the credit leaves a rest, and walletCreditRequired without credit; both map to WALLET_CHANGED', async () => {
+    const { apiClient } = client();
+    const entry = await cartOf(apiClient);
+    await apiClient.put(`/carts/${entry.cartId}/fulfillment`, DELIVERY);
+    await applyWalletCredit(apiClient, entry, 50000);
+    const partial = await refusal(apiClient.post(`/carts/${entry.cartId}/checkout/complete-with-credit`));
+    expect(partial.hasReason('walletCreditPartial')).toBe(true);
+    expect(toCheckoutProblem(partial).problem).toBe(CheckoutProblem.WALLET_CHANGED);
+    await removeWalletCredit(apiClient, entry);
+    const none = await refusal(apiClient.post(`/carts/${entry.cartId}/checkout/complete-with-credit`));
+    expect(none.hasReason('walletCreditRequired')).toBe(true);
+    expect(toCheckoutProblem(none).problem).toBe(CheckoutProblem.WALLET_CHANGED);
+    expect(walletErrorText(none)).toMatch(/làm mới/);
+  });
+
+  it('the prepare route still refuses a zero total and a repeat placement replays the same order', async () => {
+    const { apiClient } = client();
+    const entry = await cartOf(apiClient);
+    await apiClient.put(`/carts/${entry.cartId}/fulfillment`, DELIVERY);
+    await applyWalletCredit(apiClient, entry, 90000);
+    const prepare = await refusal(apiClient.post(`/carts/${entry.cartId}/checkout`, { providerId: 'cod' }));
+    expect(prepare.hasReason('noPayableBalance')).toBe(true);
+    const first = await apiClient.post(`/carts/${entry.cartId}/checkout/complete-with-credit`);
+    const again = await apiClient.post(`/carts/${entry.cartId}/checkout/complete-with-credit`);
+    expect(first.data).toMatchObject({ replayed: false });
+    expect(again.data).toMatchObject({ replayed: true, orderId: first.data.orderId });
+  });
+
+  it('shows a wallet-paid order (no payment object, creditTotal covers the total) as paid from the wallet', () => {
+    expect(paymentViewFor({ buyerStatus: 'preparing', paymentState: null, providerId: null, total: 90000, creditTotal: 90000 })).toBe(PaymentView.WALLET);
+    expect(paymentViewFor({ buyerStatus: 'preparing', paymentState: null, providerId: null, total: 90000, creditTotal: 0 })).toBe(PaymentView.PROCESSING);
+    expect(paymentViewFor({ buyerStatus: 'preparing', paymentState: 'captured', providerId: 'vietqr_direct', total: 90000, creditTotal: 0 })).toBe(PaymentView.CAPTURED);
   });
 });

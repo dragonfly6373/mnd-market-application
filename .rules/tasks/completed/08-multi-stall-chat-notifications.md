@@ -24,3 +24,4 @@
 ## Notes
 - 2026-12-03: created by autopilot run 19; only T01 needed no decision.
 - 2026-12-03 (run 20): user decision 24 recorded; T03 cancelled; briefs for T02, T05, T04 staged; host e2e of `786a764` passed.
+- 2026-12-04 (run 23): PASSED on host full gate at `1c46717` (orchestrator, 2026-12-04); Epic 08 closed and archived.

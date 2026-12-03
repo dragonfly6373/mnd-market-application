@@ -32,3 +32,4 @@ A browser spec in each app for the restore: a signed-in buyer on a fresh browser
 - **Changes:** the two new spec files.
 - **Blockers/Decisions:** none. The stand-in session ends at a full page load, so "fresh browser" is emulated by removing `mnd-market.cart` and signing in again.
 - **Next:** host e2e of `open-carts.spec.js`.
+- **Host evidence:** PASSED on host full gate at `1c46717` (orchestrator, 2026-12-04): lint clean, vitest 958/958, build OK, buyer-web e2e 120/120, buyer-zalo-app 50/50 (after test-only fix `1c46717`: the Mini App root URL has no trailing slash).

@@ -32,3 +32,4 @@ Read older chat messages through `meta.cursor` with a "Xem tin nhắn cũ hơn" 
 - **Changes:** `packages/shared-logic/src/chat/chat.js` (`fetchMessages` returns `{messages, cursor}`; `loadOlder`, `hasOlder`), `mocks/chat.mock.js` (limit and cursor), `packages/ui/src/components/Chat.jsx`, `_chat.scss`, tests, both `e2e/chat.spec.js`, ADR-028.
 - **Blockers/Decisions:** ADR-028 D5 records a local ASSUMPTION about the gap case (not a policy). Host e2e pending.
 - **Next:** host e2e of the chat specs.
+- **Host evidence:** PASSED on host full gate at `1c46717` (orchestrator, 2026-12-04): lint clean, vitest 958/958, build OK, buyer-web e2e 120/120, buyer-zalo-app 50/50 (after test-only fix `1c46717`: the Mini App root URL has no trailing slash).

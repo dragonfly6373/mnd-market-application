@@ -26,3 +26,7 @@ Run the gates for Epic 07 and record what is skipped.
 - **Blockers/Decisions:** R36 not built; P1–P5 OPEN; host e2e pending.
 - **Next:** host e2e; user answers on P1–P5; then Option 7 (staged).
 - **Gate results (run 18):** `yarn lint` clean; `yarn check:deps` OK; `yarn vitest run --maxWorkers=2`: 90 files, 913 tests passed (new: `booking-lifecycle.test.js` 12, `BookingLifecycle.test.jsx` of ui 11, page tests of both apps 6+3 each); `yarn build` OK (both apps); `npx playwright test --list`: buyer-web 112 (104 before the lifecycle spec and E06-T01's 4 `csp` tests counted: 100 + 4 CSP + 8 lifecycle), buyer-zalo-app 46 (42 + 4). E2E run: SKIPPED (no browser in this container); host-only.
+
+### 2026-12-03 (Session 2, autopilot run 19)
+- **Verified:** PASSED on host e2e at 70d60ce (orchestrator, 2026-12-03): buyer-web 112/112, lint clean. The Docker image build, the nginx start and the TLS-proxy check stay host-only.
+- **Decisions:** policies P1–P5 decided by user decision 2026-12-03 (16a: "Booking policies ALL APPROVED as the defaults"); see [ADR-023](../../adr/023-booking-buyer-lifecycle.md) §2.

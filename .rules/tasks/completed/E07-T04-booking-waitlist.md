@@ -25,5 +25,9 @@
 ### 2026-12-03 (Session 1, autopilot run 18)
 - **Verified:** see the Epic 07 gate ledger ([E07-T06](E07-T06-epic-gate.md)): `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2`, `yarn build`, `npx playwright test --list`. E2E is host only and was not run here.
 - **References Consulted:** backend ADR-043 D7, D9, §3; `BookingStorefrontController`, `BookingInstanceController`, `PaymentController`; ADR-017, ADR-023.
-- **Blockers/Decisions:** policies P1–P5 OPEN (ADR-023 §2); R36 not accepted or built by the backend.
+- **Blockers/Decisions:** policies P1–P5 decided by user decision 2026-12-03 (ADR-023 §2); R36 was built later the same day (backend ADR-082), adopted by E07-T07.
 - **Next:** host e2e of `booking-lifecycle.spec.js` in both apps; user answers on P1–P5.
+
+### 2026-12-03 (Session 2, autopilot run 19)
+- **Verified:** PASSED on host e2e at 70d60ce (orchestrator, 2026-12-03): buyer-web 112/112, lint clean. The Docker image build, the nginx start and the TLS-proxy check stay host-only.
+- **Decisions:** policies P1–P5 decided by user decision 2026-12-03 (16a: "Booking policies ALL APPROVED as the defaults"); see [ADR-023](../../adr/023-booking-buyer-lifecycle.md) §2.

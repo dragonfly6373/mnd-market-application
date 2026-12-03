@@ -1,24 +1,24 @@
 // The booking lifecycle policy values (ADR-023 D3; backend request R36). ONE place for every value the user has not
 // decided: the storefront words its confirmation texts from it and the provisional mock enforces it. The real rules are the
 // backend's (`cancel.allowed`, `cutoffAt`, `refund` on a my-bookings row): when the user answers P1–P5, change this file and,
-// through R36, the backend. Every value below is a recommendation of the storefront, not a decision.
+// through R36, the backend. Every value below was approved by the user (user decision 2026-12-03, 16a), and equals the backend configuration `store.booking.lifecycle.*` (backend ADR-082).
 //
-// ASSUMPTION (needs user confirmation): every value in BOOKING_POLICY. OPEN (needs user decision): P1–P5 of ADR-023 §2.
+// Decided by user decision 2026-12-03 (16a): every value in BOOKING_POLICY (P1–P5 of ADR-023 §2, all approved as the defaults).
 
 export const RefundMode = Object.freeze({ AUTOMATIC: 'automatic', STAFF: 'staff', NONE: 'none' });
 export const WaitlistMode = Object.freeze({ NOTIFY: 'notify', HOLD: 'hold' });
 
 export const BOOKING_POLICY = Object.freeze({
-  // P1 ASSUMPTION (needs user confirmation): a buyer may cancel until this many minutes before the slot starts (2 hours).
+  // P1 Decided by user decision 2026-12-03: a buyer may cancel until this many minutes before the slot starts (2 hours).
   cancelCutoffMinutes: 120,
-  // P2 ASSUMPTION (needs user confirmation): a self-cancel before the cutoff is refunded in full by the store's staff
+  // P2 Decided by user decision 2026-12-03: a self-cancel before the cutoff is refunded in full by the store's staff
   // (VietQR money is in the seller's account); COD does not exist for a booking.
   refundMode: RefundMode.STAFF,
-  // P3 ASSUMPTION (needs user confirmation): same resource, same price (no payment change), once, same cutoff as P1.
+  // P3 Decided by user decision 2026-12-03: same resource, same price (no payment change), once, same cutoff as P1.
   reschedule: Object.freeze({ sameResourceOnly: true, samePriceOnly: true, maxChanges: 1, cutoffMinutes: 120 }),
-  // P4 ASSUMPTION (needs user confirmation): notify only, the first to book wins.
+  // P4 Decided by user decision 2026-12-03: notify only, the first to book wins.
   waitlistMode: WaitlistMode.NOTIFY,
-  // P5 ASSUMPTION (needs user confirmation): opt-in, one reminder 2 hours before, Web Push only (Zalo ZNS is not live).
+  // P5 Decided by user decision 2026-12-03: opt-in, one reminder 2 hours before, Web Push only (Zalo ZNS is not live).
   reminders: Object.freeze({ defaultEnabled: false, defaultLeadMinutes: Object.freeze([120]), allowedLeadMinutes: Object.freeze([30, 120, 1440]), channels: Object.freeze(['WEB_PUSH']) }),
 });
 

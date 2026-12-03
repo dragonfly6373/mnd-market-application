@@ -44,3 +44,5 @@ The backend sells bookable variants (a court, a session): `GET /booking/resource
 ## 5. Dated Note: Amendment by User Decision 2026-12-03 (decision 16)
 
 The body above is unchanged. **User decision 2026-12-03** (autopilot run 18) unparks the buyer booking lifecycle: self-cancellation, rescheduling, waitlist entry and reminder preferences. This amends §2 D8 and §3 ("no cancel or reschedule button; deferred", "Deferred: self-cancellation and rescheduling; waitlists; booking reminders"). It also amends the backend's user-approved ADR-043 D9 (self-cancellation, rescheduling and refunds deferred to backend E08-T04/T05); no backend file is edited. The replacement is [ADR-023](023-booking-buyer-lifecycle.md), whose policy values stay OPEN until the user answers. "Deferred: a standalone hold with a countdown; staff or check-in views; QR tickets; participant details forms" remains deferred.
+
+> Dated note 2026-12-03 (run 19): the booking lifecycle policies P1–P5 of ADR-023 were decided by user decision 2026-12-03 (16a, all approved as the defaults); D8's "no buyer self-cancel" stays superseded by ADR-023.

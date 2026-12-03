@@ -1,6 +1,6 @@
 # Epic 06: Web Image Security Headers
 
-**Status:** COMPLETE (archived 2026-12-03; host e2e of `csp.spec.js` pending)
+**Status:** COMPLETE (archived 2026-12-03; host e2e of `csp.spec.js` PASSED at 70d60ce (orchestrator, 2026-12-03); the image build stays host-only)
 **Phase:** E (security foundation)
 **Goal and ownership:** A Content-Security-Policy and transport headers for the `buyer-web` image, with the TLS setup it expects documented. User decision 2026-12-03 (decision 16) unparks Option 1.
 **Reading list:** [ADR-022](../../adr/022-web-csp-and-transport-headers.md); [Storefront SAD](../../specs/02-1_SAD_Storefront.md) §2 (container image), §12; [plan](../../plans/csp-and-booking-lifecycle-plan.md); backend ADR-064 D6.

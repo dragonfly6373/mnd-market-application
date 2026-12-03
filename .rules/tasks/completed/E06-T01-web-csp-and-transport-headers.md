@@ -16,7 +16,7 @@ The nginx image sends the CSP of ADR-022 D1 with origins from run-time configura
 - [x] Policy template, entrypoint script and style hash wired into the Dockerfile; no `unsafe-*`, no hard-coded host (unit tests).
 - [x] Origins validated at start-up; a bad value stops the container (unit tests of the script).
 - [x] HSTS only for a TLS request; `Referrer-Policy`, `X-Content-Type-Options`, `Permissions-Policy` on every site location (unit tests).
-- [x] e2e `csp.spec.js` (project `csp-phone-360`) is listed (`--list`: 104 tests, 4 new); **host run pending**, never run here (no browser).
+- [x] e2e `csp.spec.js` (project `csp-phone-360`) is listed (`--list`: 104 tests, 4 new); host e2e PASSED at 70d60ce, never run here (no browser).
 - [x] Gates: lint, check:deps, vitest, build, `playwright --list`.
 - [x] No secrets; no personal data in the policy or logs.
 
@@ -33,3 +33,7 @@ The nginx image sends the CSP of ADR-022 D1 with origins from run-time configura
 - **Changes:** `nginx/content-security-policy.inc.template`, `nginx/06-csp-config.envsh`, `nginx/security-headers.conf`, `nginx/default.conf.template` (HSTS map, includes), `Dockerfile` (filter, hashes, env docs), `scripts/csp-style-hash.js`, `build/csp.js`, `build/csp.test.js`, `vite.config.js` (`preview.headers`), `playwright.config.js` (CSP build and project), `e2e/csp.spec.js`; ADR-022, SAD §2, §12.
 - **Blockers/Decisions:** ASSUMPTIONs of ADR-022 §2 (HSTS value, `form-action`, Permissions-Policy list, no reporting, Zalo host CSP, no preload/COOP).
 - **Next:** host e2e of `csp.spec.js` and an image build with `CSP_IMG_ORIGINS`/`CSP_CONNECT_ORIGINS`.
+
+### 2026-12-03 (Session 2, autopilot run 19)
+- **Verified:** PASSED on host e2e at 70d60ce (orchestrator, 2026-12-03): buyer-web 112/112, lint clean. The Docker image build, the nginx start and the TLS-proxy check stay host-only.
+- **Decisions:** the ASSUMPTIONs of ADR-022 §2 (HSTS value, `form-action`, Permissions-Policy list, no reporting, Zalo CSP, no COOP) are NOT confirmed; their markers stay.

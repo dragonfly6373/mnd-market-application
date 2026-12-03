@@ -7,23 +7,21 @@
 - **Boundaries:** `apps/buyer-web`, `apps/buyer-zalo-app`, `packages/shared-logic`, `packages/ui`; no merchant screens (`mnd-admin-webapp`); no money movement.
 - **Specs:** [Storefront SAD](../specs/02-1_SAD_Storefront.md) (§5.1 cart, §7 notifications; updated when an option is chosen)
 - **ADRs:** [ADR-025](../adr/025-multi-stall-chat-notifications.md) (D1 built, §2 OPEN); [ADR-001](../adr/001-storefront-architecture.md) D5, D6, D9
-- **Backend Dependencies:** `MARKET-REQ-2026-12-03-multi-stall-checkout`, `…-buyer-seller-chat`, `…-notification-inbox-and-events` (all open; the first is needed only for M-B/M-C)
+- **Backend Dependencies:** `MARKET-REQ-2026-12-03-multi-stall-checkout`, `…-buyer-seller-chat`, `…-notification-inbox-and-events` (R38 not needed after decision 24; R39 and R40 approved and built by the backend, store-api run 29)
 
 ## 2. Dependency Graph & Critical Path
-- E08-T01 (booking push opens `/bookings`): no dependency. Done.
-- E08-T02 (cart list, M-A) ← answer M1 = M-A. No backend request. Next candidate once answered.
-- E08-T03 (batch checkout) ← M1 = M-B ← multi-stall checkout request answered and built.
-- E08-T04 (chat) ← M2–M5 answered ← chat request answered and built.
-- E08-T05 (notification inbox) ← M6, M7 answered ← inbox request answered and built.
-- Parallel: E08-T02 is independent of T04 and T05.
+- E08-T01 (booking push opens `/bookings`): done.
+- E08-T02 (cart list, M-A, ADR-025 D4): no backend dependency beyond one possible small read request (open carts list). Starts first.
+- E08-T05 (inbox, M6–M7) ← R40 (backend ADR-085) and E08-T04 (chat, M2–M5) ← R39 (backend ADR-084): provisional mock until committed.
+- E08-T03 cancelled (M-A). T02, T05, T04 are independent.
 
 ## 3. Work Breakdown Structure
 ### Current Phase: F (Option 7)
 - [x] E08-T01: booking push opens the bookings list ([ADR-025](../adr/025-multi-stall-chat-notifications.md) D1)
-- [ ] E08-T02: "Giỏ của tôi", the carts of every stall listed together (blocked: M1)
-- [ ] E08-T03: one checkout action for several stalls (blocked: M1 = M-B and the backend)
-- [ ] E08-T04: chat with a stall (blocked: M2–M5 and the backend)
-- [ ] E08-T05: notification inbox (blocked: M6, M7 and the backend)
+- [ ] E08-T02: "Giỏ của tôi", the carts of every stall listed together (D4, D5)
+- [x] E08-T03: cancelled (M1 = M-A)
+- [ ] E08-T05: notification inbox and promotions opt-in (D7)
+- [ ] E08-T04: chat on the order detail (D6)
 
 ## 4. Phase Verification Gates
 - **Entry Criteria:** Epic 07 complete; ADR-025 approved.
@@ -31,3 +29,4 @@
 
 ## 5. Decisions & Progress
 - 2026-12-03 (run 19): plan and ADR-025 written; E08-T01 built; R-requests written; M1–M7 OPEN.
+- 2026-12-03 (run 20): user decision 2026-12-03 (decision 24) approves M1–M7 as recommended; T03 cancelled; T02, T05, T04 staged.

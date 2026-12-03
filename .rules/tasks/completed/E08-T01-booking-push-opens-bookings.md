@@ -25,3 +25,4 @@
 - **Verified:** see the final gate results of run 19 in the commit; the real push on a device is host-only (needs a browser and a VAPID key).
 - **Changes:** `public/sw.js`, `src/platform/service-worker.test.js`.
 - **Next:** none; T02..T05 wait for the user's answers.
+- **Host e2e (2026-12-03, run 20):** PASSED on host e2e at 786a764 (orchestrator, 2026-12-03); gate numbers as in the E07-T07 ledger.

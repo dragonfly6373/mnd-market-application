@@ -29,3 +29,4 @@ Replace the provisional R36 shapes in `shared-logic`, `ui` and both apps with th
 - **Changes:** `booking-lifecycle.js`, `booking-policy.js`, `booking.js`, `mocks/booking-lifecycle.mock.js`, `Bookings.jsx`, both `BookingsPage.jsx`, tests and e2e specs.
 - **Blockers/Decisions:** R37 sent; backend ASSUMPTIONs listed in ADR-024 D5 need user confirmation.
 - **Next:** host e2e; Option 7.
+- **Host e2e (2026-12-03, run 20):** PASSED on host e2e at 786a764 (orchestrator, 2026-12-03): lint clean, vitest 918/918, build OK, buyer-web e2e 112/112, buyer-zalo-app 46/46 (`logs/host-gate-storefront-786a764.log` on the host).

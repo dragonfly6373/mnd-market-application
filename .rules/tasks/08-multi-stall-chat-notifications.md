@@ -1,21 +1,22 @@
 # Epic 08: Multi-Stall Cart, Chat and Notifications (Option 7)
 
-**Status:** ACTIVE: T01 done; T02..T05 BLOCKED on the OPEN decisions of [ADR-025](../adr/025-multi-stall-chat-notifications.md) §2 (needs user decision) and the three backend requests
+**Status:** ACTIVE: T01 done; M1–M7 decided by user decision 2026-12-03 (decision 24, [ADR-025](../adr/025-multi-stall-chat-notifications.md) D4–D7); T02, T05, T04 unblocked (R39, R40 built in parallel by the backend; provisional mock until committed); T03 cancelled
 **Phase:** F
 **Goal and ownership:** shop several stalls, chat with a stall, and be notified, in both apps. Unparked by user decision 2026-12-03 (decision 16, Option 7).
 **Reading list:** [ADR-025](../adr/025-multi-stall-chat-notifications.md); [plan](../plans/multi-stall-chat-notifications-plan.md); [ADR-001](../adr/001-storefront-architecture.md) D5, D6, D9; requests `/contracts/backend-requests/MARKET-REQ-2026-12-03-{multi-stall-checkout,buyer-seller-chat,notification-inbox-and-events}.md`.
-**Prerequisites and boundaries:** Epic 07 (complete). No merchant screens. Nothing here chooses a product option for the user.
+**Prerequisites and boundaries:** Epic 07 (complete). No merchant screens; no staff review UI.
 
 ## Tasks
 
 - [x] E08-T01: a booking push opens the bookings list. [brief](completed/E08-T01-booking-push-opens-bookings.md)
-- [ ] E08-T02: "Giỏ của tôi" lists the carts of every stall (blocked: M1 = M-A).
-- [ ] E08-T03: one checkout action for several stalls (blocked: M1 = M-B, backend request).
-- [ ] E08-T04: chat with a stall (blocked: M2–M5, backend request).
-- [ ] E08-T05: notification inbox (blocked: M6, M7, backend request).
+- [ ] E08-T02: "Giỏ của tôi" lists the carts of every stall, one card and one checkout button each; the header count is the sum (M1 = M-A, ADR-025 D4, D5). [brief](backlog/E08-T02-multi-stall-cart-list.md)
+- [x] ~~E08-T03: one checkout action for several stalls~~ **cancelled** (M1 = M-A, no batch checkout; R38 not needed).
+- [ ] E08-T05: notification inbox in both apps and the promotions opt-in (M6, M7; ADR-025 D7; R40). [brief](backlog/E08-T05-notification-inbox.md)
+- [ ] E08-T04: chat on the order detail (M2–M5; ADR-025 D6; R39). [brief](backlog/E08-T04-order-chat.md)
 
 ## Verification Gates
 `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2`, `yarn build`; e2e host only.
 
 ## Notes
 - 2026-12-03: created by autopilot run 19; only T01 needed no decision.
+- 2026-12-03 (run 20): user decision 24 recorded; T03 cancelled; briefs for T02, T05, T04 staged; host e2e of `786a764` passed.

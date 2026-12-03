@@ -165,6 +165,8 @@ Every screen has loading, empty, error, and offline states. A stall that stops o
 
 Prices, lines, and totals are never kept in a client store. They come from the cart query.
 
+**Several stalls (user decision 2026-12-03 (decision 24), M1 = M-A; [ADR-025](../adr/025-multi-stall-chat-notifications.md) D4, D5; amends ADR-001 D6).** `cartsByStall` already holds one cart per stall. Adding a product from another stall no longer asks "keep or start new": the existing carts stay and that stall's cart is opened or reused. "Giỏ của tôi" lists one card per stall (own lines, own subtotal from that cart's read, own "Đặt hàng"); the header count is the sum of quantities over all carts. The client never merges carts or sums prices across stalls; each order has one payee. Chat (per order) and the inbox: ADR-025 D6, D7.
+
 ### 5.2 Server state (TanStack Query)
 
 Keys come from one factory per domain (`cluster`, `listing`, `stall`, `cart`, `order`). After a cart mutation, invalidate that cart's detail key. Retries happen only on network and 5xx failures.

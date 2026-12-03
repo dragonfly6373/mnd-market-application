@@ -177,6 +177,9 @@ describe('placeOrder (ADR-006 D6, D7)', () => {
   it('maps each reason of backend ADR-069 D3 to a problem, without reading the cart or the stall', () => {
     const withReason = (status, reason) => new ApiRequestError({ status, errors: [{ code: status === 403 ? 'VALIDATION_ERROR' : 'DOMAIN_CONFLICT', message: 'x', reason }] });
     expect(toCheckoutProblem(withReason(403, 'signInRequired'))).toEqual({ problem: CheckoutProblem.SIGN_IN_REQUIRED });
+    // After the IAM cutover (backend E20-T10) the 403 envelope code is FORBIDDEN; the reason decides, not the code.
+    expect(toCheckoutProblem(new ApiRequestError({ status: 403, errors: [{ code: 'FORBIDDEN', message: 'x', reason: 'signInRequired' }] }))).toEqual({ problem: CheckoutProblem.SIGN_IN_REQUIRED });
+    expect(toCheckoutProblem(new ApiRequestError({ status: 401, errors: [{ code: 'UNAUTHORIZED', message: 'x', reason: 'signInRequired' }] }))).toEqual({ problem: CheckoutProblem.SIGN_IN_REQUIRED });
     expect(toCheckoutProblem(withReason(409, 'stallNotOperating'))).toEqual({ problem: CheckoutProblem.STALL_NOT_OPERATING });
     expect(toCheckoutProblem(withReason(409, 'surveyRewardBoundToAnotherCustomer'))).toEqual({ problem: CheckoutProblem.SURVEY_REWARD_BOUND });
     expect(toCheckoutProblem(withReason(403, 'surveyRewardNeedsAccount'))).toEqual({ problem: CheckoutProblem.SURVEY_REWARD_NEEDS_ACCOUNT });

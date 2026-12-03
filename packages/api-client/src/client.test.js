@@ -109,6 +109,30 @@ describe('errors', () => {
     expect(error.hasCode('SOME_CODE')).toBe(true);
   });
 
+  // Backend E20-T10 (user decision 26a): after the IAM cutover a 401 carries `UNAUTHORIZED` and a 403 `FORBIDDEN`; before it, `VALIDATION_ERROR`.
+  // The kind comes from the HTTP status, so both shapes behave the same.
+  it.each([
+    [401, 'VALIDATION_ERROR', ErrorKind.UNAUTHORIZED],
+    [401, 'UNAUTHORIZED', ErrorKind.UNAUTHORIZED],
+    [403, 'VALIDATION_ERROR', ErrorKind.FORBIDDEN],
+    [403, 'FORBIDDEN', ErrorKind.FORBIDDEN],
+  ])('status %i with envelope code %s is kind %s, and keeps a reason', async (status, code, kind) => {
+    const { client } = setup({ response: respond(status, { data: null, meta: null, errors: [{ code, message: 'Refused', reason: 'signInRequired' }] }) });
+    const error = await failure(client.get('/x'));
+    expect(error).toMatchObject({ status, kind });
+    expect(error.hasCode(code)).toBe(true);
+    expect(error.hasReason('signInRequired')).toBe(true);
+  });
+
+  it('expires the session on a 401 whichever envelope code it carries', async () => {
+    for (const code of ['VALIDATION_ERROR', 'UNAUTHORIZED']) {
+      const onUnauthorized = vi.fn();
+      const { client } = setup({ response: respond(401, { data: null, meta: null, errors: [{ code, message: 'x' }] }), getAccessToken: () => 'jwt-abc', onUnauthorized });
+      await failure(client.get('/x'));
+      expect(onUnauthorized).toHaveBeenCalledWith({ accessToken: 'jwt-abc' });
+    }
+  });
+
   it('names a refusal by its code or by an additive reason (our R21), and drops a blank reason', async () => {
     const errors = [{ code: 'DOMAIN_CONFLICT', message: 'The stall is not taking orders now', reason: 'stallNotOperating' }, { code: 'signInRequired', message: 'x', reason: '' }];
     const { client } = setup({ response: respond(409, { data: null, meta: null, errors }) });

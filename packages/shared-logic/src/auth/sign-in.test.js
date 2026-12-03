@@ -57,6 +57,15 @@ describe('completeSignIn (ADR-004 D3, D6)', () => {
     }
   });
 
+  it.each([
+    [401, 'VALIDATION_ERROR'],
+    [401, 'UNAUTHORIZED'],
+    [403, 'VALIDATION_ERROR'],
+    [403, 'FORBIDDEN'],
+  ])('a %i with envelope code %s (backend E20-T10) is a refused account', async (status, code) => {
+    expect(await completeSignIn(backend({ login: () => failure(status, code) }).apiClient, { idToken: ID_TOKEN })).toEqual({ ok: false, problem: SignInProblem.ACCOUNT_REFUSED });
+  });
+
   it('explains a refused account, and reports other failures by kind', async () => {
     expect(await completeSignIn(backend({ login: () => failure(401) }).apiClient, { idToken: ID_TOKEN })).toEqual({ ok: false, problem: SignInProblem.ACCOUNT_REFUSED });
     const offline = await completeSignIn(backend({ login: () => Promise.reject(new TypeError('Failed to fetch')) }).apiClient, { idToken: ID_TOKEN });

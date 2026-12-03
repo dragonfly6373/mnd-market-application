@@ -51,6 +51,27 @@ describe('service worker (E02-T12)', () => {
     expect(self.registration.showNotification.mock.calls.map((c) => c[1].data.path)).toEqual(['/orders', '/orders', '/orders', '/orders']);
   });
 
+  it('shows a booking message with its own text and opens the bookings list (ADR-025 D1)', async () => {
+    const { self, handlers } = load();
+    const booking = (event) => ({ title: { vi: 'Sắp đến giờ đặt chỗ' }, body: { vi: 'Bạn có một lịch đặt chỗ sắp diễn ra.' }, data: { event, path: '/bookings' } });
+    await push(handlers, booking('booking_reminder'));
+    await push(handlers, booking('booking_waitlist_open'));
+    await push(handlers, { data: { event: 'booking_reminder', path: '/bookings' } });
+    const calls = self.registration.showNotification.mock.calls;
+    expect(calls[0][1]).toEqual({ body: 'Bạn có một lịch đặt chỗ sắp diễn ra.', tag: 'booking_reminder', data: { path: '/bookings' } });
+    expect(calls[1][1].tag).toBe('booking_waitlist_open');
+    expect(calls[2][1].body).toBe('Lịch đặt của bạn có cập nhật mới.');
+    // Another path or a forged event never reaches the tag or the tap target.
+    await push(handlers, { data: { event: 'x'.repeat(5), path: '/bookings/evil' } });
+    expect(calls[3][1]).toMatchObject({ tag: '/orders', data: { path: '/orders' } });
+    let waited;
+    const focused = { url: 'https://market.example.test/', focus: vi.fn(async () => ({ navigate: vi.fn(async () => {}) })) };
+    const tapped = load({ windows: [focused] });
+    tapped.handlers.notificationclick({ notification: { close: vi.fn(), data: { path: '/bookings' } }, waitUntil: (p) => (waited = p) });
+    await waited;
+    expect((await focused.focus.mock.results[0].value).navigate).toHaveBeenCalledWith('https://market.example.test/bookings');
+  });
+
   it('a tap focuses an open window and navigates it, else opens one', async () => {
     const focused = { url: 'https://market.example.test/', focus: vi.fn(async () => ({ navigate: vi.fn(async () => {}) })) };
     const { handlers, self } = load({ windows: [focused] });

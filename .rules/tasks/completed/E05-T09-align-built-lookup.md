@@ -32,3 +32,6 @@ Replace the provisional lookup with the built one in `shared-logic/booking`, the
 - **Changes:** `shared-logic/booking/booking.js` (`fetchVariantResources` splits into batches of 50 and merges; `ResourceKind`, `toResourceKind`; markers removed), `index.js`, `mocks/booking.mock.js` (`kind: FACILITY`, unreachable channel `200 []`, 51 IDs `400 invalidVariantIds`), marker comments in mocks, both `StallPage.jsx`, both stall-booking tests and slot-picker specs; tests in `booking.test.js`; INDEX correction note.
 - **Blockers/Decisions:** `400 invalidVariantIds` cannot come from this client (blank lists are never sent, batches are at most 50); if it did, it is a failure and every variant stays ordinary (ADR-019 D4). ASSUMPTION: an unknown `kind` is read as `other` and the variant stays bookable (`packages/shared-logic/src/booking/booking.js`, `toResourceKind`). `Cache-Control` is the backend's; the client keeps its own 60 s `staleTime`.
 - **Next:** final Epic 05 gate.
+
+### 2026-12-03 (Session 2, autopilot run 15: host evidence)
+- **Verified (host, orchestrator, at `e05caf1`):** `yarn lint` OK; vitest 816/816; host e2e buyer-web 94/94, buyer-zalo-app 39/39. Run 14 merged: `main` = `sandbox/main` = `e05caf1`. Backend R35 (E17-T14) is merged in backend `main` `784fff2` (host test-postgres 2931/0).

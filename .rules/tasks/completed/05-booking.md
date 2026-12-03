@@ -43,3 +43,4 @@ As Epic 03.
 - 2026-12-02 (run 13): user decision 2026-12-02 (R30 option B): bookable variants are sold in phase 1 and found by a booking-owned lookup (R35, [ADR-019](../../adr/019-user-decisions-r26-r30.md) D1). E05-T02 unblocked on a provisional mock of R35. E05-T07 host e2e PASSED at 71bf950 (orchestrator 2026-12-02).
 - 2026-12-02 (run 13): E05-T02 approved on a provisional mock of R35 (sent); E05-T08 (second partial gate). E05-T09 waits for the backend.
 - 2026-12-02 (run 14): host e2e passed at cee8e55; R35 answered and built (backend E17-T14); E05-T09 approved; epic archived. Carried: the host check against a rebuilt mnd-dev (backend merge pending).
+- 2026-12-03 (run 15): PASSED on host e2e at e05caf1, orchestrator 2026-12-03 (buyer-web 94/94, buyer-zalo-app 39/39, vitest 816/816, `yarn lint` OK). R35 (backend E17-T14) is merged in backend `main` `784fff2`.

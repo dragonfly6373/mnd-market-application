@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned and autopilot agent
 - **Branch:** sandbox/main
-- **Parent Epic:** [tasks/08-multi-stall-chat-notifications.md](../08-multi-stall-chat-notifications.md); master index `tasks/README.md`
+- **Parent Epic:** [tasks/08-multi-stall-chat-notifications.md](08-multi-stall-chat-notifications.md); master index `tasks/README.md`
 - **Specs & ADRs:** [ADR-025](../../adr/025-multi-stall-chat-notifications.md) D4, D5; [Storefront SAD](../../specs/02-1_SAD_Storefront.md) §5.1
 - **Backend Contracts:** none for the list (each cart read by `GET /carts/{cartId}`); a small open-carts read request if no route lists them
 - **Prerequisites:** Epic 07 complete; user decision 2026-12-03 (decision 24)

@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned and autopilot agent
 - **Branch:** sandbox/main
-- **Parent Epic:** [tasks/08-multi-stall-chat-notifications.md](../08-multi-stall-chat-notifications.md); master index `tasks/README.md`
+- **Parent Epic:** [tasks/08-multi-stall-chat-notifications.md](08-multi-stall-chat-notifications.md); master index `tasks/README.md`
 - **Specs & ADRs:** [ADR-025](../../adr/025-multi-stall-chat-notifications.md) D6; [Storefront SAD](../../specs/02-1_SAD_Storefront.md) §5.1
 - **Backend Contracts:** R39 / backend ADR-084 (approved by decision 24; its buyer routes, E21-T02, are **not committed** in `/mnd-store-api` yet): **PROVISIONAL mock and adapter** (`chat/chat.js`, `mocks/chat.mock.js`), shapes from our R39 request and ADR-084 A2, A5, A6
 - **Prerequisites:** Epic 07 complete; user decision 2026-12-03 (decision 24)

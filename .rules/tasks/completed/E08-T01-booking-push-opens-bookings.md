@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned and autopilot agent
 - **Branch:** sandbox/main
-- **Parent Epic:** [08-multi-stall-chat-notifications.md](../08-multi-stall-chat-notifications.md); master index [`tasks/README.md`](../README.md)
+- **Parent Epic:** [08-multi-stall-chat-notifications.md](08-multi-stall-chat-notifications.md); master index [`tasks/README.md`](../README.md)
 - **Specs & ADRs:** [ADR-025](../../adr/025-multi-stall-chat-notifications.md) D1; [ADR-024](../../adr/024-built-booking-lifecycle-contract.md); [ADR-023](../../adr/023-booking-buyer-lifecycle.md) D7
 - **Backend Contracts:** backend ADR-082 D8 (push events `booking_reminder`, `booking_waitlist_open`, path `/bookings`); backend ADR-050
 - **Prerequisites:** E02-T12, E02-T35 (web push), E07-T07

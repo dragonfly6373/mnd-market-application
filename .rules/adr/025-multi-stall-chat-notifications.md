@@ -7,7 +7,7 @@
 - backend ADR-047 D8: "One cart, one order, and one payee per stall. A cart is already scoped to one store, so a multi-stall cart is deferred."; §3 "Multi-stall carts and one payment for several stalls." and "in-app buyer–seller chat" are out of scope. `grep` of `modules/` finds no conversation, message or chat model (only `PublicStallContact`, the Zalo contact).
 - backend ADR-050 / Web Push (`WebPushController`, `WebPushTemplates`): order-status messages; ADR-082 D8 adds `booking_reminder` and `booking_waitlist_open`, "fixed text per event … and the path `/bookings`: no name, phone, address or amount". The channel list is `web_push`; Zalo ZNS is not live. There is no list of sent messages.
 **Backend requests:** R38 not needed (M-A); R39 and R40 approved and being built by the backend (store-api run 29). Written files: [multi-stall checkout](/contracts/backend-requests/MARKET-REQ-2026-12-03-multi-stall-checkout.md), [buyer–seller chat](/contracts/backend-requests/MARKET-REQ-2026-12-03-buyer-seller-chat.md), [notification inbox and events](/contracts/backend-requests/MARKET-REQ-2026-12-03-notification-inbox-and-events.md).
-**Tasks:** [Epic 08](../tasks/08-multi-stall-chat-notifications.md); plan [multi-stall-chat-notifications-plan](../plans/multi-stall-chat-notifications-plan.md).
+**Tasks:** [Epic 08](../tasks/completed/08-multi-stall-chat-notifications.md); plan [multi-stall-chat-notifications-plan](../plans/multi-stall-chat-notifications-plan.md).
 
 ## 1. Decisions
 

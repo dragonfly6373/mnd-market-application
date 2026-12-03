@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned and autopilot (sandbox-autopilot)
 - **Branch:** sandbox/main
-- **Parent Epic:** [08-multi-stall-chat-notifications.md](../08-multi-stall-chat-notifications.md); master index `tasks/README.md`
+- **Parent Epic:** [08-multi-stall-chat-notifications.md](08-multi-stall-chat-notifications.md); master index `tasks/README.md`
 - **Specs & ADRs:** [ADR-028](../../adr/028-chat-history-paging.md) D1–D5; supersedes in part ADR-026 D2
 - **Backend Contracts:** backend ADR-084 (built); no open MARKET-REQ
 - **Prerequisites:** E08-T06 (approved)

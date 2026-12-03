@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned and autopilot agent
 - **Branch:** sandbox/main
-- **Parent Epic:** [tasks/08-multi-stall-chat-notifications.md](../08-multi-stall-chat-notifications.md); master index `tasks/README.md`
+- **Parent Epic:** [tasks/08-multi-stall-chat-notifications.md](08-multi-stall-chat-notifications.md); master index `tasks/README.md`
 - **Specs & ADRs:** [ADR-026](../../adr/026-built-order-chat-contract.md) D1–D5; [ADR-025](../../adr/025-multi-stall-chat-notifications.md) D6; [Storefront SAD](../../specs/02-1_SAD_Storefront.md) §5.1
 - **Backend Contracts:** backend ADR-084 (E21-T02 built, `ff4dc0e5`); `MARKET-REQ-2026-12-03-buyer-seller-chat.ANSWER.md`
 - **Prerequisites:** E08-T04 approved; backend E21-T02 built

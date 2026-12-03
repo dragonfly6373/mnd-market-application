@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned and autopilot agent
 - **Branch:** sandbox/main
-- **Parent Epic:** [tasks/08-multi-stall-chat-notifications.md](../08-multi-stall-chat-notifications.md); master index `tasks/README.md`
+- **Parent Epic:** [tasks/08-multi-stall-chat-notifications.md](08-multi-stall-chat-notifications.md); master index `tasks/README.md`
 - **Specs & ADRs:** [ADR-025](../../adr/025-multi-stall-chat-notifications.md) D7; [Storefront SAD](../../specs/02-1_SAD_Storefront.md) §5.1
 - **Backend Contracts:** R40 / backend ADR-085, **built and committed** (E21-T01; `BuyerInboxController`, read in `/mnd-store-api`): `GET /me/notifications`, `POST /me/notifications/{id}/read`, `POST /me/notifications/read-all`, `GET`/`PUT /me/notification-preferences` with the channel `promotions`; no provisional adapter
 - **Prerequisites:** Epic 07 complete; user decision 2026-12-03 (decision 24)

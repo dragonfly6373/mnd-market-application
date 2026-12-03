@@ -1,0 +1,16 @@
+# Content-Security-Policy of the buyer-web site (ADR-022 D1). The nginx image renders this template at start-up
+# with envsubst, limited to API_* and CSP_* variables (NGINX_ENVSUBST_FILTER); 06-csp-config.sh sets and checks
+# them. The output is `content-security-policy.inc` (not `*.conf`, so nginx does not load it by itself); every
+# location that serves the site includes it, because an add_header inside a location replaces the server-level
+# ones.
+#
+# - script-src 'self': no inline script and no eval (the build emits none).
+# - style-src 'self' plus the hash of the one inline <style data-shell> the build inlines (ADR-010 D2); the hash is
+#   computed at image build time (scripts/csp-style-hash.js), never `unsafe-inline`.
+# - img-src 'self' plus the listing media origin(s): the backend's STORE_MEDIA_PUBLIC_BASE_URL (backend ADR-064 D6).
+# - connect-src 'self' (the same-origin /api) plus the OIDC issuer origin (discovery and token endpoint) and any
+#   other origin the deployment names.
+# - form-action 'self': the OIDC sign-in redirect is a navigation, not a form post, so it needs no provider origin.
+# - frame-ancestors 'none' replaces X-Frame-Options in modern browsers (the header stays for old ones).
+# The e2e (e2e/csp.spec.js) reads this file, so the proof tests exactly what nginx serves.
+add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' ${CSP_STYLE_SOURCES}; img-src 'self' ${CSP_IMG_ORIGINS}; font-src 'self'; connect-src 'self' ${CSP_CONNECT_ORIGINS}; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;

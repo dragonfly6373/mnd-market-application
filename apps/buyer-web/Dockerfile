@@ -11,7 +11,10 @@
 #   docker build -f apps/buyer-web/Dockerfile \
 #     --build-arg VITE_STOREFRONT_PUBLISHABLE_KEY=pk_... -t mnd-market/buyer-web .
 # Run:
-#   docker run --rm -p 8080:8080 -e API_UPSTREAM=http://<backend host>:8081 mnd-market/buyer-web
+#   docker run --rm -p 8080:8080 -e API_UPSTREAM=http://<backend host>:8081 \
+#     -e CSP_IMG_ORIGINS=https://<media host> -e CSP_CONNECT_ORIGINS=https://<OIDC issuer host> mnd-market/buyer-web
+# CSP_IMG_ORIGINS (the backend STORE_MEDIA_PUBLIC_BASE_URL origin) and CSP_CONNECT_ORIGINS (the OIDC issuer origin)
+# are runtime values for the Content-Security-Policy (ADR-022); TLS is terminated in front of the container.
 #
 # VITE_* values are compiled into the JavaScript, so they are build arguments, and every one is public
 # (ADR-001 D13). Never pass a secret as a build argument: build arguments stay readable in the image
@@ -48,16 +51,18 @@ RUN case "$VITE_STOREFRONT_PUBLISHABLE_KEY" in \
       pk_?*) ;; \
       *) echo 'Set --build-arg VITE_STOREFRONT_PUBLISHABLE_KEY=pk_... (the storefront publishable key, ADR-003 D2).' >&2; exit 1 ;; \
     esac \
- && yarn workspace @mnd-market/buyer-web build
+ && yarn workspace @mnd-market/buyer-web build \
+ && node apps/buyer-web/scripts/csp-style-hash.js apps/buyer-web/dist/index.html > /csp-style-hashes
 
 FROM ${NGINX_IMAGE}
 # The backend that /api/* is forwarded to, e.g. http://store-api:8081 or https://api.example.vn. Required
 # at run time; the container refuses to start without it.
 ENV API_UPSTREAM="" \
-    NGINX_ENVSUBST_FILTER="^API_"
-COPY --chmod=0755 apps/buyer-web/nginx/05-check-api-upstream.sh /docker-entrypoint.d/
+    NGINX_ENVSUBST_FILTER="^(API|CSP)_"
+COPY --chmod=0755 apps/buyer-web/nginx/05-check-api-upstream.sh apps/buyer-web/nginx/06-csp-config.envsh /docker-entrypoint.d/
 COPY apps/buyer-web/nginx/security-headers.conf apps/buyer-web/nginx/api-proxy.conf /etc/nginx/snippets/
-COPY apps/buyer-web/nginx/default.conf.template /etc/nginx/templates/default.conf.template
+COPY apps/buyer-web/nginx/default.conf.template apps/buyer-web/nginx/content-security-policy.inc.template /etc/nginx/templates/
+COPY --from=build /csp-style-hashes /etc/nginx/csp-style-hashes
 COPY --from=build /repo/apps/buyer-web/dist/ /usr/share/nginx/html/
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1

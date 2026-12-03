@@ -1,0 +1,49 @@
+# An `.envsh` file: the nginx image's entrypoint SOURCES it (it must be executable to be picked up), after
+# 05-check-api-upstream.sh and before the template
+# step, so the variables it exports reach content-security-policy.inc.template (ADR-022 D1, D4).
+#
+# Inputs:
+#   /etc/nginx/csp-style-hashes  written at image build: the sha256 of each inline <style> in index.html
+#   CSP_IMG_ORIGINS              space-separated origins listing images load from (STORE_MEDIA_PUBLIC_BASE_URL's origin)
+#   CSP_CONNECT_ORIGINS          space-separated extra connect origins (the OIDC issuer origin)
+# Each origin is https://host[:port], or http://localhost[:port] for development. A path, a wildcard, a quote,
+# a semicolon or any other character is refused, so a typo cannot loosen or break the policy.
+# It is sourced, so `exit` stops the container.
+: "${CSP_STYLE_HASHES_FILE:=/etc/nginx/csp-style-hashes}"
+CSP_IMG_ORIGINS="${CSP_IMG_ORIGINS:-}"
+CSP_CONNECT_ORIGINS="${CSP_CONNECT_ORIGINS:-}"
+
+csp_fail() {
+  echo "buyer-web: $1" >&2
+  exit 1
+}
+
+csp_check_origins() {
+  for origin in $2; do
+    case "$origin" in
+      https://*[!A-Za-z0-9.:-]* | http://*[!A-Za-z0-9.:-]*) csp_fail "$1 holds '$origin': use origins only, like https://media.example.vn" ;;
+      https://?*) ;;
+      http://localhost | http://localhost:[0-9]*) ;;
+      *) csp_fail "$1 holds '$origin': use https://host[:port] (http://localhost only for development)" ;;
+    esac
+    case "${origin#*://}" in
+      *:*:* | :* | *.. | .*) csp_fail "$1 holds '$origin': not a valid origin" ;;
+    esac
+  done
+}
+
+csp_check_origins CSP_IMG_ORIGINS "$CSP_IMG_ORIGINS"
+csp_check_origins CSP_CONNECT_ORIGINS "$CSP_CONNECT_ORIGINS"
+
+CSP_STYLE_SOURCES=""
+if [ -r "$CSP_STYLE_HASHES_FILE" ]; then
+  while read -r hash; do
+    case "$hash" in
+      sha256-*[!A-Za-z0-9+/=-]*) csp_fail "$CSP_STYLE_HASHES_FILE holds a malformed hash" ;;
+      sha256-?*) CSP_STYLE_SOURCES="$CSP_STYLE_SOURCES '$hash'" ;;
+    esac
+  done < "$CSP_STYLE_HASHES_FILE"
+fi
+[ -n "$CSP_STYLE_SOURCES" ] || csp_fail "no style hash in $CSP_STYLE_HASHES_FILE: the inline shell style would be blocked"
+[ -n "$CSP_IMG_ORIGINS" ] || echo "buyer-web: CSP_IMG_ORIGINS is empty: listing and stall photos on another origin will be blocked" >&2
+export CSP_STYLE_SOURCES CSP_IMG_ORIGINS CSP_CONNECT_ORIGINS

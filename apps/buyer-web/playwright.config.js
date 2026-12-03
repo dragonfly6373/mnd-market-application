@@ -1,6 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 import { E2E_CLIENT_ID, E2E_ISSUER } from './e2e/oidc-issuer.js';
 
+// The stand-in photo host of the mock (shared-logic/mocks MOCK_PHOTO_ORIGIN); the CSP build allows it as img-src.
+const E2E_MEDIA_ORIGIN = 'https://media.mock.mnd-market.test';
+
 // Browser checks (e2e/) against production builds served by `vite preview`, in Chromium, at a 360 px
 // phone and a desktop width. Unit and component tests stay in Vitest (`yarn test`).
 //
@@ -18,7 +21,9 @@ const STOREFRONT = { port: 5299, key: E2E_KEY };
 const MISSING_KEY = { port: 5298, key: '', outDir: 'node_modules/.cache/e2e-missing-key', problem: 'missing-key' };
 const INVALID_KEY = { port: 5297, key: 'sk_e2e_wrong_variable', outDir: 'node_modules/.cache/e2e-invalid-key', problem: 'invalid-key' };
 
-function server({ port, key, outDir, oidc = false }) {
+const CSP_BUILD = { port: 5296, key: E2E_KEY, outDir: 'node_modules/.cache/e2e-csp', oidc: true, csp: true };
+
+function server({ port, key, outDir, oidc = false, csp = false }) {
   const dir = outDir ? ` --outDir ${outDir}` : '';
   return {
     command: `npx vite build${dir} && npx vite preview${dir} --port ${port} --strictPort`,
@@ -29,6 +34,8 @@ function server({ port, key, outDir, oidc = false }) {
       VITE_STOREFRONT_PUBLISHABLE_KEY: key,
       VITE_OIDC_ISSUER: oidc ? E2E_ISSUER : '',
       VITE_OIDC_CLIENT_ID: oidc ? E2E_CLIENT_ID : '',
+      // The policy nginx sends, rendered from the same template (ADR-022 D5), with the origins a deployment would set.
+      ...(csp ? { PREVIEW_CSP: '1', PREVIEW_OUT_DIR: outDir, CSP_IMG_ORIGINS: E2E_MEDIA_ORIGIN, CSP_CONNECT_ORIGINS: new URL(E2E_ISSUER).origin } : {}),
     },
   };
 }
@@ -52,10 +59,11 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'phone-360', testIgnore: /config\.spec\.js$/, use: PHONE },
-    { name: 'desktop', testIgnore: /config\.spec\.js$/, use: { ...devices['Desktop Chrome'] } },
+    { name: 'phone-360', testIgnore: /(config|csp)\.spec\.js$/, use: PHONE },
+    { name: 'desktop', testIgnore: /(config|csp)\.spec\.js$/, use: { ...devices['Desktop Chrome'] } },
+    { name: 'csp-phone-360', testMatch: /csp\.spec\.js$/, use: { ...PHONE, baseURL: `http://localhost:${CSP_BUILD.port}` } },
     configProject('missing-key-phone-360', MISSING_KEY),
     configProject('invalid-key-phone-360', INVALID_KEY),
   ],
-  webServer: [server({ ...STOREFRONT, oidc: true }), server(MISSING_KEY), server(INVALID_KEY)],
+  webServer: [server({ ...STOREFRONT, oidc: true }), server(MISSING_KEY), server(INVALID_KEY), server(CSP_BUILD)],
 });

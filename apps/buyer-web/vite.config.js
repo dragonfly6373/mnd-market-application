@@ -1,6 +1,8 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 import { loadLocalEnv } from '../../scripts/local-env.js';
+import { readFileSync } from 'node:fs';
+import { renderPolicy, styleSources } from './build/csp.js';
 import { firstPaint } from './build/first-paint.js';
 
 // Local settings come from the repository root's local.env (scripts/local-env.js); real environment
@@ -13,7 +15,12 @@ const VENDOR_GROUPS = [
   { name: 'vendor-data', test: /[\\/]node_modules[\\/](@tanstack|zustand|use-sync-external-store)[\\/]/ },
 ];
 
-export default defineConfig(({ mode }) => {
+function previewPolicy(env) {
+  const html = readFileSync(`${env.PREVIEW_OUT_DIR || 'dist'}/index.html`, 'utf8');
+  return renderPolicy({ CSP_STYLE_SOURCES: styleSources(html), CSP_IMG_ORIGINS: env.CSP_IMG_ORIGINS ?? '', CSP_CONNECT_ORIGINS: env.CSP_CONNECT_ORIGINS ?? '' });
+}
+
+export default defineConfig(({ mode, isPreview }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const apiProxyTarget = env.API_PROXY_TARGET || 'http://localhost:8081';
 
@@ -31,6 +38,9 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
+    // Browser checks of the Content-Security-Policy (ADR-022 D5): with PREVIEW_CSP=1 `vite preview` sends the policy
+    // nginx would, rendered from the same template, for the built page in the output directory.
+    preview: isPreview && env.PREVIEW_CSP === '1' ? { headers: { 'Content-Security-Policy': previewPolicy(env) } } : {},
     build: {
       rolldownOptions: {
         output: { codeSplitting: { groups: VENDOR_GROUPS } },

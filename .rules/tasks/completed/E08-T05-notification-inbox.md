@@ -39,3 +39,6 @@ Both apps: an inbox page (list, unread count, mark read, mark all read) and a pr
 - **Verified:** read `BuyerInboxController` and the R40 answer at `ff4dc0e5`: routes, `meta.unreadCount`, `promotions` default off, events (`payment_reminder`, `chat_message` with `/orders/{id}`, `survey_reminder`) already match the client; vitest (inbox, ui Inbox, both apps' pages) 287 passed; lint clean; build OK. Full suite: not run (scoped per testing plan).
 - **Changes:** the inbox page says "Thông báo được lưu 30 ngày, sau đó sẽ bị xóa." (backend retention, ASSUMPTION needs user confirmation); `inbox.test.js` covers the new events and an unknown one.
 - **Next:** none.
+
+### 2026-12-04 (orchestrator, host evidence)
+- **Verified:** PASSED on host full gate at 8fc2cf7 (orchestrator, 2026-12-04): lint clean, vitest 954/954, build OK, buyer-web e2e 116/116, buyer-zalo-app e2e 48/48 (`logs/host-gate-market-full-8fc2cf7.log`).

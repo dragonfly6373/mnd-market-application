@@ -27,3 +27,6 @@ Replace the provisional chat shapes in `chat.js`, the mock and `Chat.jsx` with t
 - **Changes:** `chat/chat.js` (+ test), `mocks/chat.mock.js`, `mocks/index.js`, `ui/components/Chat.jsx`, both `OrderChat.test.jsx`, both chat e2e comments, SAD §5.1, ADR-026, indexes, epic, README.
 - **Blockers/Decisions:** older pages not read (deferred). Backend ASSUMPTIONs (20 a minute, 1000 characters, "closed") need user confirmation.
 - **Next:** E08-T07 (R41 `GET /me/carts`).
+
+### 2026-12-04 (orchestrator, host evidence)
+- **Verified:** PASSED on host full gate at 8fc2cf7 (orchestrator, 2026-12-04): lint clean, vitest 954/954, build OK, buyer-web e2e 116/116, buyer-zalo-app e2e 48/48 (`logs/host-gate-market-full-8fc2cf7.log`).

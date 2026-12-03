@@ -27,3 +27,6 @@ Both apps restore a signed-in buyer's open carts from `GET /me/carts` on a devic
 - **Changes:** `carts.js` (`toOpenCart`, `fetchOpenCarts`, `useRestoreOpenCarts`, `useAllCarts` count), `cart-store.js` (`restoreCart`), `mocks/carts.mock.js` (`GET /me/carts`), `index.js`, both `AppLayout.jsx`, tests, SAD, ADR-027, indexes, epic, README.
 - **Blockers/Decisions:** first design restored inside `useAllCarts` and revived a cart completed at checkout from the stale cached list (6 app tests failed); moved to the once-per-shell hook with a handled set (lesson). Backend ASSUMPTION `itemCount` needs user confirmation.
 - **Next:** align the inbox client with the final backend ADR-085 details.
+
+### 2026-12-04 (orchestrator, host evidence)
+- **Verified:** PASSED on host full gate at 8fc2cf7 (orchestrator, 2026-12-04): lint clean, vitest 954/954, build OK, buyer-web e2e 116/116, buyer-zalo-app e2e 48/48 (`logs/host-gate-market-full-8fc2cf7.log`).

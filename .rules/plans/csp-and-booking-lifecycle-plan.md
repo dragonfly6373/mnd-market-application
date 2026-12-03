@@ -12,10 +12,11 @@
 ## 2. Dependency Graph & Critical Path
 - Epic 06 is independent of Epic 07 and goes first (foundational). E06-T01 needs the nginx config and the built `dist`.
 - Epic 07: ADR-023 and R36 → E07-T01 adapters and mock → E07-T02 cancel → E07-T03 reschedule → E07-T04 waitlist → E07-T05 reminder preferences → E07-T06 gate. T02..T05 are parallelizable after T01 but done in order.
-- R36 is an external prerequisite: the backend must accept and build it; until then every call goes through the provisional mock.
+- R36 was an external prerequisite: built by the backend (ADR-082) 2026-12-03 and adopted by E07-T07.
 
 ## 3. Work Breakdown Structure
 - [ ] E06-T01: CSP and transport headers for the web image, e2e without violation
+- [x] E07-T07 adopt the built R36 (ADR-024)
 - [x] E07-T01..T06 (see Epic 07; host e2e PASSED at 70d60ce (orchestrator, 2026-12-03))
 
 ## 4. Phase Verification Gates

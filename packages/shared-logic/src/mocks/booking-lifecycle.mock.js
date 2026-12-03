@@ -1,7 +1,7 @@
-// PROVISIONAL mock of request R36 (`MARKET-REQ-2026-12-03-booking-buyer-lifecycle`, ADR-023 D2): the buyer's cancel, reschedule,
-// waitlist and reminder-preference routes, and the additive fields of `GET /booking/me/bookings` rows. Nothing here is built in
-// the backend yet. It enforces `booking-policy.js` (every value there is an ASSUMPTION), so a user answer changes that one file.
-// State lives in a ledger made per mock fetch (`createBookingLedger`), so each call (each test) starts clean.
+// Mock of the BUILT R36 contract (backend ADR-082, `BookingBuyerController`; notice `MARKET-NOTICE-2026-12-03-booking-buyer-lifecycle`): the
+// buyer's cancel, reschedule, waitlist and reminder-preference routes, and the additive fields of `GET /booking/me/bookings` rows.
+// It enforces `booking-policy.js` (the user-approved values, which equal the backend's `store.booking.lifecycle.*`). State lives in
+// a ledger made per mock fetch (`createBookingLedger`), so each call (each test) starts clean.
 import { BOOKING_POLICY, RefundMode } from '../booking/booking-policy.js';
 import { courtSlot, mockBookings } from './booking.mock.js';
 
@@ -14,7 +14,9 @@ const SIGN_IN = () => failure(401, 'UNAUTHORIZED', 'A signed-in buyer is require
 /** The mock's one price per booking hour (`MOCK_BOOKING_VARIANT.amount`, 150000 VND); a markdown slot costs less (priceDiffers). */
 const BOOKED_PRICE = 150000;
 
-export const MOCK_WAITLIST_STALL = 'stl_mock_lunch';
+/** The backend's cap of live waitlist entries per person (backend ADR-082, notice D). ASSUMPTION (backend, needs user confirmation). */
+export const WAITLIST_LIMIT = 20;
+const LIVE = ['WAITING', 'NOTIFIED', 'OFFERED'];
 
 export function createBookingLedger({ policy = BOOKING_POLICY } = {}) {
   const canceled = new Map(); // instanceId -> { canceledBy, refundState }
@@ -82,7 +84,7 @@ export function bookingLifecycleRoutes({ ledger, now, policy = BOOKING_POLICY } 
       const row = current(params.instanceId);
       if (!row) return failure(404, 'NOT_FOUND', 'Booking not found');
       if (ledger.canceled.has(params.instanceId)) return { body: envelope(row) };
-      if (!row.cancel.allowed) return failure(409, 'DOMAIN_CONFLICT', 'The booking cannot be canceled', row.cancel.reason === 'alreadyStarted' ? 'cutoffPassed' : row.cancel.reason);
+      if (!row.cancel.allowed) return failure(409, 'DOMAIN_CONFLICT', 'The booking cannot be canceled', row.cancel.reason);
       ledger.canceled.set(params.instanceId, { canceledBy: 'customer', refundState: ledger.refundState() });
       return { body: envelope(current(params.instanceId)) };
     },
@@ -90,9 +92,10 @@ export function bookingLifecycleRoutes({ ledger, now, policy = BOOKING_POLICY } 
       if (!bearer(headers)) return SIGN_IN();
       const row = current(params.instanceId);
       if (!row) return failure(404, 'NOT_FOUND', 'Booking not found');
-      if (!row.reschedule.allowed) return failure(409, 'DOMAIN_CONFLICT', 'The booking cannot be rescheduled', row.reschedule.reason === 'alreadyStarted' ? 'cutoffPassed' : row.reschedule.reason);
+      if (!row.reschedule.allowed) return failure(409, 'DOMAIN_CONFLICT', 'The booking cannot be rescheduled', row.reschedule.reason);
       const slot = typeof body?.slotId === 'string' ? courtSlot(body.slotId, clock()) : null;
       if (!slot) return failure(404, 'NOT_FOUND', 'Slot not found', 'slotNotFound');
+      if (slot.slotId === row.slotId) return failure(409, 'DOMAIN_CONFLICT', 'The booking is already in this slot', 'sameSlot');
       if (slot.remaining < row.quantity) return failure(409, 'DOMAIN_CONFLICT', 'The slot is full', 'slotFull');
       if (policy.reschedule.samePriceOnly && slot.markdown) return failure(409, 'DOMAIN_CONFLICT', 'The slot has another price', 'priceDiffers');
       ledger.moved.set(params.instanceId, { slotId: slot.slotId, startsAt: iso(slot.startsAt), endsAt: iso(slot.endsAt) });
@@ -105,21 +108,23 @@ export function bookingLifecycleRoutes({ ledger, now, policy = BOOKING_POLICY } 
       if (!slot) return failure(404, 'NOT_FOUND', 'Slot not found', 'slotNotFound');
       if (slot.startsAt <= clock()) return failure(409, 'DOMAIN_CONFLICT', 'The slot has started', 'slotStarted');
       if (slot.remaining > 0) return failure(409, 'DOMAIN_CONFLICT', 'The slot still has room', 'slotNotFull');
-      if (!Number.isInteger(body?.quantity) || body.quantity < 1) return failure(400, 'VALIDATION_ERROR', 'quantity must be 1 or more');
-      if (ledger.waitlist.some((e) => e.slotId === params.slotId && ['WAITING', 'NOTIFIED', 'OFFERED'].includes(e.status))) return failure(409, 'DOMAIN_CONFLICT', 'Already waiting', 'alreadyWaiting');
-      const created = { id: ledger.nextId('wl'), slotId: slot.slotId, resourceId: 'res_mock_court', startsAt: iso(slot.startsAt), endsAt: iso(slot.endsAt), quantity: body.quantity, status: 'WAITING', position: ledger.waitlist.filter((e) => e.slotId === slot.slotId && e.status === 'WAITING').length + 1, holdExpiresAt: null, title: 'Sân cầu lông 1 giờ', stallId: MOCK_WAITLIST_STALL };
+      if (!Number.isInteger(body?.quantity) || body.quantity < 1 || body.quantity > 100) return failure(400, 'VALIDATION_ERROR', 'quantity must be 1 to 100', 'invalidQuantity');
+      if (ledger.waitlist.some((e) => e.slotId === params.slotId && LIVE.includes(e.status))) return failure(409, 'DOMAIN_CONFLICT', 'Already waiting', 'alreadyWaiting');
+      if (ledger.waitlist.filter((e) => LIVE.includes(e.status)).length >= WAITLIST_LIMIT) return failure(409, 'DOMAIN_CONFLICT', 'Too many live waitlist entries', 'waitlistLimit');
+      const created = { id: ledger.nextId('wl'), slotId: slot.slotId, resourceId: 'res_mock_court', startsAt: iso(slot.startsAt), endsAt: iso(slot.endsAt), quantity: body.quantity, status: 'WAITING', position: ledger.waitlist.filter((e) => e.slotId === slot.slotId && e.status === 'WAITING').length + 1, holdExpiresAt: null };
       ledger.waitlist.push(created);
       return { status: 201, body: envelope(entry(created)) };
     },
     'GET /booking/me/waitlist': ({ headers, query }) => {
       if (!bearer(headers)) return SIGN_IN();
       const rows = [...ledger.waitlist].reverse().filter((e) => !query.get('status') || e.status === query.get('status'));
-      return { body: envelope(rows.map(entry), { total: rows.length, page: 0, limit: 50, cursor: null }) };
+      return { body: envelope(rows.map((row) => ({ ...entry(row), position: row.status === 'WAITING' ? row.position : null })), { total: rows.length, page: 0, limit: 50, cursor: null }) };
     },
     'DELETE /booking/me/waitlist/:id': ({ headers, params }) => {
       if (!bearer(headers)) return SIGN_IN();
       const row = ledger.waitlist.find((e) => e.id === params.id);
-      if (row && ['WAITING', 'NOTIFIED', 'OFFERED'].includes(row.status)) row.status = 'CANCELED';
+      if (!row) return failure(404, 'NOT_FOUND', 'Waitlist entry not found');
+      if (LIVE.includes(row.status)) row.status = 'CANCELED';
       return { status: 204, body: null };
     },
     'GET /booking/me/reminder-preferences': ({ headers }) => {
@@ -129,7 +134,7 @@ export function bookingLifecycleRoutes({ ledger, now, policy = BOOKING_POLICY } 
     'PUT /booking/me/reminder-preferences': ({ headers, body }) => {
       if (!bearer(headers)) return SIGN_IN();
       const lead = Array.isArray(body?.leadMinutes) ? body.leadMinutes : null;
-      if (!lead || lead.some((m) => !policy.reminders.allowedLeadMinutes.includes(m))) return failure(400, 'VALIDATION_ERROR', 'leadMinutes must come from allowedLeadMinutes', 'invalidLeadMinutes');
+      if (!lead || lead.length > 1 || lead.some((m) => !policy.reminders.allowedLeadMinutes.includes(m))) return failure(400, 'VALIDATION_ERROR', 'leadMinutes must come from allowedLeadMinutes', 'invalidLeadMinutes');
       const channels = Array.isArray(body?.channels) ? body.channels : null;
       if (!channels || channels.some((c) => !policy.reminders.channels.includes(c))) return failure(400, 'VALIDATION_ERROR', 'channels must come from availableChannels', 'invalidChannel');
       ledger.preferences = { enabled: body.enabled === true, leadMinutes: [...lead], channels: [...channels] };

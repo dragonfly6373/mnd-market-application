@@ -16,7 +16,8 @@ const renderOrderLink = (booking, content) => (
 // The reminder channels this app can deliver (ADR-023 D7): Web Push on the web.
 const SUPPORTED_REMINDER_CHANNELS = ['WEB_PUSH'];
 
-const renderStallLink = (entry, label) => (entry.stallId ? <Link to={`/stalls/${encodeURIComponent(entry.stallId)}`}>{label}</Link> : null);
+// The built waitlist entry names no stall (R37 asks for it): without `stallId` the link leads home, where the buyer picks the stall.
+const renderStallLink = (entry, label) => (entry.stallId ? <Link to={`/stalls/${encodeURIComponent(entry.stallId)}`}>{label}</Link> : <Link to="/">Về trang chủ để đặt</Link>);
 
 const warned = new Set();
 /** In development only, warns once per status outside the closed list (ADR-017 D8); the screen shows it as it came. */

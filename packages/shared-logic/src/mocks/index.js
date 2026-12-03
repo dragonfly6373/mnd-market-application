@@ -22,7 +22,7 @@ export { MOCK_PHOTO_ORIGIN, MOCK_STALL_PHOTOS, stallRoutes, toMockStallProfile }
 export { BOOKING_HOLD_MS, MOCK_PROMOTION_CODES, cartRoutes } from './carts.mock.js';
 export { MOCK_REVIEWED_PRODUCT, MOCK_STORE_RATING_COUNTS, createReviewLedger, feedbackRoutes } from './feedback.mock.js';
 export { MOCK_BOOKING_VARIANT, bookingRoutes } from './booking.mock.js';
-export { MOCK_WAITLIST_STALL, bookingLifecycleRoutes, createBookingLedger } from './booking-lifecycle.mock.js';
+export { WAITLIST_LIMIT, bookingLifecycleRoutes, createBookingLedger } from './booking-lifecycle.mock.js';
 export { MOCK_RECEIPT_CODE, MOCK_REWARD_CODE, MOCK_SURVEYS, surveyRoutes } from './surveys.mock.js';
 export { MAX_MOCK_SUBSCRIPTIONS, MOCK_VAPID_PUBLIC_KEY, notificationRoutes } from './notifications.mock.js';
 export { MOCK_PAYEE, createOrderBook, crc16, orderRoutes, vietQrPayload } from './orders.mock.js';

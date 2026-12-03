@@ -333,6 +333,7 @@ export {
 } from './booking/booking-lifecycle.js';
 export {
   BOOKING_POLICY,
+  REFUND_AMOUNT_NOTE,
   RefundMode,
   WaitlistMode,
   cancelPolicyText,

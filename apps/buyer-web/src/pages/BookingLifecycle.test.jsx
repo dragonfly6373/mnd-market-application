@@ -8,8 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../app/App.jsx';
 import { routes } from '../app/routes.jsx';
 
-// The buyer's booking lifecycle (E07-T02..T05; ADR-023) on "Lịch đặt của tôi" and the slot picker, against the PROVISIONAL mock of
-// request R36. Policy values come from booking-policy.js (ASSUMPTIONs).
+// The buyer's booking lifecycle (E07-T02..T05; ADR-023) on "Lịch đặt của tôi" and the slot picker, against the mock of the built R36 (backend ADR-082), at
+// the market, in order. Policy values come from booking-policy.js (decided by user decision 2026-12-03).
 const NOW = new Date('2026-11-23T05:30:00Z');
 const SUPPORTED = true;
 const failure = (status, reason) => new Response(JSON.stringify({ data: null, meta: null, errors: [{ code: 'DOMAIN_CONFLICT', message: 'x', reason }] }), { status, headers: { 'Content-Type': 'application/json' } });
@@ -49,7 +49,7 @@ describe(`booking lifecycle on my bookings (${SUPPORTED ? 'web' : 'mini app'})`,
     await user.click(within(rows()[0]).getByRole('button', { name: /^Hủy lịch Sân cầu lông 1 giờ/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Hủy lịch này?' });
     expect(dialog.textContent).toMatch(/Bạn có thể hủy đến 06\/12, 10:30\./);
-    expect(dialog.textContent).toContain('Gian hàng sẽ hoàn lại toàn bộ số tiền bạn đã thanh toán.');
+    expect(dialog.textContent).toContain('Gian hàng sẽ hoàn tiền cho bạn, không hoàn tự động.');
     // "Giữ lịch" is the safe action: nothing is sent.
     await user.click(within(dialog).getByRole('button', { name: 'Giữ lịch' }));
     expect(calls('/cancel')).toEqual([]);

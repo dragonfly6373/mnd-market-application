@@ -6,7 +6,7 @@ import { ErrorKind, createStorefrontApiClient } from '../api/storefront-api.js';
 import { StorefrontProvider } from '../api/storefront-api.js';
 import { createQueryClient } from '../query/query-client.js';
 import { BOOKING_POLICY, RefundMode } from './booking-policy.js';
-import { createStorefrontMockFetch } from '../mocks/index.js';
+import { WAITLIST_LIMIT, bookingLifecycleRoutes, createBookingLedger, createStorefrontMockFetch } from '../mocks/index.js';
 import { useSessionStore } from '../stores/session-store.js';
 import { toMyBooking } from './booking.js';
 import {
@@ -30,12 +30,12 @@ import {
 import { cancelPolicyText, leadTimeText, offerReasonText, refundStateText } from './booking-policy.js';
 import { fetchMyBookingsPage } from './booking.js';
 
-// R36 (provisional, ADR-023) against its mock: the policy values come from booking-policy.js.
+// The built R36 (backend ADR-082, ADR-023) against its mock: the policy values come from booking-policy.js.
 const NOW = new Date('2026-11-23T05:30:00Z');
-function client({ signedIn = true, bookingPolicy } = {}) {
+function client({ signedIn = true, bookingPolicy, now = NOW } = {}) {
   useSessionStore.setState(useSessionStore.getInitialState(), true);
   if (signedIn) useSessionStore.getState().signIn('id-token-1');
-  return createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl: createStorefrontMockFetch({ now: () => NOW, bookingPolicy }) });
+  return createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl: createStorefrontMockFetch({ now: () => now, bookingPolicy }) });
 }
 const failureOf = async (promise) => promise.then(() => { throw new Error('expected a failure'); }, (error) => error);
 const firstConfirmed = async (api) => (await fetchMyBookingsPage(api, { status: 'CONFIRMED', limit: 50 })).bookings[0];
@@ -138,15 +138,56 @@ describe('waitlist (P4)', () => {
   });
 });
 
+describe('the built refusals of backend ADR-082 D10', () => {
+  it('has a Vietnamese line for every reason the backend defines', () => {
+    const reasons = ['cutoffPassed', 'notCancelable', 'alreadyStarted', 'limitReached', 'notReschedulable', 'differentResource', 'priceDiffers', 'slotFull', 'slotClosed', 'sameSlot', 'slotNotFound', 'slotNotFull', 'alreadyWaiting', 'slotStarted', 'waitlistLimit', 'invalidQuantity', 'invalidLeadMinutes', 'invalidChannel', 'invalidReasonCode'];
+    const generic = lifecycleProblemText({ kind: ErrorKind.UNKNOWN, errors: [] });
+    for (const reason of reasons) {
+      const line = lifecycleProblemText({ kind: ErrorKind.CONFLICT, errors: [{ code: 'DOMAIN_CONFLICT', message: 'x', reason }] });
+      expect(line, reason).not.toBe(generic);
+      expect(line, reason).toMatch(/[ăâđêôơưáàạảãéèẹẻẽíìịỉĩóòọỏõúùụủũýỳỵỷỹ]|[A-Z]/);
+    }
+  });
+
+  it('refuses a cancel after the start with alreadyStarted, and a move to the same slot with sameSlot', async () => {
+    // The mock's rows move with its clock, so a started slot is decorated directly.
+    const started = createBookingLedger().decorate({ instanceId: 'bk_started', status: 'CONFIRMED', quantity: 1, slotId: 's', startsAt: '2026-11-23T05:00:00Z', endsAt: '2026-11-23T06:00:00Z' }, NOW.getTime());
+    expect(started.cancel).toMatchObject({ allowed: false, reason: 'alreadyStarted' });
+    expect(started.reschedule).toMatchObject({ allowed: false, reason: 'alreadyStarted' });
+    expect(lifecycleProblemText({ kind: ErrorKind.CONFLICT, errors: [{ reason: 'alreadyStarted' }] })).toBe('Lịch này đã bắt đầu, không thể thay đổi nữa.');
+    const api = client({ bookingPolicy: { ...BOOKING_POLICY, reschedule: { ...BOOKING_POLICY.reschedule, maxChanges: 2 } } });
+    const own = await firstConfirmed(api);
+    await rescheduleBooking(api, { instanceId: own.instanceId, slotId: 'slot_mock_5' });
+    expect(lifecycleReason(await failureOf(rescheduleBooking(api, { instanceId: own.instanceId, slotId: 'slot_mock_5' })))).toBe('sameSlot');
+  });
+
+  it('refuses a quantity outside 1..100 and the 21st live waitlist entry', async () => {
+    const api = client();
+    expect(lifecycleReason(await failureOf(joinWaitlist(api, { slotId: 'slot_mock_1', quantity: 0 })))).toBe('invalidQuantity');
+    expect(lifecycleReason(await failureOf(joinWaitlist(api, { slotId: 'slot_mock_1', quantity: 101 })))).toBe('invalidQuantity');
+    const ledger = createBookingLedger();
+    for (let i = 0; i < WAITLIST_LIMIT; i += 1) ledger.waitlist.push({ id: 'wl_' + i, slotId: 'other_' + i, status: 'WAITING' });
+    const routes = bookingLifecycleRoutes({ ledger, now: () => NOW });
+    const refused = routes['POST /booking/slots/:slotId/waitlist']({ params: { slotId: 'slot_mock_1' }, headers: new Headers({ Authorization: 'Bearer t' }), body: { quantity: 1 } });
+    expect(refused).toMatchObject({ status: 409, body: { errors: [{ reason: 'waitlistLimit' }] } });
+  });
+
+  it('treats leaving an unknown or foreign entry (404) as already left', async () => {
+    await expect(leaveWaitlist(client(), { id: 'wl_unknown' })).resolves.toBeUndefined();
+  });
+});
+
 describe('reminder preferences (P5)', () => {
   it('starts opted out with the policy lead times, saves a valid choice and refuses an invalid one', async () => {
     const api = client();
     const first = await fetchReminderPreferences(api);
     expect(first).toMatchObject({ enabled: false, leadMinutes: [120], allowedLeadMinutes: [30, 120, 1440], availableChannels: ['WEB_PUSH'] });
-    expect(await saveReminderPreferences(api, { enabled: true, leadMinutes: [30, 1440], channels: ['WEB_PUSH'] })).toMatchObject({ enabled: true, leadMinutes: [30, 1440] });
+    expect(await saveReminderPreferences(api, { enabled: true, leadMinutes: [1440], channels: ['WEB_PUSH'] })).toMatchObject({ enabled: true, leadMinutes: [1440] });
     expect((await fetchReminderPreferences(api)).enabled).toBe(true);
     expect(lifecycleReason(await failureOf(saveReminderPreferences(api, { enabled: true, leadMinutes: [7], channels: ['WEB_PUSH'] })))).toBe('invalidLeadMinutes');
     expect(lifecycleReason(await failureOf(saveReminderPreferences(api, { enabled: true, leadMinutes: [30], channels: ['ZNS'] })))).toBe('invalidChannel');
+    // The backend stores one lead per person (backend ADR-082 D7): two values are refused.
+    expect(lifecycleReason(await failureOf(saveReminderPreferences(api, { enabled: true, leadMinutes: [30, 120], channels: ['WEB_PUSH'] })))).toBe('invalidLeadMinutes');
   });
 });
 

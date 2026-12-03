@@ -1,12 +1,12 @@
-// The buyer's booking lifecycle (ADR-023; Storefront SAD §4 J11; E07-T01). PROVISIONAL: the routes are request R36
-// (`MARKET-REQ-2026-12-03-booking-buyer-lifecycle`) and are answered by `mocks/booking-lifecycle.mock.js` until the backend
-// accepts and builds them. The backend decides every policy (cutoff, refund, limits: `booking-policy.js` only words the
-// texts and drives the mock); the client never sends a price, a refund amount or a cutoff, and stores nothing on the device.
-// - `POST /booking/me/bookings/{instanceId}/cancel` `{}` → the updated row (`status: CANCELED`, `refund`, `canceledBy`).
-// - `POST /booking/me/bookings/{instanceId}/reschedule` `{slotId}` → the updated row.
-// - `POST /booking/slots/{slotId}/waitlist` `{quantity}` → `201` an entry; `GET /booking/me/waitlist`; `DELETE /booking/me/waitlist/{id}` (`204`).
-// - `GET`/`PUT /booking/me/reminder-preferences` `{enabled, leadMinutes, channels}` with `allowedLeadMinutes`, `availableChannels`.
-// Refusals carry the additive `reason` (ADR-069 shape); a message is never matched.
+// The buyer's booking lifecycle (ADR-023; Storefront SAD §4 J11). The routes are the BUILT R36 contract: backend ADR-082 and
+// `BookingBuyerController` (backend E17-T16); the mock `mocks/booking-lifecycle.mock.js` follows it. The backend decides every
+// policy (cutoff, refund, limits: `booking-policy.js` words the texts and drives the mock); the client never sends a price, a
+// refund amount or a cutoff, and stores nothing on the device. Signed-in people only; another person's booking is `404`.
+// - `POST /booking/me/bookings/{instanceId}/cancel` `{}` → `200` the row (`status: CANCELED`, `canceledBy: "customer"`, `refund`); a repeat answers the row.
+// - `POST /booking/me/bookings/{instanceId}/reschedule` `{slotId}` → `200` the row with the new slot (same `instanceId`).
+// - `POST /booking/slots/{slotId}/waitlist` `{quantity}` → `201` an entry (no title or stall); `GET /booking/me/waitlist`; `DELETE /booking/me/waitlist/{id}` (`204`, `404` for an unknown ID).
+// - `GET`/`PUT /booking/me/reminder-preferences` `{enabled, leadMinutes (one value), channels}` with `allowedLeadMinutes`, `availableChannels`.
+// Refusals carry `errors[0].reason`; a message is never matched.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { ErrorKind } from '@mnd-market/api-client';
@@ -39,7 +39,7 @@ export const isOpenWaitlistEntry = (entry) => entry.status === WaitlistStatus.WA
 /** A place opened for the entry (P4 A: first to book wins). */
 export const isWaitlistOpened = (entry) => entry.status === WaitlistStatus.NOTIFIED || entry.status === WaitlistStatus.OFFERED;
 
-/** One waitlist entry (R36 D), or null without an ID, status and time range. */
+/** One waitlist entry (backend ADR-082 D6; `title`, `storeId`, `stallId` are not sent today, see R37), or null without an ID, status and time range. */
 export function toWaitlistEntry(row) {
   const id = text(row?.id);
   const slotId = text(row?.slotId);
@@ -89,7 +89,8 @@ export function lifecycleReason(error) {
 const REASON_TEXT = new Map([
   ['cutoffPassed', 'Đã quá hạn, không thể thực hiện nữa.'],
   ['notCancelable', 'Lịch này không thể hủy.'],
-  ['alreadyCanceled', 'Lịch này đã được hủy.'],
+  ['alreadyStarted', 'Lịch này đã bắt đầu, không thể thay đổi nữa.'],
+  ['sameSlot', 'Đây là giờ bạn đang đặt, vui lòng chọn giờ khác.'],
   ['limitReached', 'Bạn đã hết lượt đổi giờ cho lịch này.'],
   ['notReschedulable', 'Lịch này không thể đổi giờ.'],
   ['differentResource', 'Chỉ đổi được sang giờ của cùng dịch vụ.'],
@@ -99,6 +100,9 @@ const REASON_TEXT = new Map([
   ['slotNotFound', 'Không tìm thấy giờ này.'],
   ['slotNotFull', 'Giờ này còn chỗ, bạn có thể đặt ngay.'],
   ['alreadyWaiting', 'Bạn đang chờ giờ này rồi.'],
+  ['waitlistLimit', 'Bạn đang chờ quá nhiều giờ. Hãy bỏ bớt một giờ rồi thử lại.'],
+  ['invalidQuantity', 'Số chỗ không hợp lệ.'],
+  ['invalidReasonCode', 'Lý do hủy không hợp lệ.'],
   ['slotStarted', 'Giờ này đã bắt đầu.'],
   ['invalidLeadMinutes', 'Thời gian nhắc không hợp lệ.'],
   ['invalidChannel', 'Kênh nhắc không hợp lệ.'],
@@ -144,7 +148,12 @@ export async function joinWaitlist(apiClient, { slotId, quantity = 1 }) {
 
 /** Leaves a waitlist (R36 D); idempotent. */
 export async function leaveWaitlist(apiClient, { id }) {
-  await apiClient.delete(`/booking/me/waitlist/${encodeURIComponent(id)}`);
+  try {
+    await apiClient.delete(`/booking/me/waitlist/${encodeURIComponent(id)}`);
+  } catch (error) {
+    // `404` for an unknown ID: the entry is already gone, which is what leaving wants.
+    if (error?.kind !== ErrorKind.NOT_FOUND) throw error;
+  }
 }
 
 export async function fetchWaitlist(apiClient, { status = null, signal } = {}) {

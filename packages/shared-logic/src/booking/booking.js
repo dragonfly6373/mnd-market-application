@@ -88,7 +88,7 @@ export function toAvailableSlots(raw) {
 }
 
 /**
- * The `cancel` or `reschedule` offer of a my-bookings row (R36 A, provisional): `{allowed, reason, cutoffAt, changesLeft}`, or null when the
+ * The `cancel` or `reschedule` offer of a my-bookings row (backend ADR-082): `{allowed, reason, cutoffAt, changesLeft}`, or null when the
  * backend does not send it (then no action is shown, ADR-023 D2).
  */
 export function toBookingOffer(raw) {
@@ -122,7 +122,7 @@ export function toMyBooking(row) {
     status,
     title: optionalText(row.title),
     storeId: optionalText(row.storeId),
-    // R36 (provisional, ADR-023 D2): absent on a backend that has not built the lifecycle.
+    // Backend ADR-082 D1; absent on an older backend, then no action is shown (ADR-023 D2).
     cancel: toBookingOffer(row.cancel),
     reschedule: toBookingOffer(row.reschedule),
     refund: toBookingRefund(row.refund),

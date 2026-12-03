@@ -1,7 +1,7 @@
-// The booking lifecycle policy values (ADR-023 D3; backend request R36). ONE place for every value the user has not
-// decided: the storefront words its confirmation texts from it and the provisional mock enforces it. The real rules are the
-// backend's (`cancel.allowed`, `cutoffAt`, `refund` on a my-bookings row): when the user answers P1–P5, change this file and,
-// through R36, the backend. Every value below was approved by the user (user decision 2026-12-03, 16a), and equals the backend configuration `store.booking.lifecycle.*` (backend ADR-082).
+// The booking lifecycle policy values (ADR-023 D3; backend ADR-082 §3). ONE place for every policy value: the storefront words
+// its confirmation texts from it and the mock enforces it; the backend holds the same values in `store.booking.lifecycle.*`. The real rules are the
+// backend's (`cancel.allowed`, `cutoffAt`, `refund` on a my-bookings row): when a policy changes, change this file and the
+// backend configuration together. Every value below was approved by the user (user decision 2026-12-03, 16a), and equals the backend configuration `store.booking.lifecycle.*` (backend ADR-082).
 //
 // Decided by user decision 2026-12-03 (16a): every value in BOOKING_POLICY (P1–P5 of ADR-023 §2, all approved as the defaults).
 
@@ -33,7 +33,7 @@ export function leadTimeText(minutes) {
 export function refundPromiseText(policy = BOOKING_POLICY) {
   switch (policy.refundMode) {
     case RefundMode.AUTOMATIC: return 'Bạn sẽ được hoàn lại toàn bộ số tiền đã thanh toán.';
-    case RefundMode.STAFF: return 'Gian hàng sẽ hoàn lại toàn bộ số tiền bạn đã thanh toán. Bạn sẽ thấy trạng thái hoàn tiền ở lịch này.';
+    case RefundMode.STAFF: return 'Gian hàng sẽ hoàn tiền cho bạn, không hoàn tự động. Bạn sẽ thấy trạng thái hoàn tiền ở lịch này.';
     default: return 'Lịch bị hủy sẽ không được hoàn tiền.';
   }
 }
@@ -53,6 +53,12 @@ export function refundStateText(refund) {
     default: return null;
   }
 }
+
+/**
+ * The note after a refund amount (backend ADR-082 D5). ASSUMPTION (backend, needs user confirmation): the amount is the order line's
+ * unit price times quantity, before order-level discounts, so the store confirms the final sum.
+ */
+export const REFUND_AMOUNT_NOTE = 'Số tiền theo giá đặt, chưa trừ ưu đãi của đơn; gian hàng xác nhận số hoàn.';
 
 /** The line of a not-allowed `cancel` or `reschedule` offer, from its `reason` (R36 A). */
 export function offerReasonText(reason, { cutoffText = null, action = 'hủy' } = {}) {

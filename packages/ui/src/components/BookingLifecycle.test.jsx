@@ -5,7 +5,7 @@ import { axeViolations } from '../testing/a11y.js';
 import { BookingCancelDialog, BookingList, ReminderPreferences, WaitlistSection } from './Bookings.jsx';
 import { SlotPicker } from './SlotPicker.jsx';
 
-// ADR-023: the actions under a booking row, the cancel dialog, the waitlist and the reminder preferences (R36, provisional).
+// ADR-023: the actions under a booking row, the cancel dialog, the waitlist and the reminder preferences (backend ADR-082).
 const NOW = new Date('2026-11-23T05:30:00Z').getTime();
 const offer = (over) => ({ allowed: true, reason: null, cutoffAt: '2026-11-25T08:00:00Z', changesLeft: 1, ...over });
 const row = (over) => ({ instanceId: 'b1', orderId: 'o1', slotId: 's1', resourceId: 'r1', startsAt: '2026-11-25T10:00:00Z', endsAt: '2026-11-25T11:00:00Z', quantity: 2, status: 'CONFIRMED', title: 'Sân cầu lông', cancel: offer(), reschedule: offer(), refund: null, canceledBy: null, ...over });
@@ -58,7 +58,7 @@ describe('BookingCancelDialog', () => {
     render(<BookingCancelDialog booking={row()} onConfirm={onConfirm} onCancel={onCancel} />);
     const dialog = screen.getByRole('dialog', { name: 'Hủy lịch này?' });
     expect(dialog.textContent).toContain('Bạn có thể hủy đến 25/11, 15:00.');
-    expect(dialog.textContent).toContain('Gian hàng sẽ hoàn lại toàn bộ số tiền');
+    expect(dialog.textContent).toContain('Gian hàng sẽ hoàn tiền cho bạn');
     await user.click(within(dialog).getByRole('button', { name: 'Giữ lịch' }));
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onConfirm).not.toHaveBeenCalled();

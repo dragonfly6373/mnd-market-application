@@ -3,7 +3,7 @@ import { axeViolations, horizontalOverflow, serveMockApi } from './checks.js';
 import { BUILDS } from './builds.js';
 import { APP_ID, ORIGIN, serveMiniApp } from './zalo-host.js';
 
-// The buyer's booking lifecycle in the Mini App at 360 px (E07-T02..T05, ADR-023) on the PROVISIONAL mock of request R36: cancel with a confirmation that states the
+// The buyer's booking lifecycle in the Mini App at 360 px (E07-T02..T05, ADR-023) on the mock of the built R36 (backend ADR-082): cancel with a confirmation that states the
 // policy, reschedule through the slot picker, "Báo khi có chỗ" on a full slot, and reminder preferences. Navigation stays inside the app after
 // sign-in (a reload drops the in-memory session); radios are selected by role; the request log is polled after each UI change. The policy values
 // (cutoff, refund wording, limits) are booking-policy.js ASSUMPTIONs.
@@ -49,7 +49,7 @@ test('cancel: the confirmation states the cutoff and the refund, "Giữ lịch" 
   await rows.first().getByRole('button', { name: /^Hủy lịch Sân cầu lông 1 giờ/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Hủy lịch này?' });
   await expect(dialog).toContainText('Bạn có thể hủy đến');
-  await expect(dialog).toContainText('Gian hàng sẽ hoàn lại toàn bộ số tiền bạn đã thanh toán.');
+  await expect(dialog).toContainText('Gian hàng sẽ hoàn tiền cho bạn, không hoàn tự động.');
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   expect(await axeViolations(page)).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('cancel-dialog.png'), fullPage: true });
@@ -100,7 +100,7 @@ test('waitlist: "Báo khi có chỗ" on the full slot, then "Đang chờ chỗ" 
   await bar.getByRole('link', { name: 'Lịch đặt của tôi' }).click();
   const section = page.getByRole('region', { name: 'Đang chờ chỗ' });
   await expect(section).toContainText('Số 1 trong hàng chờ');
-  await section.getByRole('button', { name: /^Bỏ chờ Sân cầu lông/ }).click();
+  await section.getByRole('button', { name: /^Bỏ chờ Đặt giờ/ }).click();
   await expect(section).toHaveCount(0);
   await expect.poll(() => calls(testInfo, 'DELETE', '/booking/me/waitlist/wl_mock_1').length).toBe(1);
 });

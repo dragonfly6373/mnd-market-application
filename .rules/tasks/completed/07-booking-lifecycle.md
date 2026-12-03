@@ -4,7 +4,7 @@
 **Phase:** E
 **Goal and ownership:** Complete the end-to-end customer booking flow: self-cancel, reschedule, waitlist and reminder preferences, in both apps. **User decision 2026-12-03** (decision 16) unparks Option 5; it amends ADR-017 §2 D8 and the backend's user-approved ADR-043 D9.
 **Reading list:** [ADR-023](../../adr/023-booking-buyer-lifecycle.md); [ADR-017](../../adr/017-booking-client.md) §5; [Storefront SAD](../../specs/02-1_SAD_Storefront.md) J11; [plan](../../plans/csp-and-booking-lifecycle-plan.md); request `/contracts/backend-requests/MARKET-REQ-2026-12-03-booking-buyer-lifecycle.md` (R36).
-**Prerequisites and boundaries:** Epic 05 (complete). Everything is built on the provisional mock of R36; no real route exists. Option 7 (multi-stall cart, chat, notifications) is staged: it is unparked right after this epic and is NOT built here.
+**Prerequisites and boundaries:** Epic 05 (complete). R36 was built by the backend (ADR-082) the same day; E07-T07 adopted the real contract. Option 7 (multi-stall cart, chat, notifications) is staged: it is unparked right after this epic and is NOT built here.
 
 ## Tasks
 
@@ -14,6 +14,7 @@
 - [x] E07-T04: waitlist on a full slot. [brief](E07-T04-booking-waitlist.md)
 - [x] E07-T05: reminder preferences. [brief](E07-T05-booking-reminder-preferences.md)
 - [x] E07-T06: epic gate. [brief](E07-T06-epic-gate.md)
+- [x] E07-T07: adopt the built R36 contract, [ADR-024](../../adr/024-built-booking-lifecycle-contract.md). [brief](E07-T07-adopt-built-lifecycle.md)
 
 ## Verification Gates
 `yarn lint`, `yarn check:deps`, `yarn vitest run --maxWorkers=2`, `yarn build`, `npx playwright test --list`; e2e host only.

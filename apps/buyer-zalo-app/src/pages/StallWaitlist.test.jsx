@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../app/App.jsx';
 import { routes } from '../app/routes.jsx';
 
-// "Báo khi có chỗ" on a full slot of the stall's slot picker in the Mini App (E07-T04; ADR-023 D6) against the PROVISIONAL mock of R36, at 12:30 market time.
+// "Báo khi có chỗ" on a full slot of the stall's slot picker in the Mini App (E07-T04; ADR-023 D6) against the mock of the built R36 (backend ADR-082), at 12:30 market time.
 const zalo = { getAccessToken: async () => 'zat_lan', getPhoneToken: async () => 'pht_900000123', saveImage: async () => {}, openChat: vi.fn(async () => {}) };
 const LUNCH = new Date('2026-11-23T12:30:00+07:00');
 const failure = (status, reason) => new Response(JSON.stringify({ data: null, meta: null, errors: [{ code: 'DOMAIN_CONFLICT', message: 'x', reason }] }), { status, headers: { 'Content-Type': 'application/json' } });

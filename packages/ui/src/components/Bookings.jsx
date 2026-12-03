@@ -1,8 +1,8 @@
 // The buyer's bookings (Storefront SAD §4 J11, ADR-017 D8, D12; E05-T05; ADR-023 D4, D5, D6, D7). Presentational: the app passes
 // the bookings read by shared-logic (`useMyBookings`) and renders the router link to the order itself. "Hủy lịch" and "Đổi giờ"
-// sit under the row (never inside the order link) and appear only when the backend's offer on the row allows them (R36,
-// provisional); the waitlist section and the reminder preferences are separate components below.
-import { BOOKING_POLICY, BookingStatus, bookingStatusLabel, cancelPolicyText, formatVnd, isUpcomingBooking, isWaitlistOpened, leadTimeText, MARKET_TIME_ZONE, offerReasonText, refundStateText, waitlistStatusLabel } from '@mnd-market/shared-logic';
+// sit under the row (never inside the order link) and appear only when the backend's offer on the row allows them (backend ADR-082);
+// the waitlist section and the reminder preferences are separate components below.
+import { BOOKING_POLICY, BookingStatus, bookingStatusLabel, cancelPolicyText, formatVnd, isUpcomingBooking, isWaitlistOpened, leadTimeText, MARKET_TIME_ZONE, offerReasonText, REFUND_AMOUNT_NOTE, refundStateText, waitlistStatusLabel } from '@mnd-market/shared-logic';
 import { useId, useState } from 'react';
 import { ConfirmDialog } from './ConfirmDialog.jsx';
 import { Icon, Spinner } from './Icon.jsx';
@@ -125,7 +125,7 @@ function BookingActions({ booking, now, onCancel, onReschedule }) {
         {refund && (
           <p className="booking-actions__note">
             {refund}
-            {booking.refund.amount !== null && booking.refund.state !== 'none' ? `: ${formatVnd(booking.refund.amount)}` : ''}
+            {booking.refund.amount !== null && booking.refund.state !== 'none' ? `: ${formatVnd(booking.refund.amount)}. ${REFUND_AMOUNT_NOTE}` : ''}
           </p>
         )}
       </div>

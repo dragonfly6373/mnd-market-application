@@ -50,6 +50,14 @@ test('signed in with Zalo: my bookings from the account bar, past, the next page
   expect(await axeViolations(page)).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('bookings.png'), fullPage: true });
 
+  // E13-T08: the QR ticket of the first confirmed booking (store R47); the token is drawn, not printed.
+  await rows.first().getByRole('button', { name: /^Xem vé / }).click();
+  await expect(rows.first().getByRole('img', { name: /^Mã QR vé vào cửa/ })).toBeVisible();
+  await expect(rows.first()).not.toContainText('tk_');
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await rows.first().getByRole('button', { name: /^Ẩn vé / }).click();
+
   await page.getByRole('button', { name: 'Đã qua' }).click();
   await expect(rows).toHaveCount(7);
   await page.getByRole('button', { name: 'Xem thêm' }).click();

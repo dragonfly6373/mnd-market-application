@@ -73,3 +73,33 @@ describe('BookingList', () => {
     expect(onRetry).toHaveBeenCalled();
   });
 });
+
+// E13-T08 (ADR-035 D8; store R47): the QR ticket under a confirmed booking.
+describe('BookingList ticket', () => {
+  const TICKET = { token: 'tk_7YqSecretTokenValue', expiresAt: '2026-11-25T11:00:00Z' };
+  const ticketed = (over) => list({ bookings: [row({ ticket: TICKET, ...over })] });
+
+  it('opens the QR as an image with no token text, then hides it', async () => {
+    const user = userEvent.setup();
+    const { container } = ticketed();
+    expect(screen.queryByRole('img')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^Xem vé Sân cầu lông/ }));
+    expect(screen.getByRole('img', { name: /^Mã QR vé vào cửa, 2 chỗ/ })).toBeTruthy();
+    expect(screen.getByText(/Vé dùng được đến 18:00 25\/11\/2026/)).toBeTruthy();
+    expect(container.textContent).not.toMatch(/tk_7Yq/);
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(screen.getByRole('button', { name: /^Ẩn vé/ }));
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it.each([
+    ['has no ticket', { ticket: null }],
+    ['is canceled', { status: 'CANCELED', startsAt: '2026-11-26T10:00:00Z', endsAt: '2026-11-26T11:00:00Z' }],
+    ['has a ticket whose slot ended', { ticket: { ...TICKET, expiresAt: '2026-11-23T05:00:00Z' } }],
+  ])('offers no ticket for a booking that %s', async (_, over) => {
+    const user = userEvent.setup();
+    ticketed(over);
+    if (over.status === 'CANCELED') await user.click(screen.getByRole('button', { name: 'Đã qua' }));
+    expect(screen.queryByRole('button', { name: /vé/ })).toBeNull();
+  });
+});

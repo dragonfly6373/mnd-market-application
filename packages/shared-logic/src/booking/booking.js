@@ -104,6 +104,20 @@ export function toBookingRefund(raw) {
   return { state, amount: typeof amount === 'number' && Number.isFinite(amount) && amount >= 0 && raw.amount.currencyCode === 'VND' ? amount : null };
 }
 
+const TICKET_TOKEN = /^[A-Za-z0-9_-]{1,128}$/;
+/**
+ * The booking's QR ticket (store R47, ADR-100): `{ token, expiresAt }`, or null (the booking is not confirmed or its slot has ended). The token is
+ * opaque and carries no booking or customer data: draw it as it came, never parse, log or store it (query cache only). A reschedule answers a new one.
+ */
+export function toBookingTicket(raw) {
+  const token = typeof raw?.token === 'string' ? raw.token : '';
+  const expiresAt = instant(raw?.expiresAt);
+  return TICKET_TOKEN.test(token) && expiresAt ? { token, expiresAt } : null;
+}
+
+/** Whether the ticket can still be shown at `now`: present and its slot has not ended. */
+export const isTicketLive = (ticket, now = Date.now()) => Boolean(ticket) && Date.parse(ticket.expiresAt) > new Date(now).getTime();
+
 /** One booking of the buyer; `title` and `storeId` are null until the backend sends them (E17-T13). */
 export function toMyBooking(row) {
   const instanceId = text(row?.instanceId);
@@ -127,6 +141,7 @@ export function toMyBooking(row) {
     reschedule: toBookingOffer(row.reschedule),
     refund: toBookingRefund(row.refund),
     canceledBy: row.canceledBy === 'customer' || row.canceledBy === 'store' ? row.canceledBy : null,
+    ticket: toBookingTicket(row.ticket),
   };
 }
 

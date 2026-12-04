@@ -98,3 +98,20 @@ describe('Mini App my bookings (E05-T05)', () => {
     expect(calls.some((c) => c.includes('/booking/'))).toBe(false);
   });
 });
+
+describe('my bookings ticket (E13-T08; store R47)', () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: NOW }));
+
+  it('opens the QR of a confirmed booking, draws the token and never prints or stores it', async () => {
+    const user = userEvent.setup({ advanceTimers: () => {} });
+    const { container } = renderAt('/bookings');
+    await screen.findByRole('list', { name: 'Lịch đặt' });
+    const [open] = await screen.findAllByRole('button', { name: /^Xem vé / });
+    await user.click(open);
+    const qr = await screen.findByRole('img', { name: /^Mã QR vé vào cửa/ });
+    expect(qr.querySelector('path').getAttribute('d').length).toBeGreaterThan(50);
+    expect(container.textContent).not.toMatch(/tk_mock/);
+    expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toMatch(/tk_mock/);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});

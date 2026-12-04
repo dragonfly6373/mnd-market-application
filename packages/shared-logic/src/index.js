@@ -348,6 +348,8 @@ export {
   toBookingOffer,
   toBookingRefund,
   toMyBooking,
+  toBookingTicket,
+  isTicketLive,
   toResourceKind,
   toVariantBooking,
   toVariantResources,

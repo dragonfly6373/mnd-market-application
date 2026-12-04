@@ -43,6 +43,9 @@ export function createBookingLedger({ policy = BOOKING_POLICY } = {}) {
     const left = Math.max(policy.reschedule.maxChanges - used, 0);
     next.reschedule = !confirmed ? offer(false, 'notReschedulable', 0, null) : nowMs >= startMs ? offer(false, 'alreadyStarted', moveCutoff, left) : nowMs >= moveCutoff ? offer(false, 'cutoffPassed', moveCutoff, left) : left === 0 ? offer(false, 'limitReached', moveCutoff, 0) : offer(true, null, moveCutoff, left);
     next.refund = cancelRecord ? { state: cancelRecord.refundState, amount: cancelRecord.refundState === 'none' ? null : { amount: BOOKED_PRICE * next.quantity, currencyCode: 'VND' } } : null;
+    // Store R47 (ADR-100): a CONFIRMED booking whose slot has not ended carries one opaque token (stable per booking; a reschedule issues a new
+    // one), valid to the slot's end; any other booking reads `ticket: null`. The mock token holds no booking data beyond a stable suffix.
+    next.ticket = confirmed && nowMs < Date.parse(next.endsAt) ? { token: `tk_mock${row.instanceId.replace(/[^A-Za-z0-9]/g, '')}_${used}`, expiresAt: next.endsAt } : null;
     next.canceledBy = cancelRecord?.canceledBy ?? (next.status === 'CANCELED' ? 'store' : null);
     return next;
   }

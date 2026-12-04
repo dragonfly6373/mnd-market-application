@@ -15,7 +15,7 @@
 - [x] E13-T05: B2, wallet hold countdown (D5). [brief](completed/E13-T05-wallet-hold-countdown.md)
 - [ ] E13-T06: C1, first-in-line waitlist hold (D6). **Waiting on store: R46; Q1 (hold duration) open.** [brief](backlog/E13-T06-waitlist-first-in-line-hold.md)
 - [x] E13-T07: C2, group size when joining a waitlist (D7). [brief](completed/E13-T07-waitlist-group-size.md)
-- [ ] E13-T08: C3, QR ticket for a booking (D8). **Waiting on store: R47.** [brief](backlog/E13-T08-booking-qr-ticket.md)
+- [x] E13-T08: C3, QR ticket for a booking (D8). [brief](completed/E13-T08-booking-qr-ticket.md)
 
 ## Verification Gates
 `yarn lint`, `yarn check:deps`, changed vitest files and those of touched components (`--maxWorkers=2`), `yarn build`, `npx playwright test --list`; e2e host only. Full suite: runs when the epic closes.

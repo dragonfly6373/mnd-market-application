@@ -2,10 +2,11 @@
 // the bookings read by shared-logic (`useMyBookings`) and renders the router link to the order itself. "Hủy lịch" and "Đổi giờ"
 // sit under the row (never inside the order link) and appear only when the backend's offer on the row allows them (backend ADR-082);
 // the waitlist section and the reminder preferences are separate components below.
-import { BOOKING_POLICY, BookingStatus, bookingStatusLabel, cancelPolicyText, formatVnd, isUpcomingBooking, isWaitlistOpened, leadTimeText, MARKET_TIME_ZONE, offerReasonText, REFUND_AMOUNT_NOTE, refundStateText, waitlistStatusLabel } from '@mnd-market/shared-logic';
+import { BOOKING_POLICY, BookingStatus, bookingStatusLabel, cancelPolicyText, formatMarketDateTime, formatVnd, isTicketLive, isUpcomingBooking, isWaitlistOpened, leadTimeText, MARKET_TIME_ZONE, offerReasonText, REFUND_AMOUNT_NOTE, refundStateText, waitlistStatusLabel } from '@mnd-market/shared-logic';
 import { useId, useState } from 'react';
 import { ConfirmDialog } from './ConfirmDialog.jsx';
 import { Icon, Spinner } from './Icon.jsx';
+import { QrCode } from './Payment.jsx';
 import { EmptyState, ErrorState, LoadingState } from './states.jsx';
 
 const TONES = {
@@ -97,6 +98,7 @@ export function BookingList({ bookings, isLoading, error, onRetry, hasMore, isLo
               <li key={booking.instanceId}>
                 {booking.orderId ? renderOrderLink(booking, content) : <div className="order-row">{content}</div>}
                 <BookingActions booking={booking} now={clock} onCancel={onCancel} onReschedule={onReschedule} />
+                <BookingTicket booking={booking} now={clock} />
               </li>
             );
           })}
@@ -110,6 +112,36 @@ export function BookingList({ bookings, isLoading, error, onRetry, hasMore, isLo
 
 /** Words that name one booking, for an accessible name that starts with the visible text. */
 const nameOf = (booking) => `${booking.title ?? 'Đặt giờ'} ${dayText(booking.startsAt)} ${rangeText(booking)}`;
+
+/**
+ * The QR ticket of a confirmed booking (ADR-035 D8, store R47): "Xem vé" opens the code, dark on light like the payment QR, with the slot time
+ * and the party size. Shown only while the row carries a `ticket` whose slot has not ended; nothing otherwise (a canceled, checked-in or
+ * past booking has none). The token is drawn, never printed as text, and lives in the query cache only. The staff scan is in the admin app.
+ */
+function BookingTicket({ booking, now }) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  if (booking.status !== BookingStatus.CONFIRMED || !isTicketLive(booking.ticket, now)) return null;
+  return (
+    <div className="booking-ticket">
+      <button type="button" className="button button--secondary" aria-expanded={open} aria-controls={panelId} aria-label={`${open ? 'Ẩn vé' : 'Xem vé'} ${nameOf(booking)}`} onClick={() => setOpen((value) => !value)}>
+        <Icon name="qrcode" />
+        {open ? 'Ẩn vé' : 'Xem vé'}
+      </button>
+      <div id={panelId} hidden={!open}>
+        {open && (
+          <div className="booking-ticket__panel">
+            <QrCode payload={booking.ticket.token} label={`Mã QR vé vào cửa, ${booking.quantity} chỗ, ${dayText(booking.startsAt)} ${rangeText(booking)}`} />
+            <p className="booking-actions__note">
+              {dayText(booking.startsAt)}, {rangeText(booking)} · {booking.quantity} chỗ
+            </p>
+            <p className="booking-actions__note">Đưa mã này cho gian hàng khi bạn đến. Vé dùng được đến {formatMarketDateTime(booking.ticket.expiresAt)}.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /**
  * What the buyer can do with one booking (ADR-023 D4, D5): cancel and reschedule when the row's offer allows it, the

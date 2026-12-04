@@ -28,7 +28,7 @@ import {
   waitlistStatusLabel,
 } from './booking-lifecycle.js';
 import { cancelPolicyText, leadTimeText, offerReasonText, refundStateText } from './booking-policy.js';
-import { fetchMyBookingsPage } from './booking.js';
+import { fetchMyBookingsPage, isTicketLive, toBookingTicket } from './booking.js';
 
 // The built R36 (backend ADR-082, ADR-023) against its mock: the policy values come from booking-policy.js.
 const NOW = new Date('2026-11-23T05:30:00Z');
@@ -231,5 +231,40 @@ describe('hooks', () => {
     await waitFor(() => expect(result.current.list.entries).toHaveLength(1));
     await waitFor(() => expect(result.current.prefs.usableChannels).toEqual(['WEB_PUSH']));
     expect(result.current.none.usableChannels).toEqual([]);
+  });
+});
+
+// E13-T08 (ADR-035 D8; store R47, ADR-100): the QR ticket of a confirmed booking.
+describe('booking ticket (store R47)', () => {
+  it('reads the opaque token and its end, and null for anything else', () => {
+    expect(toBookingTicket({ token: 'tk_7Yq-_Ab', expiresAt: '2026-12-06T03:00:00Z' })).toEqual({ token: 'tk_7Yq-_Ab', expiresAt: '2026-12-06T03:00:00Z' });
+    expect(toBookingTicket(null)).toBeNull();
+    expect(toBookingTicket({ token: 'has space', expiresAt: '2026-12-06T03:00:00Z' })).toBeNull();
+    expect(toBookingTicket({ token: 'tk_ok', expiresAt: 'soon' })).toBeNull();
+    expect(toBookingTicket({ token: 'x'.repeat(129), expiresAt: '2026-12-06T03:00:00Z' })).toBeNull();
+    const base = { instanceId: 'b', startsAt: '2026-12-10T10:00:00+07:00', endsAt: '2026-12-10T11:00:00+07:00', status: 'CONFIRMED' };
+    expect(toMyBooking(base).ticket).toBeNull();
+    expect(toMyBooking({ ...base, ticket: { token: 'tk_a', expiresAt: '2026-12-10T11:00:00+07:00', extra: 1 } }).ticket).toEqual({ token: 'tk_a', expiresAt: '2026-12-10T11:00:00+07:00' });
+  });
+
+  it('is live until the slot ends', () => {
+    const ticket = { token: 'tk_a', expiresAt: '2026-12-06T03:00:00Z' };
+    expect(isTicketLive(ticket, Date.parse('2026-12-06T02:59:59Z'))).toBe(true);
+    expect(isTicketLive(ticket, Date.parse('2026-12-06T03:00:00Z'))).toBe(false);
+    expect(isTicketLive(null)).toBe(false);
+  });
+
+  it('the mock gives a confirmed booking a ticket to the slot end, a reschedule a new one, and a cancel none', async () => {
+    const api = client();
+    const booking = await firstConfirmed(api);
+    expect(booking.ticket).toEqual({ token: expect.stringMatching(/^tk_[A-Za-z0-9_-]+$/), expiresAt: booking.endsAt });
+    const moved = await rescheduleBooking(api, { instanceId: booking.instanceId, slotId: 'slot_mock_5' });
+    expect(moved.ticket.token).not.toBe(booking.ticket.token);
+    expect(moved.ticket.expiresAt).toBe(moved.endsAt);
+    const other = (await fetchMyBookingsPage(api, { status: 'CONFIRMED', limit: 50 })).bookings.find((b) => b.instanceId !== booking.instanceId && b.cancel?.allowed);
+    const canceled = await cancelBooking(api, { instanceId: other.instanceId });
+    expect(canceled.ticket).toBeNull();
+    const done = (await fetchMyBookingsPage(api, { status: 'COMPLETED', limit: 50 })).bookings[0];
+    expect(done.ticket).toBeNull();
   });
 });

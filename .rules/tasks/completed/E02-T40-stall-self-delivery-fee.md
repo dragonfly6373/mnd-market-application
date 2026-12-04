@@ -40,3 +40,9 @@ Show the stall's flat self-delivery fee ("Phí giao hàng", "Miễn phí" at 0) 
 - **Changes:** (a) the payment choice is kept per cart id in memory for the session (module `chosenPayment` in both `CheckoutPage.jsx`), set through the new `CheckoutForm` prop `onPaymentChange`, cleared once the order is placed; `?payment=` from the sign-in return still wins. (c) tests: ui `Checkout.test.jsx` (callback), both apps' `Checkout.test.jsx` (no payment: visible message; choice survives cart round trip). `delivery-fee.spec.js` needed no change: its flow now keeps cash checked.
 - **Verified:** `yarn lint` clean; `yarn check:deps` OK; vitest (`--maxWorkers=2`) ui Checkout + both apps' Checkout tests pass; `yarn build` OK; `playwright test --list e2e/delivery-fee.spec.js` lists 2 tests. e2e: host-only. Full suite: not run (scoped per testing plan). Host evidence at cb70c34: vitest 1084/1084, existing e2e green.
 - **Next:** host re-run of both `delivery-fee.spec.js`.
+
+### 2026-12-04 (Session 3, autopilot run 33: host evidence)
+- **Verified (orchestrator, host, at `483c941`, log `logs/host-gate-market-full-483c941.log`):** lint clean; vitest 1087/1087; build OK; buyer-web e2e 138/138; buyer-zalo-app e2e 58/58; `delivery-fee.spec.js` x3 green in both apps.
+- **Changes by the orchestrator:** `a8a7641` (exact, cart-scoped fee and total locators), `483c941` (the order-detail step signs in again instead of `page.goto`, which drops the in-memory session).
+- **Lesson:** recorded in RULES §9 conventions: never `page.goto` or reload after sign-in in a spec.
+- **Status:** approved; host e2e passed.

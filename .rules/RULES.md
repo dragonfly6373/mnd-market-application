@@ -223,6 +223,7 @@ When a task adds a convention that later tasks must follow (a shared package API
 
 Conventions that apply to every task:
 - Every route, URL path, query parameter, and API request is named in English. Only buyer-facing text is in Vietnamese (user decision 2026-11-23; Storefront SAD §4).
+- In an e2e spec, never `page.goto` or reload after sign-in: a full page load drops the in-memory session. Sign in again, or navigate in-app (E02-T40, host run 2026-12-04).
 
 ## 10. Stage 7: Record Decisions (`adr/`) for Later Lookup
 

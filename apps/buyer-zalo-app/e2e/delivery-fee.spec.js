@@ -56,8 +56,10 @@ test('checkout: delivery shows the fee after the choice, the first placement ask
 
   // The cart totals show the fee as its own row.
   await page.getByRole('link', { name: 'Xem lại giỏ hàng' }).click();
-  await expect(page.getByText('Phí giao hàng')).toBeVisible();
-  await expect(page.getByText('Tổng cộng')).toBeVisible();
+  // Scope to the cart page: while the route switches, the checkout's summary line and delivery hint also contain the words.
+  const cartPage = page.getByRole('region', { name: 'Giỏ hàng', exact: true });
+  await expect(cartPage.getByText('Phí giao hàng', { exact: true })).toBeVisible();
+  await expect(cartPage.getByText('Tổng cộng', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Đặt hàng' }).click();
 
   // The guest signs in on the second placement, then places it.
@@ -70,6 +72,6 @@ test('checkout: delivery shows the fee after the choice, the first placement ask
   expect(testInfo.api.filter((c) => c.path.endsWith('/checkout/complete'))).toHaveLength(1);
 
   await page.goto(page.url().replace(/\/payment$/, ''));
-  await expect(page.getByText('Phí giao hàng').locator('xpath=following-sibling::dd')).toContainText('10.000');
-  await expect(page.getByText('Tổng cộng').locator('xpath=following-sibling::dd')).toContainText('35.000');
+  await expect(page.getByText('Phí giao hàng', { exact: true }).locator('xpath=following-sibling::dd')).toContainText('10.000');
+  await expect(page.getByText('Tổng cộng', { exact: true }).locator('xpath=following-sibling::dd')).toContainText('35.000');
 });

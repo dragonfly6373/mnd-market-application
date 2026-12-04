@@ -286,6 +286,7 @@ The first handle that `GET /categories` returns for the cluster's channel become
    - a line add or a quantity increase refused with `409` `stallNotOperating` → "Gian hàng chưa mở bán";
    - at checkout, `403` `signInRequired` → sign in; a `403` without it is a plain failure;
    - `409` `stallNotOperating` → stall not operating; `fulfillmentModeUnavailable` or `fulfillmentNotSupported` → the mode field; `providerNotOffered` → the payment field; `incompleteTotals` → read `GET /carts/{id}` for `totals.incompleteReasons` (D5: the statement carries no list); `totalChanged`, `providerChanged`, `attemptEnded` → reset once and prepare again; `noPayableBalance`, `alreadyPaid`, `alreadyCompleted`, `cartCompleted` and a `409` without a reason (an older backend build) → "the cart changed".
+8. **Delivery fee (ADR-032, backend ADR-093):** a stall may charge a flat self-delivery fee (`fulfillment.fee`; pickup free). It is shown after the buyer picks "Giao tận nơi" (next to the choice, in the checkout summary, and as "Phí giao hàng" in the cart totals; 0 is "Miễn phí"). `totals.total` already includes it and is never recomputed on the client. A fee the buyer has not seen, or a total that moved at prepare, stops checkout once and re-reads the cart (the existing "cart changed" notice). The order detail shows "Phí giao hàng" when above 0.
 
 ## 7. Orders and Payment (ADR-001 D8, D10)
 

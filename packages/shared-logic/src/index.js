@@ -103,6 +103,11 @@ export {
   useWalletBalance,
   fetchWallet,
   toWallet,
+  WALLET_HISTORY_PAGE_SIZE,
+  walletTransactionLabel,
+  toWalletTransaction,
+  fetchWalletTransactionsPage,
+  useWalletHistory,
   walletKeys,
 } from './wallet/wallet.js';
 export {

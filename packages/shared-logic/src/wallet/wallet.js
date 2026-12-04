@@ -8,7 +8,7 @@
 // A cart the credit covers in full is placed by `POST /carts/{id}/checkout/complete-with-credit` (backend ADR-089 D3): no body,
 // no prepare, no provider; its extra refusals are `walletCreditRequired` and `walletCreditPartial` (ADR-089 D6).
 import { useCallback, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApiClient } from '../api/storefront-api.js';
 import { CART_TOKEN_HEADER, cartKeys, toTotals } from '../carts/carts.js';
 import { createQueryKeys } from '../query/query-keys.js';
@@ -188,5 +188,75 @@ export function useWalletCredit(entry, cart) {
     error,
     apply,
     remove,
+  };
+}
+
+// --- Wallet history (ADR-035 D4; store R44, ADR-098) ---------------------------------------------------------------------
+// Built: `GET /me/wallet/transactions?customerId=&page=&limit=` (read-only; same identity and `409` rules as `GET /me/wallet`), newest first,
+// `page` from 0, `limit` 1-50 (default 20), `meta {total, page, limit}`. Row: `{ id, type, amount, currencyCode, balanceKind, orderId,
+// orderDisplayId, createdAt }`; `type` is REFUND, SPEND, BONUS or ADJUSTMENT (others may come); `amount` is signed whole VND (credit above 0,
+// spent below 0). No payer, staff or provider reference is served. The rows are personal data: query cache only, never stored or logged.
+
+/** Rows per page of the history. */
+export const WALLET_HISTORY_PAGE_SIZE = 20;
+
+const TRANSACTION_LABELS = Object.freeze({
+  REFUND: 'Hoàn tiền trả hàng',
+  SPEND: 'Dùng cho đơn hàng',
+  BONUS: 'Thưởng vào ví',
+  ADJUSTMENT: 'Điều chỉnh số dư',
+});
+
+/** The buyer-facing name of a movement type; an unknown (future) type reads "Giao dịch ví". */
+export const walletTransactionLabel = (type) => (Object.hasOwn(TRANSACTION_LABELS, type ?? '') ? TRANSACTION_LABELS[type] : 'Giao dịch ví');
+
+const text = (value) => (typeof value === 'string' ? value.trim() : '');
+
+/**
+ * One movement → `{ id, type, label, amount, orderId, orderDisplayId, createdAt }`, or null without an ID, a whole signed VND amount in VND, or a
+ * usable time. `amount` keeps its sign. Nothing else on the row is read.
+ */
+export function toWalletTransaction(raw) {
+  if (!raw || typeof raw !== 'object' || !text(raw.id)) return null;
+  if ((raw.currencyCode ?? 'VND') !== 'VND' || !Number.isSafeInteger(raw.amount)) return null;
+  const createdAt = instantOf(raw.createdAt);
+  if (!createdAt) return null;
+  const type = text(raw.type);
+  return { id: raw.id, type, label: walletTransactionLabel(type), amount: raw.amount, orderId: text(raw.orderId) || null, orderDisplayId: text(raw.orderDisplayId) || null, createdAt };
+}
+
+/** One page of the history. More pages exist while `(page + 1) * limit < total`; without usable `meta`, a full page means there may be more. */
+export async function fetchWalletTransactionsPage(apiClient, { page = 0, limit = WALLET_HISTORY_PAGE_SIZE, signal } = {}) {
+  const { data, meta } = await apiClient.get('/me/wallet/transactions', { query: { page, limit }, signal });
+  const raw = Array.isArray(data) ? data : [];
+  const hasMore = meta && Number.isFinite(meta.total) && Number.isFinite(meta.limit) ? (page + 1) * meta.limit < meta.total : raw.length >= limit;
+  return { transactions: raw.map(toWalletTransaction).filter(Boolean), page, hasMore };
+}
+
+/**
+ * The wallet history of the signed-in buyer, paged (props for `WalletHistory` from `@mnd-market/ui`). A movement repeated on a later page (a new one
+ * shifted the pages) is shown once. An ambiguous or guest account (`409`) is not retried.
+ */
+export function useWalletHistory({ enabled = true } = {}) {
+  const apiClient = useApiClient();
+  const status = useSessionStore((state) => state.status);
+  const query = useInfiniteQuery({
+    queryKey: [...walletKeys.all, 'transactions'],
+    queryFn: ({ pageParam, signal }) => fetchWalletTransactionsPage(apiClient, { page: pageParam, signal }),
+    initialPageParam: 0,
+    getNextPageParam: (last) => (last.hasMore ? last.page + 1 : undefined),
+    enabled: enabled && status === SessionStatus.SIGNED_IN,
+    retry: (count, error) => count < 1 && !error?.hasReason?.(WalletReason.CUSTOMER_AMBIGUOUS) && !error?.hasReason?.(WalletReason.NEEDS_ACCOUNT),
+  });
+  const seen = new Set();
+  const transactions = (query.data?.pages ?? []).flatMap((page) => page.transactions).filter((row) => !seen.has(row.id) && seen.add(row.id));
+  return {
+    transactions: query.data ? transactions : undefined,
+    isLoading: query.isPending,
+    error: query.error,
+    onRetry: () => query.refetch(),
+    hasMore: Boolean(query.hasNextPage),
+    isLoadingMore: query.isFetchingNextPage,
+    onLoadMore: () => query.fetchNextPage(),
   };
 }

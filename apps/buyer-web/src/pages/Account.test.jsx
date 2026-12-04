@@ -10,13 +10,14 @@ import { routes } from '../app/routes.jsx';
 
 // The account page and the wallet screen (E12-T02; ADR-034 D2) against the mock of `GET /me/wallet`.
 
-function renderAt(path = '/account', { walletBalance, failWallet = false } = {}) {
+function renderAt(path = '/account', { walletBalance, failWallet = false, emptyHistory = false } = {}) {
   const calls = [];
   const mock = createStorefrontMockFetch({ walletBalance });
   const fetchImpl = vi.fn(async (url, init) => {
     const route = new URL(String(url), 'http://x').pathname.replace(/^\/api/, '');
     calls.push(`${init?.method ?? 'GET'} ${route}`);
     if (failWallet && route === '/me/wallet') return new Response(JSON.stringify({ data: null, meta: null, errors: [{ code: 'INTERNAL_ERROR', message: 'x' }] }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+    if (emptyHistory && route === '/me/wallet/transactions') return new Response(JSON.stringify({ data: [], meta: { total: 0, page: 0, limit: 20 }, errors: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     return mock(url, init);
   });
   const router = createMemoryRouter(routes, { initialEntries: [path] });
@@ -66,6 +67,39 @@ describe('web account and wallet (E12-T02)', () => {
     const before = calls.filter((c) => c === 'GET /me/wallet').length;
     await user.click(retry);
     await waitFor(() => expect(calls.filter((c) => c === 'GET /me/wallet').length).toBeGreaterThan(before));
+  });
+
+  // E13-T04 (ADR-035 D4; store R44): the read-only history on the wallet screen.
+  it('lists the wallet movements with signed amounts and an order link, and pages with "Xem thêm"', async () => {
+    const user = userEvent.setup();
+    useSessionStore.getState().signIn('id-token-1');
+    const { container, calls } = renderAt('/account/wallet');
+    const history = await screen.findByRole('region', { name: 'Lịch sử ví' });
+    const list = await within(history).findByRole('list', { name: 'Giao dịch ví' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(20);
+    expect(within(list).getAllByText(/^\+[\d.]+\s₫$/).length).toBeGreaterThan(0);
+    expect(within(list).getAllByText(/^-[\d.]+\s₫$/).length).toBeGreaterThan(0);
+    expect(within(list).getAllByText('Hoàn tiền trả hàng').length).toBeGreaterThan(0);
+    const link = within(list).getAllByRole('link', { name: /^Đơn hàng #\d+$/ })[0];
+    expect(link.getAttribute('href')).toMatch(/\/orders\/order_mock_past_\d+$/);
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(within(history).getByRole('button', { name: 'Xem thêm' }));
+    await waitFor(() => expect(within(history).getAllByRole('listitem')).toHaveLength(24));
+    expect(within(history).queryByRole('button', { name: 'Xem thêm' })).toBeNull();
+    expect(calls.filter((c) => c === 'GET /me/wallet/transactions')).toHaveLength(2);
+    expect(JSON.stringify({ ...localStorage })).not.toMatch(/Hoàn tiền|wtx_/);
+  });
+
+  it('says so when the wallet has no movements', async () => {
+    useSessionStore.getState().signIn('id-token-1');
+    renderAt('/account/wallet', { emptyHistory: true });
+    expect(await screen.findByText('Ví chưa có giao dịch nào')).toBeTruthy();
+  });
+
+  it('reads no history for a signed-out buyer', async () => {
+    const { calls } = renderAt('/account/wallet');
+    expect(await screen.findByText('Đăng nhập để xem ví')).toBeTruthy();
+    expect(calls.filter((c) => c.includes('/me/wallet'))).toEqual([]);
   });
 
   it('links the account page from the account menu', async () => {

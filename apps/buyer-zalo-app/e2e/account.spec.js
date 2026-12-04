@@ -47,6 +47,7 @@ test('signed in with Zalo: the account page shows the wallet balance and opens t
   await entry.getByRole('link', { name: 'Xem ví' }).click();
   await expect(page).toHaveURL(`${BASE}/account/wallet`);
   await expect(page.getByText('Có thể dùng khi thanh toán')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Lịch sử ví' }).getByRole('listitem').first()).toBeVisible();
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   expect(await axeViolations(page)).toEqual([]);
 });

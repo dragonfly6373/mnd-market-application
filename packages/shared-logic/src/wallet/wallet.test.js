@@ -11,6 +11,9 @@ import {
   applyWalletCredit,
   checkWalletAmount,
   fetchWallet,
+  fetchWalletTransactionsPage,
+  toWalletTransaction,
+  walletTransactionLabel,
   toWallet,
   isFullyCovered,
   removeWalletCredit,
@@ -237,5 +240,53 @@ describe('full-credit placement (ADR-031 D8; backend ADR-089 D3, store run 37)',
     expect(paymentViewFor({ buyerStatus: 'preparing', paymentState: null, providerId: null, total: 90000, creditTotal: 90000 })).toBe(PaymentView.WALLET);
     expect(paymentViewFor({ buyerStatus: 'preparing', paymentState: null, providerId: null, total: 90000, creditTotal: 0 })).toBe(PaymentView.PROCESSING);
     expect(paymentViewFor({ buyerStatus: 'preparing', paymentState: 'captured', providerId: 'vietqr_direct', total: 90000, creditTotal: 0 })).toBe(PaymentView.CAPTURED);
+  });
+});
+
+// E13-T04 (ADR-035 D4; store R44, ADR-098): the read-only history.
+describe('the wallet history (store R44)', () => {
+  const ROW = { id: 'wtx_1', type: 'REFUND', amount: 45000, currencyCode: 'VND', balanceKind: 'REGULAR', orderId: 'o1', orderDisplayId: '908', createdAt: '2026-12-04T08:00:00Z' };
+
+  it('words each type, with a fallback for a future one', () => {
+    expect([walletTransactionLabel('REFUND'), walletTransactionLabel('SPEND'), walletTransactionLabel('BONUS'), walletTransactionLabel('ADJUSTMENT')]).toEqual(['Hoàn tiền trả hàng', 'Dùng cho đơn hàng', 'Thưởng vào ví', 'Điều chỉnh số dư']);
+    expect(walletTransactionLabel('TOP_UP')).toBe('Giao dịch ví');
+    expect(walletTransactionLabel(undefined)).toBe('Giao dịch ví');
+  });
+
+  it('reads a row with its sign, keeps no other key, and drops rows it cannot show', () => {
+    expect(toWalletTransaction({ ...ROW, amount: -10000, type: 'SPEND', orderId: null, orderDisplayId: null, payer: 'x', providerRef: 'y' })).toEqual({ id: 'wtx_1', type: 'SPEND', label: 'Dùng cho đơn hàng', amount: -10000, orderId: null, orderDisplayId: null, createdAt: '2026-12-04T08:00:00Z' });
+    expect(toWalletTransaction({ ...ROW, type: 'TOP_UP' }).label).toBe('Giao dịch ví');
+    expect(toWalletTransaction({ ...ROW, amount: '45000' })).toBeNull();
+    expect(toWalletTransaction({ ...ROW, amount: 1.5 })).toBeNull();
+    expect(toWalletTransaction({ ...ROW, currencyCode: 'USD' })).toBeNull();
+    expect(toWalletTransaction({ ...ROW, createdAt: 'yesterday' })).toBeNull();
+    expect(toWalletTransaction({ ...ROW, id: '' })).toBeNull();
+  });
+
+  it('pages newest first through the mock, then reads the spend of an order paid with credit', async () => {
+    const { apiClient } = client();
+    useSessionStore.getState().signIn('id-token-1');
+    const first = await fetchWalletTransactionsPage(apiClient, { page: 0 });
+    expect(first.transactions).toHaveLength(20);
+    expect(first.hasMore).toBe(true);
+    const second = await fetchWalletTransactionsPage(apiClient, { page: 1 });
+    expect(second.transactions).toHaveLength(4);
+    expect(second.hasMore).toBe(false);
+    const times = [...first.transactions, ...second.transactions].map((row) => Date.parse(row.createdAt));
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+    expect(first.transactions.find((row) => row.type === 'REFUND')).toMatchObject({ amount: expect.any(Number), orderDisplayId: expect.any(String) });
+    const entry = await cartOf(apiClient);
+    await applyWalletCredit(apiClient, entry, 90000);
+    await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: null, creditTotal: 90000 });
+    const [latest] = (await fetchWalletTransactionsPage(apiClient, { page: 0 })).transactions;
+    expect(latest).toMatchObject({ type: 'SPEND', amount: -90000 });
+    expect(latest.orderDisplayId).not.toBeNull();
+  });
+
+  it('refuses a guest and an out-of-range page', async () => {
+    const { apiClient } = client();
+    expect((await refusal(apiClient.get('/me/wallet/transactions'))).status).toBe(403); // the API key alone
+    useSessionStore.getState().signIn('id-token-1');
+    expect((await refusal(apiClient.get('/me/wallet/transactions', { query: { limit: 51 } }))).status).toBe(400);
   });
 });

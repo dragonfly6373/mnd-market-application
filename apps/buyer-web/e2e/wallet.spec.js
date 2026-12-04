@@ -97,3 +97,19 @@ test('checkout: credit that covers the whole total hides the payment step and pl
   const checkout = testInfo.api.filter((c) => c.method === 'POST' && /\/checkout(\/|$)/.test(c.path));
   expect(checkout.map((c) => c.path.split('/').slice(-1)[0])).toEqual(['complete-with-credit']);
 });
+
+// E13-T04 (ADR-035 D4; store R44): the read-only history on the wallet screen; the mock holds 24 movements, the list pages at 20.
+test('wallet screen: the history lists signed movements with an order link and pages with "Xem thêm"', async ({ page }) => {
+  await page.goto('/account/wallet');
+  await page.getByRole('region', { name: 'Ví của tôi' }).getByRole('link', { name: 'Đăng nhập' }).click();
+  await page.getByRole('button', { name: 'Tiếp tục với Google' }).click();
+  await expect(page).toHaveURL(/\/account\/wallet$/);
+  const history = page.getByRole('region', { name: 'Lịch sử ví' });
+  await expect(history.getByRole('listitem')).toHaveCount(20);
+  await expect(history.getByRole('link', { name: /^Đơn hàng #\d+$/ }).first()).toBeVisible();
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await history.getByRole('button', { name: 'Xem thêm' }).click();
+  await expect(history.getByRole('listitem')).toHaveCount(24);
+  await expect(history.getByRole('button', { name: 'Xem thêm' })).toHaveCount(0);
+});

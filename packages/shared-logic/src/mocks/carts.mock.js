@@ -73,6 +73,17 @@ const deliveryFee = (cart) => (cart.fulfillment?.mode === 'SELF_DELIVERY' ? (SEL
 export function cartRoutes({ now = () => new Date(), orders = null, paymentMethods = PAYMENT_METHODS, walletBalance = MOCK_WALLET_BALANCE } = {}) {
   // ADR-031: one customer wallet (whole VND); a cart's `credit` is its hold, spent at completion.
   const wallet = { balance: walletBalance };
+  // Store R44 (ADR-098): the wallet movements, newest first. Seeded: a bonus, an adjustment and, per past order, a spend or a refund
+  // (24 rows, so the list pages at 20); a spend at completion is added on top. `orderDisplayId` is read from the order book.
+  const SEED_FROM = now().getTime();
+  const transactions = [
+    { type: 'ADJUSTMENT', amount: 20000, balanceKind: 'REGULAR', orderId: null },
+    { type: 'BONUS', amount: 50000, balanceKind: 'BONUS', orderId: null },
+    ...Array.from({ length: 22 }, (_, i) => (i % 3 === 0 ? { type: 'REFUND', amount: 15000 + i * 1000, balanceKind: 'REGULAR', orderId: `order_mock_past_${i + 1}` } : { type: 'SPEND', amount: -(10000 + i * 1000), balanceKind: null, orderId: `order_mock_past_${i + 1}` })),
+  ].map((row, i, all) => ({ id: `wtx_mock_${all.length - i}`, currencyCode: 'VND', ...row, createdAt: new Date(SEED_FROM - (i + 1) * 3 * 3600 * 1000).toISOString() }));
+  const recordSpend = (orderId, amount) => {
+    if (amount > 0) transactions.unshift({ id: `wtx_mock_live_${transactions.length}`, type: 'SPEND', amount: -amount, currencyCode: 'VND', balanceKind: null, orderId, createdAt: now().toISOString() });
+  };
   const carts = new Map();
   let sequence = 0;
   const spent = new Set();
@@ -251,6 +262,7 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       const creditTotal = cart.credit;
       wallet.balance -= creditTotal;
       cart.orderId = `order_mock_${cart.id.slice(10)}`;
+      recordSpend(cart.orderId, creditTotal);
       cart.completedAt = new Date(0).toISOString();
       orders?.record({
         id: cart.orderId,
@@ -298,6 +310,7 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       if (cart.promo && MOCK_PROMOTION_CODES[cart.promo]?.singleUse && totals(cart).merchandiseDiscount > 0) spent.add(cart.promo);
       wallet.balance -= cart.credit;
       cart.orderId = `order_mock_${cart.id.slice(10)}`;
+      recordSpend(cart.orderId, cart.credit);
       cart.completedAt = new Date(0).toISOString();
       orders?.record({
         id: cart.orderId,
@@ -393,6 +406,16 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       // Store R45: the earliest expiry of the live holds (a PUT takes a 15-minute hold), null without one.
       const heldUntil = holding.map((c) => c.creditHeldUntil).filter(Boolean).sort()[0] ?? null;
       return { body: envelope({ customerId: 'cus_mock', currencyCode: 'VND', balance: wallet.balance, regularBalance: Math.max(0, wallet.balance - MOCK_WALLET_BONUS), bonusBalance: Math.min(wallet.balance, MOCK_WALLET_BONUS), heldAmount: held, heldUntil, availableAmount: wallet.balance - held }) };
+    },
+    // Built (store E07-T37, ADR-098; R44): `GET /me/wallet/transactions?page=&limit=`, newest first, `meta {total, page, limit}`.
+    'GET /me/wallet/transactions': ({ headers, query }) => {
+      if (!bearer(headers)) return failure(headers.get('X-API-Key') ? 403 : 401, 'FORBIDDEN', 'A signed-in buyer is required');
+      const page = query.get('page') ?? '0';
+      const limit = query.get('limit') ?? '20';
+      if (!/^\d+$/.test(page) || Number(page) > 100000 || !/^\d+$/.test(limit) || Number(limit) < 1 || Number(limit) > 50) return failure(400, 'VALIDATION_ERROR', 'page or limit is out of range');
+      const from = Number(page) * Number(limit);
+      const data = transactions.slice(from, from + Number(limit)).map((row) => ({ ...row, orderDisplayId: row.orderId ? (orders?.orders?.get(row.orderId)?.displayId ?? null) : null }));
+      return { body: { data, meta: { total: transactions.length, page: Number(page), limit: Number(limit) }, errors: [] } };
     },
     // E07-T04 (note 2026-12-04-cart-wallet-credit.md): the credit hold of a signed-in cart, whole VND, up to the payable total.
     'PUT /carts/:cartId/wallet-credit': withKey((request) => {

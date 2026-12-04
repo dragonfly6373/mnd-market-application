@@ -43,3 +43,58 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+// Wallet history (ADR-035 D4): one card per movement, the amount on the right with its sign.
+.wallet-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.wallet-history__title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.wallet-history__items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wallet-history__row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.wallet-history__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.wallet-history__amount {
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+}
+
+.wallet-history__amount--in {
+  color: var(--color-primary-strong);
+}
+
+.wallet-history__order {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  color: var(--color-primary-strong);
+}

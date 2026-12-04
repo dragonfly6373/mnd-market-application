@@ -1,11 +1,11 @@
 // The account page's wallet entry and the wallet screen's balance (Storefront SAD §4 J12; ADR-034 D2; ADR-031). Presentational:
 // the apps read `useWalletBalance` and pass its result in. A row with the spendable balance (loading, error and zero states) that
-// links to the wallet screen; the hold countdown (ADR-035 D5) and the history (D4) are on the wallet screen; top-up is not offered. The balance is personal
+// links to the wallet screen; the hold countdown (ADR-035 D5) and the read-only history (D4, `WalletHistory`) are on the wallet screen; top-up is not offered. The balance is personal
 // data: it is shown, never stored or logged.
-import { formatClockLeft, formatMarketClock, formatVnd, remainingMs } from '@mnd-market/shared-logic';
+import { formatClockLeft, formatMarketClock, formatMarketDateTime, formatVnd, remainingMs } from '@mnd-market/shared-logic';
 import { useEffect, useRef } from 'react';
 import { Icon, Spinner } from './Icon.jsx';
-import { ErrorState } from './states.jsx';
+import { EmptyState, ErrorState, LoadingState } from './states.jsx';
 
 /** The balance wording of one wallet read: `{ text, zero }`. */
 function balanceText(wallet) {
@@ -113,5 +113,55 @@ export function WalletBalance({ wallet, isLoading, error, onRetry, now, onHoldEn
       {wallet.held > 0 && wallet.heldUntil && <HoldCountdown heldUntil={wallet.heldUntil} now={now} onEnded={onHoldEnded} />}
       <p className="order-detail__muted">Bạn chọn dùng số dư ví ở bước thanh toán.</p>
     </div>
+  );
+}
+
+/** A signed amount: "+15.000 ₫" for a credit, "-10.000 ₫" for a spend. */
+const signedVnd = (amount) => (amount > 0 ? `+${formatVnd(amount)}` : formatVnd(amount));
+
+/**
+ * The wallet history (ADR-035 D4, store R44): read-only, newest first, paged with "Xem thêm". Each row: the movement in Vietnamese, the time, the
+ * order it relates to (a link) and the signed amount. Presentational: the apps pass `useWalletHistory()` and the link renderer.
+ * @param {object} props
+ * @param {Array<{ id: string, label: string, amount: number, orderId: string|null, orderDisplayId: string|null, createdAt: string }>|undefined} props.transactions
+ * @param {(transaction: object, content: import('react').ReactNode) => import('react').ReactNode} props.renderOrderLink the app's link to the order
+ */
+export function WalletHistory({ transactions, isLoading, error, onRetry, hasMore, isLoadingMore, onLoadMore, renderOrderLink }) {
+  let body;
+  if (isLoading) body = <LoadingState label="Đang tải lịch sử ví…" />;
+  else if (error && !transactions?.length) body = <ErrorState error={error} onRetry={onRetry} />;
+  else if (!transactions?.length) body = <EmptyState icon="wallet-outline" title="Ví chưa có giao dịch nào" description="Các lần hoàn tiền, thưởng và dùng số dư sẽ hiện ở đây." />;
+  else {
+    body = (
+      <>
+        <ul className="wallet-history__items" aria-label="Giao dịch ví">
+          {transactions.map((item) => (
+            <li key={item.id} className="wallet-history__row">
+              <span className="wallet-history__main">
+                <span>{item.label}</span>
+                <span className="order-detail__muted">{formatMarketDateTime(item.createdAt)}</span>
+                {item.orderId && renderOrderLink(item, `Đơn hàng${item.orderDisplayId ? ` #${item.orderDisplayId}` : ''}`)}
+              </span>
+              <span className={`wallet-history__amount${item.amount > 0 ? ' wallet-history__amount--in' : ''}`}>{signedVnd(item.amount)}</span>
+            </li>
+          ))}
+        </ul>
+        {error && <ErrorState error={error} onRetry={onRetry} />}
+        {hasMore && !error && (
+          <button type="button" className="button button--secondary" onClick={onLoadMore} disabled={isLoadingMore}>
+            {isLoadingMore && <Spinner />}
+            {isLoadingMore ? 'Đang tải…' : 'Xem thêm'}
+          </button>
+        )}
+      </>
+    );
+  }
+  return (
+    <section className="wallet-history" aria-labelledby="wallet-history-title">
+      <h2 id="wallet-history-title" className="wallet-history__title">
+        Lịch sử ví
+      </h2>
+      {body}
+    </section>
   );
 }

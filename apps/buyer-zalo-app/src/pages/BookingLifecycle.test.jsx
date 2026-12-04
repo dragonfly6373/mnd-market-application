@@ -137,3 +137,28 @@ describe(`booking lifecycle on my bookings (${SUPPORTED ? 'web' : 'mini app'})`,
     expect(calls('/reminder-preferences', 'PUT')).toEqual([]);
   });
 });
+
+// E13-T06 (ADR-035 D6; store R46): the first in line holds the place; "Đặt ngay" adds the slot to the cart (the store converts the offer).
+describe('waitlist offer on my bookings', () => {
+  const entry = (over) => ({ id: 'wl_1', slotId: 'slot_mock_2', resourceId: 'res_mock_court', storeId: 'st_mock_lunch', title: 'Sân cầu lông 1 giờ', startsAt: '2026-11-23T08:00:00Z', endsAt: '2026-11-23T09:00:00Z', quantity: 2, status: 'OFFERED', position: null, holdExpiresAt: '2026-11-23T05:40:00Z', ...over });
+  const withWaitlist = (rowsOf) => ({ intercept: (url, init) => (url.pathname === '/api/booking/me/waitlist' && (init?.method ?? 'GET') === 'GET' ? new Response(JSON.stringify({ data: rowsOf, meta: null, errors: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } }) : null) });
+
+  it('shows the hold end and the time left, then books: the slot goes to the cart with the group size and the slotId', async () => {
+    const user = userEvent.setup();
+    const { calls, router, container } = renderAt('/bookings', withWaitlist([entry()]));
+    expect((await screen.findByTestId('waitlist-offer')).textContent).toBe('Có chỗ giữ cho bạn đến 12:40, còn 10:00');
+    expect(await axeViolations(container)).toEqual([]);
+    const book = await screen.findByRole('button', { name: 'Đặt ngay Sân cầu lông 1 giờ' });
+    await user.click(book);
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/cart$/));
+    const added = calls('/line-items', 'POST').find((c) => c.body?.slotId);
+    expect(added.body).toEqual({ variantId: 'var_mock_court_hour', quantity: 2, slotId: 'slot_mock_2' });
+    expect(JSON.stringify(added.body)).not.toMatch(/price|amount/i);
+  });
+
+  it('reads an expired entry as expired, with no book action', async () => {
+    renderAt('/bookings', withWaitlist([entry({ status: 'EXPIRED' })]));
+    expect((await screen.findByTestId('waitlist-expired')).textContent).toContain('Đã hết hạn giữ chỗ');
+    expect(screen.queryByRole('button', { name: /^Đặt ngay/ })).toBeNull();
+  });
+});

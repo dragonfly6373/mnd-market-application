@@ -2,7 +2,7 @@
 // the bookings read by shared-logic (`useMyBookings`) and renders the router link to the order itself. "Hủy lịch" and "Đổi giờ"
 // sit under the row (never inside the order link) and appear only when the backend's offer on the row allows them (backend ADR-082);
 // the waitlist section and the reminder preferences are separate components below.
-import { BOOKING_POLICY, BookingStatus, bookingStatusLabel, cancelPolicyText, formatMarketDateTime, formatVnd, isTicketLive, isUpcomingBooking, isWaitlistOpened, leadTimeText, MARKET_TIME_ZONE, offerReasonText, REFUND_AMOUNT_NOTE, refundStateText, waitlistStatusLabel } from '@mnd-market/shared-logic';
+import { BOOKING_POLICY, BookingStatus, WaitlistStatus, bookingStatusLabel, cancelPolicyText, formatClockLeft, formatMarketClock, formatMarketDateTime, formatVnd, isOfferLive, remainingMs, isTicketLive, isUpcomingBooking, isWaitlistOpened, leadTimeText, MARKET_TIME_ZONE, offerReasonText, REFUND_AMOUNT_NOTE, refundStateText, waitlistStatusLabel } from '@mnd-market/shared-logic';
 import { useId, useState } from 'react';
 import { ConfirmDialog } from './ConfirmDialog.jsx';
 import { Icon, Spinner } from './Icon.jsx';
@@ -193,13 +193,18 @@ function BookingActions({ booking, now, onCancel, onReschedule }) {
 }
 
 /**
- * The buyer's open waitlist entries (ADR-023 D6): "Đang chờ chỗ" with the position, or "Có chỗ rồi" once a place opened (first to
- * book wins, P4 option A), and "Bỏ chờ". `renderStallLink(entry, content)` links an opened entry to its stall when the app can.
- * @param {{ entries: object[], onLeave: (entry: object) => void, busyId?: string|null, renderStallLink?: Function }} props
+ * The buyer's waitlist entries (ADR-023 D6, ADR-035 D6): "Đang chờ chỗ" with the position, "Có chỗ rồi" once a place opened (first to book wins, notify
+ * only), and, when the store holds the place for the first in line (store R46), `OFFERED`: "Có chỗ giữ cho bạn đến HH:mm" with the time left and the app's
+ * book action (`renderOfferAction`), until `holdExpiresAt`. `lapsed` offers (`EXPIRED`, or past their hold) read as expired and offer no action.
+ * `now` is the app's ticking clock (shared-logic `useNow`; the UI package imports no hooks). `renderStallLink(entry, content)` links an opened entry to its stall.
+ * @param {{ entries: object[], lapsed?: object[], now?: number, onLeave: (entry: object) => void, busyId?: string|null,
+ *   renderStallLink?: Function, renderOfferAction?: ((entry: object) => import('react').ReactNode)|null }} props
  */
-export function WaitlistSection({ entries, onLeave, busyId = null, renderStallLink = null }) {
+export function WaitlistSection({ entries, lapsed = [], now = null, onLeave, busyId = null, renderStallLink = null, renderOfferAction = null }) {
   const headingId = useId();
-  if (!entries.length) return null;
+  const [mounted] = useState(() => Date.now());
+  const clock = now ?? mounted;
+  if (!entries.length && !lapsed.length) return null;
   return (
     <section className="waitlist" aria-labelledby={headingId}>
       <h2 id={headingId} className="waitlist__title">
@@ -207,7 +212,8 @@ export function WaitlistSection({ entries, onLeave, busyId = null, renderStallLi
       </h2>
       <ul className="waitlist__items" aria-label="Giờ đang chờ">
         {entries.map((entry) => {
-          const opened = isWaitlistOpened(entry);
+          const offered = entry.status === WaitlistStatus.OFFERED && isOfferLive(entry, clock);
+          const opened = isWaitlistOpened(entry) && !offered;
           const name = `${entry.title ?? 'Đặt giờ'} ${dayText(entry.startsAt)} ${rangeText(entry)}`;
           return (
             <li key={entry.id} className="waitlist__item">
@@ -216,10 +222,19 @@ export function WaitlistSection({ entries, onLeave, busyId = null, renderStallLi
               <span className="order-row__time">
                 {rangeText(entry)} · {entry.quantity} chỗ
               </span>
-              <span className="booking-actions__note">
-                {waitlistStatusLabel(entry.status)}
-                {!opened && entry.position ? ` · Số ${entry.position} trong hàng chờ` : ''}
-              </span>
+              {offered ? (
+                <>
+                  <span className="booking-actions__note" data-testid="waitlist-offer">
+                    Có chỗ giữ cho bạn đến {formatMarketClock(entry.holdExpiresAt)}, còn {formatClockLeft(remainingMs(entry.holdExpiresAt, clock))}
+                  </span>
+                  {renderOfferAction?.(entry)}
+                </>
+              ) : (
+                <span className="booking-actions__note">
+                  {waitlistStatusLabel(entry.status)}
+                  {!opened && entry.position ? ` · Số ${entry.position} trong hàng chờ` : ''}
+                </span>
+              )}
               {opened && (
                 <span className="booking-actions__note">
                   Đặt ngay trước khi có người khác đặt.{' '}
@@ -232,6 +247,18 @@ export function WaitlistSection({ entries, onLeave, busyId = null, renderStallLi
             </li>
           );
         })}
+        {lapsed.map((entry) => (
+          <li key={entry.id} className="waitlist__item">
+            <span className="order-row__title">{entry.title ?? 'Đặt giờ'}</span>
+            <span className="order-row__stall">{dayText(entry.startsAt)}</span>
+            <span className="order-row__time">
+              {rangeText(entry)} · {entry.quantity} chỗ
+            </span>
+            <span className="booking-actions__note" data-testid="waitlist-expired">
+              {waitlistStatusLabel(WaitlistStatus.EXPIRED)}. Bạn có thể báo khi có chỗ lại ở trang gian hàng.
+            </span>
+          </li>
+        ))}
       </ul>
     </section>
   );

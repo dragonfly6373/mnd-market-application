@@ -9,12 +9,15 @@
 // Refusals carry `errors[0].reason`; a message is never matched.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
+import { useAddToCart } from '../carts/carts.js';
+import { useListings } from '../listings/listings.js';
+import { fetchStallByStore, stallByStoreKey } from '../stalls/stalls.js';
 import { ErrorKind } from '@mnd-market/api-client';
 import { useApiClient } from '../api/storefront-api.js';
 import { SessionStatus, useSessionStore } from '../stores/session-store.js';
-import { bookingKeys, toMyBooking, useSlotAvailability } from './booking.js';
+import { bookingKeys, bookingProblem, bookingProblemText, toMyBooking, useSlotAvailability, useVariantResources } from './booking.js';
 
-/** The largest group the picker offers for a waitlist (ADR-035 D8). ASSUMPTION: the slot's capacity is not on the availability read; the store refuses a larger group with `invalidQuantity`. */
+/** The largest group the picker offers for a waitlist (ADR-035 D8). CONFIRMED by user decision 2026-12-04: the slot's capacity is not on the availability read; the store refuses a larger group with `invalidQuantity`. */
 export const WAITLIST_GROUP_MAX = 20;
 export const waitlistKey = (status = null) => [...bookingKeys.all, 'waitlist', status];
 export const reminderPreferencesKey = () => [...bookingKeys.all, 'reminder-preferences'];
@@ -30,16 +33,26 @@ export const WaitlistStatus = Object.freeze({ WAITING: 'WAITING', NOTIFIED: 'NOT
 const WAITLIST_LABELS = new Map([
   [WaitlistStatus.WAITING, 'Đang chờ chỗ'],
   [WaitlistStatus.NOTIFIED, 'Có chỗ rồi'],
-  [WaitlistStatus.OFFERED, 'Có chỗ rồi'],
-  [WaitlistStatus.EXPIRED, 'Đã hết hạn'],
+  [WaitlistStatus.OFFERED, 'Có chỗ giữ cho bạn'],
+  [WaitlistStatus.EXPIRED, 'Đã hết hạn giữ chỗ'],
   [WaitlistStatus.CANCELED, 'Đã bỏ chờ'],
   [WaitlistStatus.FULFILLED, 'Đã đặt được'],
 ]);
 export const waitlistStatusLabel = (status) => WAITLIST_LABELS.get(status) ?? String(status);
 /** An entry the buyer still has: waiting, or told a place opened (the others are history). */
 export const isOpenWaitlistEntry = (entry) => entry.status === WaitlistStatus.WAITING || entry.status === WaitlistStatus.NOTIFIED || entry.status === WaitlistStatus.OFFERED;
-/** A place opened for the entry (P4 A: first to book wins). */
+/** A place opened for the entry (P4 A: first to book wins; with a hold, the first in line is `OFFERED`). */
 export const isWaitlistOpened = (entry) => entry.status === WaitlistStatus.NOTIFIED || entry.status === WaitlistStatus.OFFERED;
+/**
+ * A place is held for the entry now (ADR-035 D6, store R46): `OFFERED` and `holdExpiresAt` still ahead of `now`. The store converts the offer when the
+ * buyer adds that slot to the cart; after `holdExpiresAt` the entry reads `EXPIRED` and a late add is refused `slotFull`.
+ */
+export const isOfferLive = (entry, now = Date.now()) => entry.status === WaitlistStatus.OFFERED && Boolean(entry.holdExpiresAt) && Date.parse(entry.holdExpiresAt) > new Date(now).getTime();
+/** An offer that ran out: `EXPIRED`, or `OFFERED` past `holdExpiresAt` before the next read; only while the slot has not ended. */
+export const isOfferLapsed = (entry, now = Date.now()) => {
+  const slotAhead = Date.parse(entry.endsAt) > new Date(now).getTime();
+  return slotAhead && (entry.status === WaitlistStatus.EXPIRED || (entry.status === WaitlistStatus.OFFERED && !isOfferLive(entry, now)));
+};
 
 /** One waitlist entry (backend ADR-082 D6; `title`, `storeId`, `stallId` are not sent today, see R37), or null without an ID, status and time range. */
 export function toWaitlistEntry(row) {
@@ -219,7 +232,44 @@ export function useWaitlist({ enabled = true } = {}) {
   const apiClient = useApiClient();
   const signedIn = useSignedIn();
   const query = useQuery({ queryKey: waitlistKey(), queryFn: ({ signal }) => fetchWaitlist(apiClient, { signal }), enabled: signedIn && enabled, retry: 1 });
-  return { ...query, entries: (query.data ?? []).filter(isOpenWaitlistEntry) };
+  const rows = query.data ?? [];
+  // `entries` are the places still sought; `lapsed` are offers that ran out (shown read-only, ADR-035 D6) and never count as waiting.
+  return { ...query, entries: rows.filter((entry) => isOpenWaitlistEntry(entry) && !isOfferLapsed(entry)), lapsed: rows.filter((entry) => isOfferLapsed(entry)) };
+}
+
+/**
+ * Booking a place held for the first in line (ADR-035 D6; store R46, ADR-099 D4): there is no claim route, the offer converts when the buyer adds that
+ * slot to the cart (same request as the slot picker: the stall's variant of the entry's resource, the entry's group size and the `slotId`). The
+ * entry names its store and resource only, so the stall, its menu and the booking lookup are read to find the variant; while they load, or when
+ * the variant is not on the first page of the menu, `canBook` is false and the app links to the stall instead. `booked` is true once the cart holds it.
+ * @param {object} entry an OFFERED waitlist entry
+ * @param {{ cluster: object|null, enabled?: boolean }} options `enabled` only for a live offer
+ */
+export function useWaitlistOffer(entry, { cluster, enabled = true }) {
+  const apiClient = useApiClient();
+  const queryClient = useQueryClient();
+  const active = enabled && Boolean(entry.storeId) && Boolean(cluster);
+  const stallQuery = useQuery({ queryKey: stallByStoreKey(entry.storeId), queryFn: ({ signal }) => fetchStallByStore(apiClient, entry.storeId, { signal }), enabled: active, staleTime: 5 * 60 * 1000 });
+  const stall = stallQuery.data ?? null;
+  const menu = useListings({ clusterId: stall?.clusterId ?? null, stallId: stall?.id ?? null, enabled: active && Boolean(stall) });
+  const variantIds = (menu.data?.pages ?? []).flatMap((page) => page.items).flatMap((listing) => listing.variants.map((variant) => variant.id));
+  const lookup = useVariantResources({ variantIds, channelId: cluster?.salesChannelId ?? null });
+  const variantId = variantIds.find((id) => lookup.resources.get(id)?.resourceId === entry.resourceId) ?? null;
+  const { add, error } = useAddToCart();
+  const [busy, setBusy] = useState(false);
+  const [booked, setBooked] = useState(false);
+  const book = async () => {
+    if (!stall || !variantId) return false;
+    setBusy(true);
+    const result = await add({ stall, cluster, variantId, quantity: entry.quantity, slotId: entry.slotId });
+    setBusy(false);
+    // The store turned the offer into the cart hold: the entry is `FULFILLED`; a refusal (the offer ran out) also changes it.
+    queryClient.invalidateQueries({ queryKey: waitlistKey() });
+    setBooked(result.ok);
+    return result.ok;
+  };
+  const problem = error ? bookingProblemText(bookingProblem(error)) : null;
+  return { canBook: Boolean(stall && variantId), stallId: stall?.id ?? null, busy, booked, problem, book };
 }
 
 /**

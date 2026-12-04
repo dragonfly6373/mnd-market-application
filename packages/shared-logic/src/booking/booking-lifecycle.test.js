@@ -7,6 +7,7 @@ import { StorefrontProvider } from '../api/storefront-api.js';
 import { createQueryClient } from '../query/query-client.js';
 import { BOOKING_POLICY, RefundMode } from './booking-policy.js';
 import { WAITLIST_LIMIT, bookingLifecycleRoutes, createBookingLedger, createStorefrontMockFetch } from '../mocks/index.js';
+import { useCartStore } from '../stores/cart-store.js';
 import { useSessionStore } from '../stores/session-store.js';
 import { toMyBooking } from './booking.js';
 import {
@@ -25,6 +26,9 @@ import {
   useCancelBooking,
   useReminderPreferences,
   useWaitlist,
+  useWaitlistOffer,
+  isOfferLapsed,
+  isOfferLive,
   waitlistStatusLabel,
 } from './booking-lifecycle.js';
 import { cancelPolicyText, leadTimeText, offerReasonText, refundStateText } from './booking-policy.js';
@@ -266,5 +270,66 @@ describe('booking ticket (store R47)', () => {
     expect(canceled.ticket).toBeNull();
     const done = (await fetchMyBookingsPage(api, { status: 'COMPLETED', limit: 50 })).bookings[0];
     expect(done.ticket).toBeNull();
+  });
+});
+
+// E13-T06 (ADR-035 D6; store R46, ADR-099): the place held for the first in line.
+describe('waitlist offer (store R46)', () => {
+  const ENTRY = { id: 'w1', slotId: 'slot_mock_2', resourceId: 'res_mock_court', storeId: 'st_mock_lunch', title: 'Sân cầu lông 1 giờ', startsAt: '2026-12-05T03:00:00Z', endsAt: '2026-12-05T04:00:00Z', quantity: 2, position: null };
+  const at = (iso) => Date.parse(iso);
+
+  it('words OFFERED and EXPIRED', () => {
+    expect(waitlistStatusLabel('OFFERED')).toBe('Có chỗ giữ cho bạn');
+    expect(waitlistStatusLabel('EXPIRED')).toBe('Đã hết hạn giữ chỗ');
+    expect(waitlistStatusLabel('NOTIFIED')).toBe('Có chỗ rồi');
+  });
+
+  it('is live only while OFFERED and before holdExpiresAt, and lapsed once it ran out while the slot is ahead', () => {
+    const offered = { ...ENTRY, status: 'OFFERED', holdExpiresAt: '2026-12-04T08:15:00Z' };
+    expect(isOfferLive(offered, at('2026-12-04T08:14:59Z'))).toBe(true);
+    expect(isOfferLive(offered, at('2026-12-04T08:15:00Z'))).toBe(false);
+    expect(isOfferLive({ ...offered, holdExpiresAt: null }, at('2026-12-04T08:00:00Z'))).toBe(false);
+    expect(isOfferLive({ ...offered, status: 'WAITING' }, at('2026-12-04T08:00:00Z'))).toBe(false);
+    expect(isOfferLapsed(offered, at('2026-12-04T08:15:00Z'))).toBe(true);
+    expect(isOfferLapsed(offered, at('2026-12-04T08:00:00Z'))).toBe(false);
+    expect(isOfferLapsed({ ...offered, status: 'EXPIRED' }, at('2026-12-04T08:00:00Z'))).toBe(true);
+    expect(isOfferLapsed({ ...offered, status: 'EXPIRED' }, at('2026-12-05T04:00:00Z'))).toBe(false);
+    expect(isOfferLapsed({ ...ENTRY, status: 'WAITING' }, at('2026-12-04T08:00:00Z'))).toBe(false);
+  });
+
+  it('keeps an EXPIRED entry out of the places still sought and out of the slots waited for', async () => {
+    const rows = [{ ...ENTRY, status: 'EXPIRED', holdExpiresAt: '2026-12-04T08:15:00Z' }, { ...ENTRY, id: 'w2', slotId: 'slot_mock_3', status: 'WAITING', position: 1, holdExpiresAt: null }].map((row) => ({ ...row, startsAt: '2099-01-01T03:00:00Z', endsAt: '2099-01-01T04:00:00Z' }));
+    const stub = createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl: async (url, init) => (String(url).includes('/booking/me/waitlist') && (init?.method ?? 'GET') === 'GET' ? new Response(JSON.stringify({ data: rows, meta: null, errors: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } }) : fetch(url, init)) });
+    const queryClient = createQueryClient();
+    const { result } = renderHook(() => useWaitlist(), { wrapper: ({ children }) => createElement(StorefrontProvider, { apiClient: stub, queryClient }, children) });
+    await waitFor(() => expect(result.current.lapsed).toHaveLength(1));
+    expect(result.current.entries.map((entry) => entry.id)).toEqual(['w2']);
+    expect(result.current.lapsed[0].id).toBe('w1');
+  });
+
+  it('books by adding the slot to the cart with the entry\'s group size: the stall, its variant of the resource and the slotId', async () => {
+    const api = client();
+    useSessionStore.getState().setCustomerId('cus_1');
+    useCartStore.setState(useCartStore.getInitialState(), true);
+    const cluster = { id: 'cl_mock_ehome3', salesChannelId: 'sc_mock_ehome3', regionId: 'reg_mock_vn' };
+    const queryClient = createQueryClient();
+    const wrapper = ({ children }) => createElement(StorefrontProvider, { apiClient: api, queryClient }, children);
+    const { result } = renderHook(() => useWaitlistOffer({ ...ENTRY, status: 'OFFERED', holdExpiresAt: '2099-01-01T00:00:00Z' }, { cluster }), { wrapper });
+    await waitFor(() => expect(result.current.canBook).toBe(true));
+    expect(result.current.stallId).toBe('stl_mock_lunch');
+    let ok;
+    await act(async () => { ok = await result.current.book(); });
+    expect(ok).toBe(true);
+    expect(result.current.booked).toBe(true);
+    const entry = useCartStore.getState().entryFor('stl_mock_lunch');
+    const { data } = await api.get(`/carts/${entry.cartId}`);
+    expect(data.items[0]).toMatchObject({ variantId: 'var_mock_court_hour', quantity: 2 });
+    expect(data.items[0].booking).toMatchObject({ slotId: 'slot_mock_2' });
+  });
+
+  it('cannot book without a store (an older read): the app falls back to the stall link', async () => {
+    const api = client();
+    const { result } = renderHook(() => useWaitlistOffer({ ...ENTRY, storeId: null, status: 'OFFERED', holdExpiresAt: '2099-01-01T00:00:00Z' }, { cluster: { id: 'cl_mock_ehome3', salesChannelId: 'sc_mock_ehome3', regionId: 'reg_mock_vn' } }), { wrapper: ({ children }) => createElement(StorefrontProvider, { apiClient: api, queryClient: createQueryClient() }, children) });
+    expect(result.current.canBook).toBe(false);
   });
 });

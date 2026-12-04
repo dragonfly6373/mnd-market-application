@@ -118,3 +118,30 @@ test('reminders: the Mini App only explains (Zalo ZNS is not live) and saves not
   expect(calls(testInfo, 'PUT', '/booking/me/reminder-preferences')).toEqual([]);
   expect(await axeViolations(page)).toEqual([]);
 });
+
+// E13-T06 (ADR-035 D6; store R46): the first in line holds the place until `holdExpiresAt`; "Đặt ngay" adds the slot to the cart. The offer is a stub
+// (the mock does not run the store's queue); the cart add goes to the mock. The clock is fixed at 12:30, so the countdown shows the full 15 minutes.
+test('waitlist offer: the hold end and countdown, then "Đặt ngay" adds the slot to the cart with its slotId', async ({ page }) => {
+  const added = [];
+  page.on('request', (request) => request.method() === 'POST' && request.url().endsWith('/line-items') && added.push(request.postDataJSON()));
+  const offer = { id: 'wl_offer', slotId: 'slot_mock_2', resourceId: 'res_mock_court', storeId: 'st_mock_lunch', title: 'Sân cầu lông 1 giờ', startsAt: '2026-11-23T08:00:00Z', endsAt: '2026-11-23T09:00:00Z', quantity: 2, status: 'OFFERED', position: null, holdExpiresAt: '2026-11-23T05:45:00Z' };
+  await page.route(/\/api\/booking\/me\/waitlist(\?.*)?$/, (route) => (route.request().method() === 'GET' ? route.fulfill({ status: 200, json: { data: [offer], meta: null, errors: [] } }) : route.fallback()));
+  await signInTo(page, '/bookings');
+  const section = page.getByRole('region', { name: 'Đang chờ chỗ' });
+  await expect(section.getByTestId('waitlist-offer')).toHaveText('Có chỗ giữ cho bạn đến 12:45, còn 15:00');
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await section.getByRole('button', { name: 'Đặt ngay Sân cầu lông 1 giờ' }).click();
+  await expect(page).toHaveURL(`${BASE}/cart`);
+  expect(added).toEqual([{ variantId: 'var_mock_court_hour', quantity: 2, slotId: 'slot_mock_2' }]);
+});
+
+test('waitlist offer: an expired entry reads as expired and offers no action', async ({ page }) => {
+  const entry = { id: 'wl_old', slotId: 'slot_mock_2', resourceId: 'res_mock_court', storeId: 'st_mock_lunch', title: 'Sân cầu lông 1 giờ', startsAt: '2026-11-23T08:00:00Z', endsAt: '2026-11-23T09:00:00Z', quantity: 1, status: 'EXPIRED', position: null, holdExpiresAt: '2026-11-23T05:15:00Z' };
+  await page.route(/\/api\/booking\/me\/waitlist(\?.*)?$/, (route) => (route.request().method() === 'GET' ? route.fulfill({ status: 200, json: { data: [entry], meta: null, errors: [] } }) : route.fallback()));
+  await signInTo(page, '/bookings');
+  const section = page.getByRole('region', { name: 'Đang chờ chỗ' });
+  await expect(section.getByTestId('waitlist-expired')).toContainText('Đã hết hạn giữ chỗ');
+  await expect(section.getByRole('button')).toHaveCount(0);
+  expect(await axeViolations(page)).toEqual([]);
+});

@@ -157,3 +157,37 @@ describe('SlotPicker additions', () => {
     expect(screen.queryByRole('button', { name: /^Báo khi có chỗ/ })).toBeNull();
   });
 });
+
+// E13-T06 (ADR-035 D6; store R46): the place held for the first in line.
+describe('WaitlistSection offer', () => {
+  const NOW = Date.parse('2026-12-04T08:00:00Z');
+  const entry = (over) => ({ id: 'w1', slotId: 's2', startsAt: '2026-12-05T10:00:00Z', endsAt: '2026-12-05T11:00:00Z', quantity: 2, status: 'OFFERED', position: null, holdExpiresAt: '2026-12-04T08:14:30Z', title: 'Sân cầu lông', storeId: 'st_1', ...over });
+
+  it('shows the hold end and the time left with the app\'s book action, and keeps "Bỏ chờ"', async () => {
+    const user = userEvent.setup();
+    const onLeave = vi.fn();
+    const { container } = render(<WaitlistSection entries={[entry()]} now={NOW} onLeave={onLeave} renderOfferAction={() => <button type="button">Đặt ngay</button>} />);
+    expect(screen.getByTestId('waitlist-offer').textContent).toBe('Có chỗ giữ cho bạn đến 15:14, còn 14:30');
+    expect(screen.getByRole('button', { name: 'Đặt ngay' })).toBeTruthy();
+    expect(container.textContent).not.toContain('Số ');
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(screen.getByRole('button', { name: /^Bỏ chờ Sân cầu lông/ }));
+    expect(onLeave).toHaveBeenCalledWith(expect.objectContaining({ id: 'w1' }));
+  });
+
+  it('reads as expired, with no book action, once the hold ran out', () => {
+    const renderOfferAction = vi.fn(() => <button type="button">Đặt ngay</button>);
+    render(<WaitlistSection entries={[]} lapsed={[entry({ status: 'EXPIRED' })]} now={NOW} onLeave={() => {}} renderOfferAction={renderOfferAction} />);
+    expect(screen.getByTestId('waitlist-expired').textContent).toBe('Đã hết hạn giữ chỗ. Bạn có thể báo khi có chỗ lại ở trang gian hàng.');
+    expect(screen.queryByRole('button', { name: 'Đặt ngay' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Bỏ chờ/ })).toBeNull();
+    expect(renderOfferAction).not.toHaveBeenCalled();
+  });
+
+  it('treats an OFFERED entry past its hold as no live offer (the book action is not rendered)', () => {
+    const renderOfferAction = vi.fn(() => null);
+    render(<WaitlistSection entries={[entry({ holdExpiresAt: '2026-12-04T07:59:00Z' })]} now={NOW} onLeave={() => {}} renderOfferAction={renderOfferAction} />);
+    expect(screen.queryByTestId('waitlist-offer')).toBeNull();
+    expect(renderOfferAction).not.toHaveBeenCalled();
+  });
+});

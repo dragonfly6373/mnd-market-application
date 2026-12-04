@@ -13,7 +13,7 @@
 - [x] E13-T03: A3, return-window countdown (D3). [brief](completed/E13-T03-return-window-countdown.md)
 - [x] E13-T04: B1, read-only wallet history on the account page (D4). [brief](completed/E13-T04-wallet-history.md)
 - [x] E13-T05: B2, wallet hold countdown (D5). [brief](completed/E13-T05-wallet-hold-countdown.md)
-- [ ] E13-T06: C1, first-in-line waitlist hold (D6). **Waiting on store: R46; Q1 (hold duration) open.** [brief](backlog/E13-T06-waitlist-first-in-line-hold.md)
+- [x] E13-T06: C1, first-in-line waitlist hold (D6). [brief](completed/E13-T06-waitlist-first-in-line-hold.md)
 - [x] E13-T07: C2, group size when joining a waitlist (D7). [brief](completed/E13-T07-waitlist-group-size.md)
 - [x] E13-T08: C3, QR ticket for a booking (D8). [brief](completed/E13-T08-booking-qr-ticket.md)
 

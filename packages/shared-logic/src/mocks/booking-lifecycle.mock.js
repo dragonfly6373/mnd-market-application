@@ -61,6 +61,18 @@ export function createBookingLedger({ policy = BOOKING_POLICY } = {}) {
       const entry = waitlist.find((e) => e.id === id);
       if (entry) entry.status = 'NOTIFIED';
     },
+    /**
+     * Test hook (store R46, ADR-099): the first in line is offered the place and it is held until `holdExpiresAt` (the mock does not convert the
+     * offer: its cart takes the slot as usual). `expire(id)` lapses it: `EXPIRED`, `holdExpiresAt` kept.
+     */
+    offer(id, holdExpiresAt) {
+      const entry = waitlist.find((e) => e.id === id);
+      if (entry) Object.assign(entry, { status: 'OFFERED', holdExpiresAt });
+    },
+    expire(id) {
+      const entry = waitlist.find((e) => e.id === id);
+      if (entry) entry.status = 'EXPIRED';
+    },
     nextId: (prefix) => `${prefix}_mock_${++sequence}`,
     get preferences() {
       return preferences;
@@ -114,7 +126,7 @@ export function bookingLifecycleRoutes({ ledger, now, policy = BOOKING_POLICY } 
       if (!Number.isInteger(body?.quantity) || body.quantity < 1 || body.quantity > 100) return failure(400, 'VALIDATION_ERROR', 'quantity must be 1 to 100', 'invalidQuantity');
       if (ledger.waitlist.some((e) => e.slotId === params.slotId && LIVE.includes(e.status))) return failure(409, 'DOMAIN_CONFLICT', 'Already waiting', 'alreadyWaiting');
       if (ledger.waitlist.filter((e) => LIVE.includes(e.status)).length >= WAITLIST_LIMIT) return failure(409, 'DOMAIN_CONFLICT', 'Too many live waitlist entries', 'waitlistLimit');
-      const created = { id: ledger.nextId('wl'), slotId: slot.slotId, resourceId: 'res_mock_court', startsAt: iso(slot.startsAt), endsAt: iso(slot.endsAt), quantity: body.quantity, status: 'WAITING', position: ledger.waitlist.filter((e) => e.slotId === slot.slotId && e.status === 'WAITING').length + 1, holdExpiresAt: null };
+      const created = { id: ledger.nextId('wl'), slotId: slot.slotId, resourceId: 'res_mock_court', startsAt: iso(slot.startsAt), endsAt: iso(slot.endsAt), quantity: body.quantity, title: 'Sân cầu lông 1 giờ', storeId: 'st_mock_lunch', status: 'WAITING', position: ledger.waitlist.filter((e) => e.slotId === slot.slotId && e.status === 'WAITING').length + 1, holdExpiresAt: null };
       ledger.waitlist.push(created);
       return { status: 201, body: envelope(entry(created)) };
     },

@@ -1,9 +1,9 @@
 // The buyer's bookings (Storefront SAD §4 J11, ADR-017 D8; E05-T05): newest slot first, "Xem thêm" for the next page, each
 // row opening its order. Needs the buyer's session.
-import { SessionStatus, isKnownBookingStatus, lifecycleProblemText, useBookingActions, useClusterStore, useLeaveWaitlist, useMyBookings, useReminderPreferences, useSessionStore, useWaitlist } from '@mnd-market/shared-logic';
+import { SessionStatus, isKnownBookingStatus, lifecycleProblemText, useBookingActions, useClusterStore, useLeaveWaitlist, useMyBookings, useNow, useReminderPreferences, useSessionStore, useWaitlist, useWaitlistOffer } from '@mnd-market/shared-logic';
 import { BookingCancelDialog, BookingList, ReminderPreferences, SlotPicker, WaitlistSection } from '@mnd-market/ui';
 import { useEffect } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { usePageTitle } from '../app/use-page-title.js';
 import { HomeLink, SignInRequired, needsSignIn, orderPath } from './order-states.jsx';
 
@@ -18,6 +18,26 @@ const SUPPORTED_REMINDER_CHANNELS = ['WEB_PUSH'];
 
 // The built waitlist entry names no stall (R37 asks for it): without `stallId` the link leads home, where the buyer picks the stall.
 const renderStallLink = (entry, label) => (entry.stallId ? <Link to={`/stalls/${encodeURIComponent(entry.stallId)}`}>{label}</Link> : <Link to="/">Về trang chủ để đặt</Link>);
+
+// ADR-035 D6 (store R46): the first in line holds the place until `holdExpiresAt`; "Đặt ngay" adds that slot to the cart and the store converts the
+// offer. While the stall's menu is read (or when the variant is not on its first page) the stall link stays.
+function OfferAction({ entry, cluster }) {
+  const offer = useWaitlistOffer(entry, { cluster });
+  const navigate = useNavigate();
+  if (!offer.canBook) return renderStallLink(entry, 'Mở gian hàng để đặt');
+  return (
+    <>
+      <button type="button" className="button button--primary" aria-label={`Đặt ngay ${entry.title ?? 'Đặt giờ'}`} disabled={offer.busy} onClick={async () => { if (await offer.book()) navigate('/cart'); }}>
+        {offer.busy ? 'Đang giữ chỗ…' : 'Đặt ngay'}
+      </button>
+      {offer.problem && (
+        <span className="booking-actions__note" role="alert">
+          {offer.problem}
+        </span>
+      )}
+    </>
+  );
+}
 
 const warned = new Set();
 /** In development only, warns once per status outside the closed list (ADR-017 D8); the screen shows it as it came. */
@@ -40,6 +60,9 @@ export function BookingsPage() {
   const cluster = useClusterStore((state) => state.cluster);
   const actions = useBookingActions({ cluster });
   const waitlist = useWaitlist();
+  // The clock ticks each second until the earliest live offer runs out.
+  const nextHold = waitlist.entries.filter((entry) => entry.holdExpiresAt).map((entry) => entry.holdExpiresAt).sort()[0] ?? null;
+  const now = useNow(nextHold, 1000);
   const leave = useLeaveWaitlist();
   const reminders = useReminderPreferences({ supportedChannels: SUPPORTED_REMINDER_CHANNELS });
   useUnknownBookingStatusWarning(list.bookings.map((booking) => booking.status));
@@ -71,7 +94,7 @@ export function BookingsPage() {
           onCancel={actions.askCancel}
           onReschedule={actions.askMove}
         />
-          <WaitlistSection entries={waitlist.entries} onLeave={(entry) => leave.mutate({ id: entry.id })} busyId={leave.isPending ? leave.variables?.id : null} renderStallLink={renderStallLink} />
+          <WaitlistSection entries={waitlist.entries} lapsed={waitlist.lapsed} now={now} renderOfferAction={(entry) => <OfferAction entry={entry} cluster={cluster} />} onLeave={(entry) => leave.mutate({ id: entry.id })} busyId={leave.isPending ? leave.variables?.id : null} renderStallLink={renderStallLink} />
           <ReminderPreferences
             preferences={reminders.preferences}
             usable={reminders.usableChannels.length > 0}

@@ -31,6 +31,7 @@ export { PushSettings } from './components/PushSettings.jsx';
 export { InboxList, PromotionsOptIn } from './components/Inbox.jsx';
 export { OrderChat } from './components/Chat.jsx';
 export { OrderReturns } from './components/Returns.jsx';
+export { ContactPhones } from './components/ContactPhones.jsx';
 export { WalletBalance, WalletEntry } from './components/Account.jsx';
 export { HeaderSearch, SearchPageBox, SearchResults } from './components/Search.jsx';
 export { IdentityLink } from './components/IdentityLink.jsx';

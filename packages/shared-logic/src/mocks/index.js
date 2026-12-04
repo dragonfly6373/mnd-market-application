@@ -17,6 +17,7 @@ import { bookingRoutes } from './booking.mock.js';
 import { bookingLifecycleRoutes, createBookingLedger } from './booking-lifecycle.mock.js';
 import { surveyRoutes } from './surveys.mock.js';
 import { returnRoutes } from './returns.mock.js';
+import { contactPhoneRoutes } from './contact-phones.mock.js';
 import { searchRoutes } from './search.mock.js';
 
 export { MOCK_CLUSTERS, MOCK_ZALO_LOCATIONS, clusterRoutes } from './clusters.mock.js';
@@ -33,6 +34,7 @@ export { MOCK_RETURN_CLOSED_ORDER, MOCK_RETURN_INSPECTED_ORDER, MOCK_RETURN_PART
 export { MOCK_SEARCH_PAGING_QUERY, searchRoutes } from './search.mock.js';
 export { inboxRoutes } from './inbox.mock.js';
 export { MAX_MOCK_SUBSCRIPTIONS, MOCK_VAPID_PUBLIC_KEY, notificationRoutes } from './notifications.mock.js';
+export { MOCK_CONTACT_CODE, MOCK_CONTACT_UNDELIVERABLE_PHONE, contactPhoneRoutes } from './contact-phones.mock.js';
 export { MOCK_PAYEE, createOrderBook, crc16, orderRoutes, vietQrPayload } from './orders.mock.js';
 
 /**
@@ -44,5 +46,5 @@ export function createStorefrontMockFetch({ baseUrl = '/api', clusters = MOCK_CL
   const book = createOrderBook();
   const ledger = createReviewLedger();
   const bookingLedger = createBookingLedger({ policy: bookingPolicy ?? undefined });
-  return createMockFetch({ baseUrl, routes: { ...clusterRoutes({ clusters }), ...listingRoutes({ clusters, categories, now }), ...stallRoutes({ now }), ...cartRoutes({ now, orders: book, paymentMethods, walletBalance }), ...orderRoutes({ book }), ...returnRoutes({ book, now }), ...searchRoutes({ enabled: search, clusters }), ...feedbackRoutes({ book, ledger }), ...surveyRoutes(), ...bookingRoutes({ now, decorate: bookingLedger.decorate }), ...bookingLifecycleRoutes({ ledger: bookingLedger, now, policy: bookingPolicy }), ...authRoutes(), ...notificationRoutes({ enabled: webPush }), ...inboxRoutes(), ...chatRoutes() } });
+  return createMockFetch({ baseUrl, routes: { ...clusterRoutes({ clusters }), ...listingRoutes({ clusters, categories, now }), ...stallRoutes({ now }), ...cartRoutes({ now, orders: book, paymentMethods, walletBalance }), ...orderRoutes({ book }), ...returnRoutes({ book, now }), ...contactPhoneRoutes(), ...searchRoutes({ enabled: search, clusters }), ...feedbackRoutes({ book, ledger }), ...surveyRoutes(), ...bookingRoutes({ now, decorate: bookingLedger.decorate }), ...bookingLifecycleRoutes({ ledger: bookingLedger, now, policy: bookingPolicy }), ...authRoutes(), ...notificationRoutes({ enabled: webPush }), ...inboxRoutes(), ...chatRoutes() } });
 }

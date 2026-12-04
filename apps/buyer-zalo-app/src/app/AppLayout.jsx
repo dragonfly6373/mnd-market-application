@@ -3,7 +3,7 @@
 // the bottom navigation. The shell re-reads the selected cluster once per start, so one the backend no longer
 // returns is cleared (E02-T01); it claims guest carts at sign-in (ADR-005 D5) and keeps the session alive
 // (ADR-012 D4).
-import { SessionStatus, forgetZaloDevice, signInPath, useAllCarts, useChatCacheReset, useInboxCacheReset, useInboxUnreadCount, useGuestCartClaim, useRestoreOpenCarts, useOrderCacheReset, useSelectedClusterCheck, useSessionStore, useZaloSessionRenewal } from '@mnd-market/shared-logic';
+import { SessionStatus, forgetZaloDevice, signInPath, useAccountCacheReset, useAllCarts, useChatCacheReset, useInboxCacheReset, useInboxUnreadCount, useGuestCartClaim, useRestoreOpenCarts, useOrderCacheReset, useSelectedClusterCheck, useSessionStore, useZaloSessionRenewal } from '@mnd-market/shared-logic';
 import { Icon } from '@mnd-market/ui';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { useZalo } from './zalo.js';
@@ -123,6 +123,7 @@ export function AppLayout() {
   // Every order query (with the buyer's address and the payee) is dropped when the session changes (E02-T29).
   useOrderCacheReset();
   useInboxCacheReset();
+  useAccountCacheReset();
   useChatCacheReset();
   const { renewing } = useZaloSessionRenewal(useZalo());
   const expired = useSessionStore((state) => state.status === SessionStatus.EXPIRED);

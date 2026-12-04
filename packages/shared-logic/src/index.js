@@ -394,6 +394,23 @@ export {
 } from './booking/booking-policy.js';
 
 export {
+  CONTACT_NAME_MAX,
+  CONTACT_RELATIONSHIP_MAX,
+  CONTACT_TYPE_LABELS,
+  ContactType,
+  MAX_CONTACT_PHONES_PER_TYPE,
+  contactPhoneKeys,
+  contactPhoneProblem,
+  contactPhonesOfType,
+  contactTypeLabel,
+  formatVnMobile,
+  normalizeVnMobile,
+  toContactPhone,
+  toContactPhoneBody,
+  useAccountCacheReset,
+  useContactPhones,
+} from './contact-phones/contact-phones.js';
+export {
   RETURN_NOTE_MAX,
   RETURN_REASONS,
   returnReasonLabel,

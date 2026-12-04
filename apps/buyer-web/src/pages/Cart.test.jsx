@@ -110,10 +110,14 @@ describe('buyer-web cart (ADR-005)', () => {
     await screen.findByText(/Đã thêm Phở bò tái vào giỏ/);
     await user.click(screen.getByRole('link', { name: 'Xem giỏ hàng' }));
 
-    // The stall page is also a region named after the stall: wait for the cart page before looking for its cards (the flake).
+    // The stall page is also a region named after the stall, and the router state changes before React commits the lazy
+    // cart route, so a card looked up on the whole screen can be the stall page's (detached a moment later: the flake).
+    // Scope every lookup to the cart page's own region, then wait until both cards have loaded their carts.
     await waitFor(() => expect(lunch.router.state.location.pathname).toBe('/cart'));
-    const lunchCard = await screen.findByRole('region', { name: 'Cơm Nhà Lan' });
-    const morningCard = await screen.findByRole('region', { name: 'Bếp Cô Ba' });
+    const page = await screen.findByRole('region', { name: 'Giỏ hàng' });
+    const lunchCard = await within(page).findByRole('region', { name: 'Cơm Nhà Lan' });
+    const morningCard = await within(page).findByRole('region', { name: 'Bếp Cô Ba' });
+    await waitFor(() => expect(within(page).getAllByText('Tạm tính')).toHaveLength(2));
     expect(within(lunchCard).getByText('Phở bò tái')).toBeTruthy();
     expect(within(morningCard).getByText('Xôi gà xé')).toBeTruthy();
     // Each card loads its own cart: wait for both before reading either (this flaked under parallel runs).

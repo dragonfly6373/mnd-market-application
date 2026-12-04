@@ -34,3 +34,6 @@ Both apps: adding a product from another stall keeps existing carts; the cart pa
 ### 2026-12-03 (orchestrator, host evidence)
 - **Verified:** PASSED on host e2e (scoped gate) at 8f31fbe (orchestrator, 2026-12-03): lint clean, vitest (changed) 725/725, build OK, buyer-web cart/chat/inbox 6/6, buyer-zalo-app chat/inbox 2/2 (`logs/host-gate-market-scoped-8f31fbe.log`). Full suite: not run (scoped per testing plan).
 - **Lessons:** below the mobile breakpoint the account toggle shows only its icon, so open the menu with `page.getByRole('banner').locator('summary')`; the open account menu covers the page on desktop, so close it before acting and reopen it to check its link; a server-confirmed control (promotions opt-in) is clicked and awaited with `toBeChecked()`, never `check()` (70d60ce).
+
+### 2026-12-04 (orchestrator, host evidence)
+- **Verified:** Cart.test.jsx race fix PASSED on host at 5ff3bfc (orchestrator, 2026-12-04): lint clean, `Cart.test.jsx` 9/9, build OK, no changed e2e spec (`logs/host-gate-market-scoped-5ff3bfc.log`). Full suite: not run (scoped per testing plan).

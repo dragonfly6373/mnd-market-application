@@ -1,28 +1,29 @@
 # E12-T04 Search Refinements (result filters, price on a hit, region filter)
 
 ## Metadata
-- **Owner:** not assigned and autopilot agent (run 34)
+- **Owner:** not assigned and autopilot agent (runs 34, 35)
 - **Branch:** sandbox/main
 - **Parent Epic:** [12-unparked-buyer-features.md](../12-unparked-buyer-features.md); master index [README](../README.md)
 - **Specs & ADRs:** [ADR-034](../../adr/034-unparked-buyer-features.md) D4 (amends ADR-030 §2); [ADR-030](../../adr/030-storefront-search.md) D2, D3, D4, D6, D8
-- **Backend Contracts:** open **R42** `MARKET-REQ-2026-12-04-search-refinements.md` (under `/contracts/backend-requests/`); built `GET /search` (backend ADR-087 D5: no filter, no price, no region on a hit)
-- **Prerequisites:** the store answers R42 and builds the fields (not started)
-- **Status:** blocked (on R42, sent 2026-12-04)
+- **Backend Contracts:** **R42** `MARKET-REQ-2026-12-04-search-refinements.md` (under `/contracts/backend-requests/`), answered by `/contracts/market-notes/STORE-ANSWER-2026-12-04-search-refinements.md` (backend ADR-094, E15-T09) and the user decision `DECISION-2026-12-04-search-r42-q1-q4.md`. Built: `GET /search?categoryId=` (category and descendants) and `categoryIds` on a hit, empty page until index `catalog_products/v2` (V105) is built. Not built yet: price on a hit (Q1 A, live), `minPrice`/`maxPrice` (Q2 A), `regionId` (Q3 A): store run 48. The fulfillment filter: closed (Q4 B).
+- **Prerequisites:** slice 1: none. Slice 2: the store run 48 ANSWER (do not build against the fields before it)
+- **Status:** active (slice 1 done, ready for review; slice 2 blocked on the store run 48 ANSWER)
 
 ## Objective
-After the store answers: filter controls on `/search` (category, fulfillment, price range, region as the store decides) kept in the URL, a price on each result card, and the empty and error states for a refused filter, in both apps. Exclusions: price sorting, facet counts, suggestions, recent searches.
+Slice 1 (done): a category filter on `/search` in both apps over `categoryId`, kept in the URL. Slice 2 (waits for the store run 48 ANSWER): a price on each result card (live, Q1 A), `minPrice`/`maxPrice` (Q2 A) and `regionId` (Q3 A), with the empty and error states for a refused filter. Closed: the fulfillment filter on search (user decision Q4 B: listing route only). Exclusions: price sorting, facet counts, suggestions, recent searches.
 
 ## Acceptance Criteria
-- [ ] The request carries only the parameters the store accepted; the hit reader reads only the fields it documented (no PROVISIONAL mock for the new fields, ADR-034 D4).
-- [ ] Filter state lives in the URL (`categoryId`, `fulfillment`, `minPrice`, `maxPrice`, English names); a changed filter resets the page to 1.
-- [ ] A card shows the price from the hit (`formatVnd`), or no price when `null`.
-- [ ] Empty (no hit under the filters, with "Xóa bộ lọc"), a `400` filter refusal and the existing `404` switch-off states; both apps; phone width.
-- [ ] Lint, check:deps, touched vitest files, build, `playwright --list`.
-- [ ] No typed text or filter value stored or logged (ADR-030 D7).
+- [x] (slice 1) The request carries only the parameters the store accepted (`categoryId`); the hit reader reads only the fields it documented (no PROVISIONAL mock for the new fields, ADR-034 D4).
+- [x] (slice 1) `categoryId` lives in the URL and resets the page to 1.
+- [ ] (slice 2) `minPrice`, `maxPrice`, `regionId` in the URL, after the store run 48 ANSWER. `fulfillment` is not built (closed, listing route only).
+- [ ] (slice 2) A card shows the price from the hit (`formatVnd`), or no price when `null`.
+- [x] (slice 1) Empty under a category, explained neutrally (the index may not be rebuilt) with "Xóa bộ lọc"; the `400` and `404` states stay; both apps; phone width 360 e2e listed, host e2e PENDING.
+- [x] (slice 1) Lint, check:deps, touched vitest files, build, `playwright --list`.
+- [x] No typed text or filter value stored or logged (ADR-030 D7).
 
 ## Implementation Steps
-- [ ] Read the store's answer and the built `GET /search` / `SearchHitView`.
-- [ ] Extend `search.js` (`toSearchHit`, `fetchSearch`, URL helpers), the mock (only for the answered fields), `SearchResults` and both `SearchPage`s.
+- [x] (slice 1) Read the store's answer. Extended `search.js` (URL helpers, `fetchSearch`, `useStoreSearch.filters`), the mock (`categoryId`, `categoryIds`, `categoryIndex: false`), `SearchFilters` (reuses `CategoryChips` and `useCategories`), `SearchResults` and both `SearchPage`s.
+- [ ] (slice 2) After the store run 48 ANSWER: price on a hit, price range, region.
 - [ ] Update ADR-030's successor note, SAD J-search row, `INDEX.md`.
 
 ## Session Notes & Progress Ledger
@@ -32,3 +33,10 @@ After the store answers: filter controls on `/search` (category, fulfillment, pr
 - **Changes:** wrote `/contracts/backend-requests/MARKET-REQ-2026-12-04-search-refinements.md` (R42): query parameters `categoryId`, `fulfillment`, `minPrice`, `maxPrice`, `regionId`; hit fields `price {amount, currencyCode}`, `categoryIds`, `fulfillmentModes`; the market's recommended region semantics (a: narrow within the channel).
 - **Blockers/Decisions:** blocked on R42. Part with no new field: none (client-side filtering of a paged, relevance-ranked result would give wrong totals and pages, so it is not built).
 - **Next:** when the store answers R42, activate this brief and build per the answer.
+
+### 2026-12-04 (Session 2, run 35): slice 1, category filter
+- **Verified:** `yarn lint` clean; `yarn check:deps` OK; `yarn build` OK; vitest (`--maxWorkers=2`): `search.test.js`, `Search.test.jsx`, both apps' tests, 402 passed in 52 files (includes 5 new logic tests and 4 new UI tests); `playwright test --list search`: web 12 (6 × 2 projects), Zalo 5. e2e not run (host only). Full suite: not run (scoped per testing plan).
+- **References Consulted:** the store answer and the user decision named above; `CategoryChips`, `useCategories`.
+- **Changes:** `packages/shared-logic/src/search/search.js`, `mocks/search.mock.js`, `mocks/index.js` (option `searchCategoryIndex`), `packages/ui/src/components/Search.jsx` (`SearchFilters`, filtered empty state), both `SearchPage.jsx`, both `e2e/checks.js` and `search.spec.js`.
+- **Blockers/Decisions:** slice 2 waits for the store run 48 ANSWER; the fulfillment filter is closed (user decision Q4 B). ASSUMPTIONs (need user confirmation): (1) the filter reuses the home category chips (all categories of the channel, label "Danh mục món"), not a separate control; (2) `categoryIds` on a hit is not read yet (nothing uses it); (3) the empty state under a category is worded neutrally for both "no match" and "index not built yet", since the client cannot tell them apart.
+- **Next:** the store run 48 ANSWER, then slice 2; host e2e of slice 1.

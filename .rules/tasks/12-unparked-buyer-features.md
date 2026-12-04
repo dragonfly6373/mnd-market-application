@@ -11,7 +11,7 @@
 - [x] E12-T01: return reason picker and per-line note (D1). [brief](completed/E12-T01-return-reason-and-note.md)
 - [x] E12-T02: wallet entry on the account page (D2). [brief](completed/E12-T02-wallet-entry-on-account.md)
 - [x] E12-T03: buyer contact phones screen (D3). [brief](completed/E12-T03-buyer-contact-phones.md)
-- [ ] E12-T04: search refinements (D4); BLOCKED on R42 (sent 2026-12-04). [brief](backlog/E12-T04-search-refinements.md)
+- [ ] E12-T04: search refinements (D4); slice 1 (category filter) built; slice 2 (price on a hit, price range, region) waits for the store run 48 ANSWER; the fulfillment filter is closed (listing route only). [brief](active/E12-T04-search-refinements.md)
 
 ## Verification Gates
 `yarn lint`, `yarn check:deps`, changed vitest files and those of touched components (`--maxWorkers=2`), `yarn build`, `npx playwright test --list`; e2e host only. Full suite: not run (scoped per testing plan).

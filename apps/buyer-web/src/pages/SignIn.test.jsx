@@ -115,6 +115,25 @@ describe('buyer-web sign-in callback (ADR-004 D3, D6)', () => {
     expect(screen.getByRole('link', { name: 'Đăng nhập' })).toBeTruthy();
   });
 
+  it('IAM switch ON (cutover Q3b): the IAM access token is the store-api bearer and /auth/login is never called', async () => {
+    const IAM_TOKEN = 'eyJ.iam-access-token.sig';
+    const iamBinding = { ...binding({ complete: () => Promise.resolve({ accessToken: IAM_TOKEN, returnTo: '/stalls/stl_mock_lunch' }) }), iamAccessToken: true };
+    const { router, calls, container } = renderAt('/auth/callback', { callbackUrl: CALLBACK, signIn: iamBinding });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cơm Nhà Lan' })).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/stalls/stl_mock_lunch');
+    expect(calls.some((c) => c.path === '/api/auth/login')).toBe(false);
+    expect(calls.filter((c) => c.path === '/api/me/customer').map((c) => c.auth)).toEqual([`Bearer ${IAM_TOKEN}`]);
+    expect(useSessionStore.getState()).toMatchObject({ status: SessionStatus.SIGNED_IN, customerId: 'cus_1', accessToken: IAM_TOKEN });
+    expect(container.innerHTML).not.toContain(IAM_TOKEN);
+    expect(JSON.stringify({ ...localStorage, ...sessionStorage, logged })).not.toContain(IAM_TOKEN);
+  });
+
+  it('IAM switch ON: a callback without an access token fails explained, with no session', async () => {
+    renderAt('/auth/callback', { callbackUrl: CALLBACK, signIn: { ...binding({ complete: () => Promise.resolve({ returnTo: '/' }) }), iamAccessToken: true } });
+    expect(await screen.findByText('Đăng nhập chưa hoàn tất')).toBeTruthy();
+    expect(useSessionStore.getState().status).toBe(SessionStatus.ANONYMOUS);
+  });
+
   it.each([
     ['DEVICE_VERIFICATION_PENDING', 'Tài khoản này cần xác minh thêm'],
     ['MFA_PENDING', 'Tài khoản này dùng xác thực hai lớp'],

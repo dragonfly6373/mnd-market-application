@@ -51,3 +51,24 @@ export function resolveSignInConfig({ issuer, clientId } = {}) {
   if (!secure || url.username || url.password || url.search || url.hash) return { available: false };
   return { available: true, issuer: url.href.replace(/\/$/, ''), clientId: id };
 }
+
+/** The Mini App's IAM client ID when none is configured. ASSUMPTION (IAM note 2026-12-05): chosen at registration. */
+export const DEFAULT_MINI_APP_CLIENT_ID = 'market-mini-app';
+
+/**
+ * The IAM sign-in switch (cutover decisions Q3a, Q3b). OFF unless the value is exactly `true`, so an unset or
+ * mistyped variable keeps today's store-api sign-in. ON with an unusable issuer is NOT a silent fallback: the
+ * path is `enabled` with `tokenUrl: null`, and signing in reports "unavailable".
+ * @param {{ enabled?: string|boolean, issuer?: string, clientId?: string }} [values] VITE_IAM_SIGN_IN,
+ *   VITE_IAM_ISSUER, VITE_IAM_MINI_APP_CLIENT_ID
+ * @returns {{ enabled: false } | { enabled: true, tokenUrl: string|null, clientId: string }}
+ */
+export function resolveIamSignInConfig({ enabled, issuer, clientId } = {}) {
+  if (!isIamSignInOn(enabled)) return { enabled: false };
+  const id = typeof clientId === 'string' && clientId.trim() !== '' ? clientId.trim() : DEFAULT_MINI_APP_CLIENT_ID;
+  const resolved = resolveSignInConfig({ issuer, clientId: id });
+  return { enabled: true, tokenUrl: resolved.available ? `${resolved.issuer}/oauth2/token` : null, clientId: id };
+}
+
+/** Whether the switch is ON (`true` exactly). The web uses it with its own VITE_OIDC_ISSUER and VITE_OIDC_CLIENT_ID. */
+export const isIamSignInOn = (value) => value === true || value === 'true';

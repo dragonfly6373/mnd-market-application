@@ -28,7 +28,7 @@ export function takeCallbackUrl(location = window.location, history = window.his
  * @param {{ issuer: string, clientId: string }} config from resolveSignInConfig()
  * @param {{ origin?: string, stateStorage?: Storage }} [options] for tests
  */
-export function createOidcSignIn({ issuer, clientId }, { origin = window.location.origin, stateStorage = window.sessionStorage } = {}) {
+export function createOidcSignIn({ issuer, clientId }, { origin = window.location.origin, stateStorage = window.sessionStorage, iamAccessToken = false } = {}) {
   let managerPromise = null;
   const getManager = () =>
     (managerPromise ??= import('oidc-client-ts').then(
@@ -57,21 +57,23 @@ export function createOidcSignIn({ issuer, clientId }, { origin = window.locatio
   let completion = null;
   return {
     available: true,
+    /** The IAM switch (cutover Q3b): `complete` hands over the IAM ACCESS token, and no ID token. OFF: the ID token, as before. */
+    iamAccessToken,
     /** Clears request state left by an abandoned sign-in (older than the library's limit). Never rejects. */
     clearStale: () => (hasRequestState() ? getManager().then((manager) => manager.clearStaleState()).catch(() => undefined) : Promise.resolve()),
     /** Leaves the page for the provider; `returnTo` (already a safe path) comes back with the response. */
     start: (returnTo) => getManager().then((manager) => manager.signinRedirect({ state: { returnTo } })),
     /**
-     * Completes the redirect once (React may run the caller's effect twice) and returns the ID token and
+     * Completes the redirect once (React may run the caller's effect twice) and returns the ID token (the IAM access token with the switch) and
      * the return path. The library's copy of the user is removed straight away.
      * @param {string} url from takeCallbackUrl()
-     * @returns {Promise<{ idToken: string, returnTo: string|undefined }>}
+     * @returns {Promise<{ idToken: string, returnTo: string|undefined } | { accessToken: string, returnTo: string|undefined }>}
      */
     complete(url) {
       completion ??= (async () => {
         const manager = await getManager();
         const user = await manager.signinRedirectCallback(url);
-        const result = { idToken: user.id_token, returnTo: user.state?.returnTo };
+        const result = iamAccessToken ? { accessToken: user.access_token, returnTo: user.state?.returnTo } : { idToken: user.id_token, returnTo: user.state?.returnTo };
         await manager.removeUser();
         return result;
       })();
@@ -83,6 +85,7 @@ export function createOidcSignIn({ issuer, clientId }, { origin = window.locatio
 /** The binding for an environment without an issuer (ADR-004 D2): the sign-in page explains it. */
 export const UNAVAILABLE_SIGN_IN = Object.freeze({
   available: false,
+  iamAccessToken: false,
   clearStale: () => Promise.resolve(),
   start: () => Promise.reject(new Error('Sign-in is not configured')),
   complete: () => Promise.reject(new Error('Sign-in is not configured')),

@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApiClient } from '../api/storefront-api.js';
 import { safeJsonStorage } from '../storage.js';
 import { SessionStatus, useSessionStore } from '../stores/session-store.js';
+import { signInWithZaloIam } from './iam-sign-in.js';
 import { LoginState, SignInProblem, loadCustomer, nonEmpty, refused } from './sign-in.js';
 
 export const ZALO_DEVICE_KEY = 'mnd-market.zalo-device';
@@ -80,7 +81,9 @@ async function finish(apiClient, data) {
  * @param {{ phone?: 'ask' | 'skip', renew?: boolean }} [options]
  * @returns {Promise<{ ok: true, accountLinkAvailable: boolean } | { ok: false, problem: string, error?: unknown }>}
  */
-export async function signInWithZalo(apiClient, zalo, { phone = 'ask', renew = false } = {}) {
+export async function signInWithZalo(apiClient, zalo, { phone = 'ask', renew = false, fetchImpl } = {}) {
+  // The IAM switch (cutover Q3a), carried by the platform binding as `zalo.iam`; OFF leaves the store-api path below.
+  if (zalo?.iam?.enabled) return signInWithZaloIam(apiClient, zalo, zalo.iam, { phone, renew, ...(fetchImpl ? { fetchImpl } : {}) });
   let accessToken;
   try {
     accessToken = await zalo.getAccessToken();

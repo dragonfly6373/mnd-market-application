@@ -63,6 +63,28 @@ describe('buyer-zalo-app sign-in (ADR-012)', () => {
     expect(Object.values(localStorage).join()).not.toMatch(/zat_|pht_|ses_mock/);
   });
 
+  it('IAM switch ON (cutover Q3a): the page exchanges the Zalo token at IAM, and /auth/zalo-mini-app is never called', async () => {
+    const user = userEvent.setup();
+    const iamFetch = vi.fn(async () => new Response(JSON.stringify({ access_token: 'iam.access.token', token_type: 'Bearer', expires_in: 900 }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', iamFetch);
+    try {
+      const iam = { enabled: true, tokenUrl: 'https://iam.example.test/oauth2/token', clientId: 'market-mini-app' };
+      const { router, signIns, fetchImpl } = renderApp('/sign-in?returnTo=%2Fstalls%2Fstl_mock_lunch', { ...zaloBinding(), iam });
+      await user.click(await screen.findByRole('button', { name: 'Tiếp tục với Zalo' }));
+      await waitFor(() => expect(router.state.location.pathname).toBe('/zapps/42/stalls/stl_mock_lunch'));
+      expect(iamFetch).toHaveBeenCalledOnce();
+      expect(iamFetch.mock.calls[0][0]).toBe(iam.tokenUrl);
+      expect(Object.fromEntries(new URLSearchParams(iamFetch.mock.calls[0][1].body))).toMatchObject({ subject_token: 'zat_lan', phone_token: 'pht_900000123', client_id: 'market-mini-app' });
+      expect(signIns()).toEqual([]);
+      const customerCall = fetchImpl.mock.calls.find(([url]) => String(url).endsWith('/me/customer'));
+      expect(customerCall[1].headers.get('Authorization')).toBe('Bearer iam.access.token');
+      expect(useSessionStore.getState()).toMatchObject({ status: SessionStatus.SIGNED_IN, customerId: 'cus_mock_1' });
+      expect(JSON.stringify({ ...localStorage })).not.toMatch(/zat_|pht_|iam\.access/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('sign-out forgets the device, so the next sign-in asks for the phone again (ADR-012 D3)', async () => {
     const user = userEvent.setup();
     const { router, zalo } = renderApp('/sign-in?returnTo=%2Fcart');

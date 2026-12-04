@@ -1,7 +1,7 @@
 // The sign-in redirect's return (ADR-004 D1, D3, D6). main.jsx has already taken `code` and `state` out of
 // the address bar. Completes the redirect, then `POST /auth/login` and `POST /me/customer`
 // (shared-logic completeSignIn), and returns to where the buyer started. Every other outcome is explained.
-import { SignInProblem, completeSignIn, loadCustomer, safeReturnPath, signInPath, useApiClient } from '@mnd-market/shared-logic';
+import { SignInProblem, completeIamSignIn, completeSignIn, loadCustomer, safeReturnPath, signInPath, useApiClient } from '@mnd-market/shared-logic';
 import { EmptyState, ErrorState, LoadingState } from '@mnd-market/ui';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -50,7 +50,7 @@ export function AuthCallbackPage() {
     signIn
       .completeCallback()
       .then(
-        async ({ idToken, returnTo }) => finish(await completeSignIn(apiClient, { idToken }), safeReturnPath(returnTo)),
+        async ({ idToken, accessToken, returnTo }) => finish(await (signIn.iamAccessToken ? completeIamSignIn(apiClient, { accessToken }) : completeSignIn(apiClient, { idToken })), safeReturnPath(returnTo)),
         () => finish({ ok: false, problem: SignInProblem.FAILED }, '/'),
       );
     // Runs once per page load: the redirect's response can be used only once.

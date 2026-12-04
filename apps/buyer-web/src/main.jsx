@@ -1,7 +1,7 @@
 // buyer-web entry: check the configuration, load the persisted cluster and cart pointers, apply the main
 // stylesheet, then render over the first-paint shell (Storefront SAD §5.4, ADR-010). The only file that
 // imports the style entry.
-import { createQueryClient, createStorefrontApiClient, initSharedLogic, resolveSignInConfig, resolveStorefrontConfig } from '@mnd-market/shared-logic';
+import { createQueryClient, createStorefrontApiClient, initSharedLogic, isIamSignInOn, resolveSignInConfig, resolveStorefrontConfig } from '@mnd-market/shared-logic';
 import { ConfigurationError } from '@mnd-market/ui';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -21,7 +21,7 @@ const config = resolveStorefrontConfig({
 // Sign-in is optional per environment (ADR-004 D2). The redirect's `code` and `state` leave the address bar
 // before anything renders (D4); stale request state from an abandoned sign-in is cleared.
 const signInConfig = resolveSignInConfig({ issuer: import.meta.env.VITE_OIDC_ISSUER, clientId: import.meta.env.VITE_OIDC_CLIENT_ID });
-const signIn = signInConfig.available ? createOidcSignIn(signInConfig) : UNAVAILABLE_SIGN_IN;
+const signIn = signInConfig.available ? createOidcSignIn(signInConfig, { iamAccessToken: isIamSignInOn(import.meta.env.VITE_IAM_SIGN_IN) }) : UNAVAILABLE_SIGN_IN;
 const callbackUrl = takeCallbackUrl();
 if (!callbackUrl) signIn.clearStale();
 

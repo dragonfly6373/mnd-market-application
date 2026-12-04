@@ -14,6 +14,8 @@ import { useApiClient } from '../api/storefront-api.js';
 import { SessionStatus, useSessionStore } from '../stores/session-store.js';
 import { bookingKeys, toMyBooking, useSlotAvailability } from './booking.js';
 
+/** The largest group the picker offers for a waitlist (ADR-035 D8). ASSUMPTION: the slot's capacity is not on the availability read; the store refuses a larger group with `invalidQuantity`. */
+export const WAITLIST_GROUP_MAX = 20;
 export const waitlistKey = (status = null) => [...bookingKeys.all, 'waitlist', status];
 export const reminderPreferencesKey = () => [...bookingKeys.all, 'reminder-preferences'];
 
@@ -101,7 +103,7 @@ const REASON_TEXT = new Map([
   ['slotNotFull', 'Giờ này còn chỗ, bạn có thể đặt ngay.'],
   ['alreadyWaiting', 'Bạn đang chờ giờ này rồi.'],
   ['waitlistLimit', 'Bạn đang chờ quá nhiều giờ. Hãy bỏ bớt một giờ rồi thử lại.'],
-  ['invalidQuantity', 'Số chỗ không hợp lệ.'],
+  ['invalidQuantity', 'Số người vượt quá sức chứa của giờ này. Hãy giảm số người rồi thử lại.'],
   ['invalidReasonCode', 'Lý do hủy không hợp lệ.'],
   ['slotStarted', 'Giờ này đã bắt đầu.'],
   ['invalidLeadMinutes', 'Thời gian nhắc không hợp lệ.'],
@@ -308,7 +310,7 @@ export function useBookingActions({ cluster = null } = {}) {
 }
 
 /**
- * The waitlist calls of the slot picker (ADR-023 D6): `join(slot)` for a full slot, the slot IDs the buyer already waits for
+ * The waitlist calls of the slot picker (ADR-023 D6, ADR-035 D8): `join(slot, groupSize)` for a full slot, the slot IDs the buyer already waits for
  * (from the server, so a reload keeps them), the call's refusal in words, and which slot is being joined.
  */
 export function useSlotWaitlist({ enabled = true } = {}) {
@@ -317,11 +319,11 @@ export function useSlotWaitlist({ enabled = true } = {}) {
   const [problem, setProblem] = useState(null);
   const [busySlotId, setBusySlotId] = useState(null);
   const waiting = new Set(list.entries.map((entry) => entry.slotId));
-  const joinSlot = async (slot) => {
+  const joinSlot = async (slot, groupSize = 1) => {
     setProblem(null);
     setBusySlotId(slot.slotId);
     try {
-      await join.mutateAsync({ slotId: slot.slotId, quantity: 1 });
+      await join.mutateAsync({ slotId: slot.slotId, quantity: groupSize });
     } catch (error) {
       setProblem(lifecycleProblemText(error));
     } finally {

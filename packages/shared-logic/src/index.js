@@ -379,6 +379,7 @@ export {
   useSlotWaitlist,
   useWaitlist,
   waitlistKey,
+  WAITLIST_GROUP_MAX,
   waitlistStatusLabel,
 } from './booking/booking-lifecycle.js';
 export {
@@ -426,4 +427,5 @@ export {
   canRequestReturn,
   returnProblem,
   useOrderReturns,
+  useOrderReturnList,
 } from './orders/returns.js';

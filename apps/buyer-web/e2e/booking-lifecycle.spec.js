@@ -90,6 +90,10 @@ test('waitlist: "Báo khi có chỗ" on the full slot, then "Đang chờ chỗ" 
   const dialog = page.getByRole('dialog', { name: 'Chọn giờ' });
   await expect(dialog.getByRole('radio', { name: /^14:00–15:00, hết chỗ/ })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Báo khi có chỗ 14:00–15:00' }).click();
+  await dialog.getByRole('button', { name: 'Tăng số người' }).click();
+  await expect(dialog.getByRole('group', { name: 'Số người chờ chỗ 14:00–15:00' }).locator('output')).toHaveText('2');
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  await dialog.getByRole('button', { name: 'Xác nhận chờ chỗ 14:00–15:00' }).click();
   await expect(dialog.getByText('Đang chờ chỗ')).toBeVisible();
   await expect.poll(() => calls(testInfo, 'POST', '/booking/slots/slot_mock_1/waitlist').length).toBe(1);
   expect(await axeViolations(page)).toEqual([]);
@@ -98,6 +102,7 @@ test('waitlist: "Báo khi có chỗ" on the full slot, then "Đang chờ chỗ" 
   await page.getByRole('banner').getByRole('link', { name: 'Lịch đặt của tôi' }).click();
   const section = page.getByRole('region', { name: 'Đang chờ chỗ' });
   await expect(section).toContainText('Số 1 trong hàng chờ');
+  await expect(section).toContainText('2 chỗ');
   await section.getByRole('button', { name: /^Bỏ chờ Đặt giờ/ }).click();
   await expect(section).toHaveCount(0);
   await expect.poll(() => calls(testInfo, 'DELETE', '/booking/me/waitlist/wl_mock_1').length).toBe(1);

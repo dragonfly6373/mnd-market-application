@@ -1,7 +1,7 @@
 // The buyer's orders in the Mini App (Storefront SAD §4 J7; E02-T29, as the web's E02-T10): newest first, "Xem
 // thêm" for the next page, each row opening the order. Needs the buyer's session (Zalo sign-in, ADR-012).
-import { SessionStatus, useOrderList, useSessionStore } from '@mnd-market/shared-logic';
-import { OrderList } from '@mnd-market/ui';
+import { SessionStatus, canRequestReturn, useOrderList, useOrderReturnList, useSessionStore } from '@mnd-market/shared-logic';
+import { OrderList, OrderReturnBadges } from '@mnd-market/ui';
 import { Link } from 'react-router';
 import { useUnknownStatusWarning } from '../app/use-unknown-status-warning.js';
 import { HomeLink, SignInRequired, needsSignIn, orderPath } from './order-states.jsx';
@@ -11,6 +11,12 @@ const renderOrderLink = (order, content) => (
     {content}
   </Link>
 );
+
+// ADR-035 D1: a completed order shows its returns (one cached read per row, shared with the order page).
+function OrderRowReturns({ order }) {
+  return <OrderReturnBadges returns={useOrderReturnList(order.id, { enabled: canRequestReturn(order) })} />;
+}
+const renderRowExtra = (order) => <OrderRowReturns order={order} />;
 
 export function OrdersPage() {
   const status = useSessionStore((s) => s.status);
@@ -22,7 +28,7 @@ export function OrdersPage() {
       <h1 id="orders-title" className="page__title">
         Đơn hàng của tôi
       </h1>
-      {signedOut ? <SignInRequired returnTo="/orders" /> : <OrderList {...list} renderOrderLink={renderOrderLink} emptyAction={<HomeLink />} />}
+      {signedOut ? <SignInRequired returnTo="/orders" /> : <OrderList {...list} renderOrderLink={renderOrderLink} renderRowExtra={renderRowExtra} emptyAction={<HomeLink />} />}
     </section>
   );
 }

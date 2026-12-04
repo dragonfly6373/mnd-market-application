@@ -52,10 +52,47 @@ describe('slot waitlist', () => {
     expect(within(dialog).getByRole('radio', { name: /14:00–15:00, hết chỗ/ }).disabled).toBe(true);
     expect(await axeViolations(container)).toEqual([]);
     await user.click(within(dialog).getByRole('button', { name: 'Báo khi có chỗ 14:00–15:00' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Xác nhận chờ chỗ 14:00–15:00' }));
     await waitFor(() => expect(calls('/booking/slots/slot_mock_1/waitlist')).toHaveLength(1));
     expect(calls('/booking/slots/slot_mock_1/waitlist')[0].body).toEqual({ quantity: 1 });
     expect(await within(dialog).findByText('Đang chờ chỗ')).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: /Báo khi có chỗ/ })).toBeNull();
+  });
+
+  it('asks the group size first and joins with it (E13-T07)', async () => {
+    useSessionStore.getState().signIn('id-token-1');
+    useSessionStore.getState().setCustomerId('cus_1');
+    const user = userEvent.setup();
+    const { calls, container } = renderStall();
+    const dialog = await openPicker(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Báo khi có chỗ 14:00–15:00' }));
+    const group = within(dialog).getByRole('group', { name: 'Số người chờ chỗ 14:00–15:00' });
+    expect(within(group).getByText('Số người trong nhóm')).toBeTruthy();
+    expect(calls('/booking/slots/slot_mock_1/waitlist')).toHaveLength(0);
+    expect(within(group).getByRole('button', { name: 'Giảm số người' }).disabled).toBe(true);
+    await user.click(within(group).getByRole('button', { name: 'Tăng số người' }));
+    await user.click(within(group).getByRole('button', { name: 'Tăng số người' }));
+    expect(group.querySelector('output').textContent).toBe('3');
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(within(group).getByRole('button', { name: 'Xác nhận chờ chỗ 14:00–15:00' }));
+    await waitFor(() => expect(calls('/booking/slots/slot_mock_1/waitlist')).toHaveLength(1));
+    expect(calls('/booking/slots/slot_mock_1/waitlist')[0].body).toEqual({ quantity: 3 });
+    expect(await within(dialog).findByText('Đang chờ chỗ')).toBeTruthy();
+  });
+
+  it('can go back from the group size without joining, and words a refused size (E13-T07)', async () => {
+    useSessionStore.getState().signIn('id-token-1');
+    const user = userEvent.setup();
+    const { calls } = renderStall({ intercept: (url, init) => (url.pathname.endsWith('/waitlist') && init?.method === 'POST' ? failure(400, 'invalidQuantity') : null) });
+    const dialog = await openPicker(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Báo khi có chỗ 14:00–15:00' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Quay lại' }));
+    expect(within(dialog).queryByRole('group', { name: /Số người chờ chỗ/ })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Báo khi có chỗ 14:00–15:00' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Xác nhận chờ chỗ 14:00–15:00' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('Số người vượt quá sức chứa của giờ này. Hãy giảm số người rồi thử lại.');
+    expect(calls('/booking/slots/slot_mock_1/waitlist')).toHaveLength(1);
+    expect(within(dialog).getByRole('group', { name: 'Số người chờ chỗ 14:00–15:00' })).toBeTruthy();
   });
 
   it('words a refusal by its reason', async () => {
@@ -64,6 +101,7 @@ describe('slot waitlist', () => {
     renderStall({ intercept: (url, init) => (url.pathname.endsWith('/waitlist') && init?.method === 'POST' ? failure(409, 'slotNotFull') : null) });
     const dialog = await openPicker(user);
     await user.click(within(dialog).getByRole('button', { name: 'Báo khi có chỗ 14:00–15:00' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Xác nhận chờ chỗ 14:00–15:00' }));
     expect((await within(dialog).findByRole('alert')).textContent).toBe('Giờ này còn chỗ, bạn có thể đặt ngay.');
   });
 

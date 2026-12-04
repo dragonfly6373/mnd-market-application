@@ -30,7 +30,7 @@ export { ZALO_CONTACT_HINT, ZaloContactButton, ZaloContactHint } from './compone
 export { PushSettings } from './components/PushSettings.jsx';
 export { InboxList, PromotionsOptIn } from './components/Inbox.jsx';
 export { OrderChat } from './components/Chat.jsx';
-export { OrderReturns } from './components/Returns.jsx';
+export { OrderReturns, OrderReturnBadges } from './components/Returns.jsx';
 export { ContactPhones } from './components/ContactPhones.jsx';
 export { WalletBalance, WalletEntry } from './components/Account.jsx';
 export { HeaderSearch, SearchFilters, SearchPageBox, SearchResults } from './components/Search.jsx';

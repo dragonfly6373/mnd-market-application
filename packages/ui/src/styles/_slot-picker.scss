@@ -112,6 +112,13 @@
   align-self: flex-start;
 }
 
+.slot-picker__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .slot-picker__waiting {
   display: flex;
   align-items: center;

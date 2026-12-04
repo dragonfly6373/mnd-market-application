@@ -52,7 +52,7 @@ describe('buyer-web order list (E02-T10)', () => {
     // A store that is not a stall (404) leaves the row without a stall name.
     const closed = rows().find((row) => row.getAttribute('href') === '/orders/order_mock_past_4');
     expect(closed.textContent).toMatch(/^Đơn hàng #90412:00 19\/11\/2026/);
-    expect(calls.filter((c) => c.startsWith('/api/me/orders'))).toEqual(['/api/me/orders?page=0&limit=20']);
+    expect(calls.filter((c) => c.startsWith('/api/me/orders?'))).toEqual(['/api/me/orders?page=0&limit=20']);
     // One lookup per store, not per order.
     const lookups = calls.filter((c) => c.startsWith('/api/local-market/stalls?'));
     expect(lookups).toHaveLength(new Set(lookups).size);
@@ -62,6 +62,22 @@ describe('buyer-web order list (E02-T10)', () => {
     await waitFor(() => expect(rows()).toHaveLength(24));
     expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
     expect(calls).toContain('/api/me/orders?page=1&limit=20');
+  });
+
+  it('shows the returns of a completed order in its row, and reads none for an order that is not completed (E13-T01)', async () => {
+    const user = userEvent.setup();
+    const { calls, container } = renderAt('/orders');
+    await waitFor(() => expect(rows()).toHaveLength(20));
+    await user.click(screen.getByRole('button', { name: 'Xem thêm' }));
+    await waitFor(() => expect(rows()).toHaveLength(24));
+    const row = (id) => rows().find((link) => link.getAttribute('href') === `/orders/${id}`);
+    await waitFor(() => expect(row('order_mock_past_8').textContent).toMatch(/Yêu cầu trả hàng #\d+Đã nhận hàng trả/));
+    await waitFor(() => expect(row('order_mock_past_16').textContent).toMatch(/Đã nhận một phần/));
+    expect(row('order_mock_past_1').textContent).not.toContain('trả hàng');
+    expect(calls).toContain('/api/me/orders/order_mock_past_8/returns');
+    expect(calls.some((c) => c.startsWith('/api/me/orders/order_mock_canceled/returns'))).toBe(false);
+    expect(calls.some((c) => c.startsWith('/api/me/orders/order_mock_1/returns'))).toBe(false);
+    expect(await axeViolations(container)).toEqual([]);
   });
 
   it('opens an order from its row', async () => {

@@ -6,7 +6,7 @@
 // informational: the hold locks the real price and the client never sends one (ADR-001 D5). Nothing is stored.
 // ADR-023 D5, D6: the same picker reschedules a booking (`title`, `confirmLabel`, `fixedQuantity`, `excludeSlotId`) and offers
 // "Báo khi có chỗ" on a full slot (`onWaitlist`); every added prop is optional, so the stall page's use is unchanged.
-import { DEFAULT_WINDOW_DAYS, MARKET_TIME_ZONE, MAX_WINDOW_DAYS, bookingProblem, bookingProblemText, formatVnd, groupSlotsByDay, maxSlotQuantity } from '@mnd-market/shared-logic';
+import { DEFAULT_WINDOW_DAYS, MARKET_TIME_ZONE, MAX_WINDOW_DAYS, WAITLIST_GROUP_MAX, bookingProblem, bookingProblemText, formatVnd, groupSlotsByDay, maxSlotQuantity } from '@mnd-market/shared-logic';
 import { useId, useRef, useState } from 'react';
 import { Icon } from './Icon.jsx';
 import { trapTab, useModalDialog } from './modal-dialog.js';
@@ -43,7 +43,7 @@ export function slotLabel(slot) {
  * @param {number|null} [props.fixedQuantity] a reschedule keeps the booking's quantity: no stepper, and a slot with fewer places is unavailable
  * @param {string|null} [props.excludeSlotId] the booking's current slot, not offered
  * @param {string|null} [props.notice] a line shown above the slots (e.g. a missing cluster)
- * @param {((slot: object) => void)|null} [props.onWaitlist] shows "Báo khi có chỗ" on a full slot for a signed-in buyer
+ * @param {((slot: object, groupSize: number) => void)|null} [props.onWaitlist] shows "Báo khi có chỗ" on a full slot for a signed-in buyer; it asks the group size first (ADR-035 D8)
  * @param {Set<string>} [props.waitlisted] slot IDs the buyer already waits for
  * @param {string|null} [props.waitlistBusySlotId] the slot whose waitlist call is running
  * @param {string|null} [props.waitlistProblem] the Vietnamese refusal of the last waitlist call
@@ -57,6 +57,9 @@ export function SlotPicker({ dish, variantTitle = '', durationMinutes = null, us
   const [dayChoice, setDayChoice] = useState(null);
   const [slotId, setSlotId] = useState(null);
   const [quantity, setQuantity] = useState(1);
+  // ADR-035 D8: the full slot whose group size is being asked, and that size.
+  const [askSlotId, setAskSlotId] = useState(null);
+  const [groupSize, setGroupSize] = useState(1);
   useModalDialog(dialogRef, cancelRef);
   const query = useSlots(days);
 
@@ -183,9 +186,32 @@ export function SlotPicker({ dish, variantTitle = '', durationMinutes = null, us
                         <Icon name="clock-outline" /> Đang chờ chỗ
                       </p>
                     ) : (
-                      <button type="button" className="button button--secondary slot-picker__waitlist" aria-label={`Báo khi có chỗ ${clock(s.startsAt)}–${clock(s.endsAt)}`} disabled={waitlistBusySlotId !== null} onClick={() => onWaitlist(s)}>
-                        {waitlistBusySlotId === s.slotId ? 'Đang đăng ký…' : 'Báo khi có chỗ'}
-                      </button>
+                      askSlotId === s.slotId ? (
+                        <div className="slot-picker__group" role="group" aria-label={`Số người chờ chỗ ${clock(s.startsAt)}–${clock(s.endsAt)}`}>
+                          <span id={`${ids}-group-${s.slotId}`}>Số người trong nhóm</span>
+                          <div className="stepper" role="group" aria-labelledby={`${ids}-group-${s.slotId}`}>
+                            <button type="button" className="stepper__button" aria-label="Giảm số người" onClick={() => setGroupSize((n) => Math.max(n - 1, 1))} disabled={groupSize <= 1 || waitlistBusySlotId !== null}>
+                              <Icon name="minus" />
+                            </button>
+                            <output className="stepper__value" aria-live="polite">
+                              {groupSize}
+                            </output>
+                            <button type="button" className="stepper__button" aria-label="Tăng số người" onClick={() => setGroupSize((n) => Math.min(n + 1, WAITLIST_GROUP_MAX))} disabled={groupSize >= WAITLIST_GROUP_MAX || waitlistBusySlotId !== null}>
+                              <Icon name="plus" />
+                            </button>
+                          </div>
+                          <button type="button" className="button button--primary" aria-label={`Xác nhận chờ chỗ ${clock(s.startsAt)}–${clock(s.endsAt)}`} disabled={waitlistBusySlotId !== null} onClick={() => onWaitlist(s, groupSize)}>
+                            {waitlistBusySlotId === s.slotId ? 'Đang đăng ký…' : 'Xác nhận chờ chỗ'}
+                          </button>
+                          <button type="button" className="button" disabled={waitlistBusySlotId !== null} onClick={() => setAskSlotId(null)}>
+                            Quay lại
+                          </button>
+                        </div>
+                      ) : (
+                        <button type="button" className="button button--secondary slot-picker__waitlist" aria-label={`Báo khi có chỗ ${clock(s.startsAt)}–${clock(s.endsAt)}`} disabled={waitlistBusySlotId !== null} onClick={() => { setAskSlotId(s.slotId); setGroupSize(1); }}>
+                          Báo khi có chỗ
+                        </button>
+                      )
                     ))}
                   </div>
                 ))}

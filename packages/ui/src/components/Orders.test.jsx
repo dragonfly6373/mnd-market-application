@@ -44,6 +44,16 @@ describe('OrderStatus', () => {
   });
 });
 
+describe('OrderList row extra (E13-T01)', () => {
+  it('renders the extra lines of each row inside its link, and none by default', () => {
+    const { rerender } = render(<OrderList orders={ROWS} renderOrderLink={link} />);
+    expect(screen.queryByText('Trả hàng của #1043')).toBeNull();
+    rerender(<OrderList orders={ROWS} renderOrderLink={link} renderRowExtra={(order) => <span>Trả hàng của #{order.displayId}</span>} />);
+    expect(screen.getByRole('link', { name: /Trả hàng của #1043/ }).getAttribute('href')).toBe('/orders/o2');
+    expect(screen.getByRole('link', { name: /Trả hàng của #921/ })).toBeTruthy();
+  });
+});
+
 describe('OrderList', () => {
   it('lists each order with its number, stall, market time, status and total, each a link', async () => {
     const { container } = render(<OrderList orders={ROWS} renderOrderLink={link} />);

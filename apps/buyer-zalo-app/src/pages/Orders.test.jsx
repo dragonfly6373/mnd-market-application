@@ -60,6 +60,18 @@ describe('buyer-zalo-app my orders (E02-T29)', () => {
     await waitFor(() => expect(rows()).toHaveLength(24));
   });
 
+  it('shows the returns of a completed order in its row (E13-T01)', async () => {
+    const user = userEvent.setup();
+    const { container } = renderAt('/orders');
+    await waitFor(() => expect(rows()).toHaveLength(20));
+    await user.click(screen.getByRole('button', { name: 'Xem thêm' }));
+    await waitFor(() => expect(rows()).toHaveLength(24));
+    const row = (id) => rows().find((link) => link.getAttribute('href') === `/zapps/42/orders/${id}`);
+    await waitFor(() => expect(row('order_mock_past_8').textContent).toMatch(/Yêu cầu trả hàng #\d+Đã nhận hàng trả/));
+    expect(row('order_mock_past_1').textContent).not.toContain('trả hàng');
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
   it('opens an order with its stall, lines, the buyer’s address, no cancel button, and the way back', async () => {
     const user = userEvent.setup();
     const { router, container } = renderAt('/orders');

@@ -212,3 +212,22 @@ export function OrderReturns({ flow, canRequest, lines, titles }) {
     </section>
   );
 }
+
+/**
+ * The returns of one order as small lines inside an order-list row (ADR-035 D1): "Yêu cầu trả hàng #7" and the status. Nothing when the
+ * order has no return. Presentational: the app reads them with `useOrderReturnList`.
+ * @param {{ returns?: Array<{ id: string, displayId: string|null, status: string }> }} props
+ */
+export function OrderReturnBadges({ returns }) {
+  if (!returns?.length) return null;
+  return (
+    <span className="order-row__returns">
+      {returns.map((item) => (
+        <span key={item.id} className="order-row__return">
+          <span>{item.displayId ? `Yêu cầu trả hàng #${item.displayId}` : 'Yêu cầu trả hàng'}</span>
+          <span className={`order-returns__status order-returns__status--${item.status}`}>{returnStatusLabel(item.status)}</span>
+        </span>
+      ))}
+    </span>
+  );
+}

@@ -145,8 +145,11 @@ describe('SlotPicker additions', () => {
     const user = userEvent.setup();
     const { rerender } = render(<SlotPicker dish="Sân" useSlots={useSlots} signedIn onWaitlist={onWaitlist} onConfirm={() => {}} onCancel={() => {}} />);
     await user.click(screen.getByRole('button', { name: 'Báo khi có chỗ 11:00–12:00' }));
-    expect(onWaitlist).toHaveBeenCalledWith(expect.objectContaining({ slotId: 'b' }));
-    expect(screen.getAllByRole('button', { name: /^Báo khi có chỗ/ })).toHaveLength(1);
+    expect(onWaitlist).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Tăng số người' }));
+    await user.click(screen.getByRole('button', { name: 'Xác nhận chờ chỗ 11:00–12:00' }));
+    expect(onWaitlist).toHaveBeenCalledWith(expect.objectContaining({ slotId: 'b' }), 2);
+    expect(screen.getByRole('group', { name: 'Số người chờ chỗ 11:00–12:00' })).toBeTruthy();
     rerender(<SlotPicker dish="Sân" useSlots={useSlots} signedIn onWaitlist={onWaitlist} waitlisted={new Set(['b'])} onConfirm={() => {}} onCancel={() => {}} />);
     expect(screen.getByText('Đang chờ chỗ')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Báo khi có chỗ/ })).toBeNull();

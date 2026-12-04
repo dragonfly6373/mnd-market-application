@@ -1,6 +1,6 @@
 # Market Remaining Work Inventory
 
-**Updated 2026-12-04 (run 36): item 10 search filters, price on a hit built (E12-T04, Epic 12 complete); region not needed in the UI.** **Updated 2026-12-04 (run 34): item 10 ADR-029 reason picker and note, ADR-031 account wallet entry and ADR-030 filters, price and region are UNPARKED by ADR-034 (Epic 12).** **Written:** 2026-12-04 (autopilot run 30), from `.rules/tasks/README.md`, the ADR deferred sections, the SAD, the backlog briefs and the code markers (`PROVISIONAL`, `ASSUMPTION`). It is a list for the user to decide what to unpark. Nothing here was unparked or built. Effort: S under a day, M one to three days, L more than three days.
+**Updated 2026-12-04 (run 37): item 10 groups A, B, C are UNPARKED by ADR-035 (Epic 13): A1 and C2 built, A2 already delivered, A3, B1, B2, C1, C3 parked on store requests R43 to R47.** **Updated 2026-12-04 (run 36): item 10 search filters, price on a hit built (E12-T04, Epic 12 complete); region not needed in the UI.** **Updated 2026-12-04 (run 34): item 10 ADR-029 reason picker and note, ADR-031 account wallet entry and ADR-030 filters, price and region are UNPARKED by ADR-034 (Epic 12).** **Written:** 2026-12-04 (autopilot run 30), from `.rules/tasks/README.md`, the ADR deferred sections, the SAD, the backlog briefs and the code markers (`PROVISIONAL`, `ASSUMPTION`). It is a list for the user to decide what to unpark. Nothing here was unparked or built. Effort: S under a day, M one to three days, L more than three days.
 
 State at this date: every phase 1 epic is complete except E02-T08 (host only). No task is unblocked for autopilot.
 
@@ -44,3 +44,7 @@ Non-stall carrier logistics, the loyalty points engine and versioned exchanges/c
 ## Unparked 2026-12-04 (user decision ~13:10, ADR-034, Epic 12)
 
 Inventory item 10, unparked: ADR-029 reason picker and per-line notes (E12-T01); ADR-031 account-page wallet entry (E12-T02); contact phones (E12-T03, new); ADR-030 result filters, price on a hit and region filter (E12-T04, built 2026-12-04 on backend ADR-094 and ADR-095; region not needed in the UI; Epic 12 complete). Still deferred in item 10: wallet top-up, history and hold countdown, return in the order list, window countdown, product highlight, suggestions, recent searches, ADR-023 items, SSR.
+
+## Unparked 2026-12-04 (user decision ~15:20, ADR-035, Epic 13)
+
+Inventory item 10, unparked: ADR-029 return in the order list (E13-T01, built), per-line notes (already delivered by E12-T01), window countdown (E13-T03, waits on R43); ADR-031 wallet history (E13-T04, R44) and hold countdown (E13-T05, R45); ADR-023 first-in-line hold (E13-T06, R46, Q1 hold duration open), group size on a waitlist (E13-T07, built), QR tickets (E13-T08, R47). Still deferred in item 10: wallet top-up and withdrawal (out of scope), ADR-030 product highlight, suggestions and recent searches, no-show forfeits, Zalo ZNS reminders, cancel reason codes, rating prompt after a booking, SSR. Cross-module: the staff check-in view for QR tickets belongs to `mnd-admin-webapp`.

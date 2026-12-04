@@ -89,3 +89,13 @@ test('order returns: a closed window is explained, and an inspected return shows
   await expect(section.getByRole('button', { name: /^Hủy yêu cầu trả hàng/ })).toHaveCount(0);
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
 });
+
+// E13-T01 (ADR-035 D1): the order list shows the return of a completed order, at phone width too (the projects of the config).
+test('order list: a completed order shows its return and the status', async ({ page }) => {
+  await signInAndOpenList(page);
+  const row = page.getByRole('list', { name: 'Đơn hàng' }).locator(`a[href="/zapps/${APP_ID}/orders/order_mock_past_8"]`);
+  await expect(row.getByText('Đã nhận hàng trả', { exact: true })).toBeVisible();
+  await expect(row.getByText(/^Yêu cầu trả hàng #/)).toBeVisible();
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+});

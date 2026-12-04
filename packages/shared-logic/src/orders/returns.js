@@ -202,3 +202,15 @@ export function useOrderReturns(orderId, { enabled = true } = {}) {
     resetCancel: cancel.reset,
   };
 }
+
+/**
+ * The returns of one order for a row of the order list (ADR-035 D1). Read-only, same query key as the order page, so the page reuses the
+ * cache. Only a completed order can have a return, so the caller passes `enabled` for those. A failed read shows nothing (the row stays usable).
+ */
+export function useOrderReturnList(orderId, { enabled = true } = {}) {
+  const apiClient = useApiClient();
+  const signedIn = useSessionStore((s) => s.status) === SessionStatus.SIGNED_IN;
+  const active = enabled && signedIn && Boolean(orderId);
+  const query = useQuery({ queryKey: returnsKey(orderId), queryFn: ({ signal }) => fetchOrderReturns(apiClient, orderId, { signal }), enabled: active, retry: false });
+  return query.data ?? [];
+}

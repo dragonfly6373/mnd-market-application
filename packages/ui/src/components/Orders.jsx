@@ -30,8 +30,9 @@ const orderTitle = (order) => (order.displayId ? `Đơn hàng #${order.displayId
  * @param {(order: object, content: import('react').ReactNode) => import('react').ReactNode} props.renderOrderLink
  *   wraps a row's content in a link to the order, with the class `order-row`
  * @param {import('react').ReactNode} [props.emptyAction] shown with the empty state
+ * @param {(order: object) => import('react').ReactNode} [props.renderRowExtra] extra lines under a row's time, e.g. its returns (ADR-035 D1)
  */
-export function OrderList({ orders, isLoading, error, onRetry, hasMore, isLoadingMore, onLoadMore, renderOrderLink, emptyAction }) {
+export function OrderList({ orders, isLoading, error, onRetry, hasMore, isLoadingMore, onLoadMore, renderOrderLink, emptyAction, renderRowExtra = null }) {
   if (isLoading) return <LoadingState label="Đang tải đơn hàng…" />;
   if (error && !orders?.length) return <ErrorState error={error} onRetry={onRetry} />;
   if (!orders?.length) return <EmptyState icon="receipt-text-outline" title="Bạn chưa có đơn hàng nào" description="Đơn hàng bạn đặt sẽ hiện ở đây." action={emptyAction} />;
@@ -50,6 +51,7 @@ export function OrderList({ orders, isLoading, error, onRetry, hasMore, isLoadin
                   <span className="order-row__title">{orderTitle(order)}</span>
                   {order.stallName && <span className="order-row__stall">{order.stallName}</span>}
                   {order.createdAt && <span className="order-row__time">{formatMarketDateTime(order.createdAt)}</span>}
+                  {renderRowExtra?.(order)}
                 </span>
                 <span className="order-row__side">
                   <OrderStatus status={order.buyerStatus} />

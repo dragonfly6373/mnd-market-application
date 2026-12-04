@@ -30,3 +30,7 @@ Neither app had an account page or a wallet screen (only an account menu). This 
 - **Changes:** see the objective; `packages/ui/src/components/Account.jsx`, both apps' pages, routes, layouts, specs.
 - **Blockers/Decisions:** ASSUMPTION (needs user confirmation): the "wallet screen" did not exist, so a minimal one (`/account/wallet`) is added; it shows the available balance and the held amount when above 0, and says the buyer chooses the credit at checkout.
 - **Next:** E12-T03.
+
+### 2026-12-04 (Session 2, run 35): host e2e evidence
+- **Verified (orchestrator, host):** FULL gate at `113341f`: vitest 1125/1125; scoped re-gate at `00178d6`: buyer-web e2e 12/12, Zalo e2e 24/24 (logs `logs/host-gate-market-full-113341f.log`, `logs/host-gate-market-scoped-00178d6.log`). The host e2e found two real bugs and one spec issue, fixed by the orchestrator: `113341f` (set-primary aria-label now starts with its visible text, `Đặt làm số chính: <name>`, axe label-content-name-mismatch; Zalo specs' `getByText('Tài khoản')` also matched the new "Tài khoản của tôi" menu item, so such locators are now `{ exact: true }`) and `00178d6` (`.order-returns__status--received` text now `--color-primary-strong`, axe color-contrast).
+- **Next:** none for this task (approved).

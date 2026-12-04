@@ -37,3 +37,7 @@ The nginx image sends the CSP of ADR-022 D1 with origins from run-time configura
 ### 2026-12-03 (Session 2, autopilot run 19)
 - **Verified:** PASSED on host e2e at 70d60ce (orchestrator, 2026-12-03): buyer-web 112/112, lint clean. The Docker image build, the nginx start and the TLS-proxy check stay host-only.
 - **Decisions:** the ASSUMPTIONs of ADR-022 §2 (HSTS value, `form-action`, Permissions-Policy list, no reporting, Zalo CSP, no COOP) are NOT confirmed; their markers stay.
+
+### 2026-12-04 (Session 3, autopilot run 34)
+- **Verified:** host scoped gate at `a8bf374` (orchestrator, run 33 merge; `main` = `sandbox/main` = `a8bf374`): `csp.test` 19/19, first-paint 10/10, lint, build. Host log: `logs/host-gate-market-scoped-a8bf374.log` (host path; not readable from this sandbox). Full suite: not run (scoped per testing plan).
+- **Decisions:** ADR-033 (HSTS `preload`, confirmed ADR-022 assumptions) is in `main` with this gate.

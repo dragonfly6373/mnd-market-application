@@ -48,6 +48,7 @@ test('order returns: request, see the list, cancel while nothing was inspected',
   await expect(section.getByText(/trong 7 ngày kể từ ngày nhận hàng/)).toBeVisible();
   await section.getByRole('button', { name: 'Yêu cầu trả hàng' }).click();
   await section.getByLabel(/^Số lượng trả:/).fill('1');
+  await section.getByLabel(/^Lý do trả/).selectOption('retrsn_damaged');
   await section.getByLabel(/^Ghi chú/).fill('Hộp bị móp');
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   expect(await axeViolations(page)).toEqual([]);

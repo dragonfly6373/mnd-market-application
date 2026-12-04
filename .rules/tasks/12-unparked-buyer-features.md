@@ -8,7 +8,7 @@
 
 ## Tasks
 
-- [ ] E12-T01: return reason picker and per-line note (D1).
+- [x] E12-T01: return reason picker and per-line note (D1). [brief](completed/E12-T01-return-reason-and-note.md)
 - [ ] E12-T02: wallet entry on the account page (D2).
 - [ ] E12-T03: buyer contact phones screen (D3).
 - [ ] E12-T04: search refinements (D4); BLOCKED on the store answer to the request.

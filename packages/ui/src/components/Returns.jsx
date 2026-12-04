@@ -1,9 +1,9 @@
 // Returns of one order (Storefront SAD §4 J7; ADR-029; user decision 26d). Presentational: the apps call shared-logic
 // `useOrderReturns` and pass its result in, with the order's returnable lines. A request action (choose lines and
-// quantities, one optional note), the list of the order's returns with status and refunded amount, and cancel while
+// quantities, an optional reason and note per line, ADR-034 D1), the list of the order's returns with status and refunded amount, and cancel while
 // nothing was inspected. The 7-day window is told, never computed: the order read has no delivery date (ADR-029 D2).
 // Notes typed here are sent and never shown again, stored or logged.
-import { RETURN_NOTE_MAX, RETURN_WINDOW_DAYS, ReturnStatus, formatMarketDateTime, formatVnd, returnStatusLabel } from '@mnd-market/shared-logic';
+import { RETURN_NOTE_MAX, RETURN_REASONS, RETURN_WINDOW_DAYS, ReturnStatus, formatMarketDateTime, formatVnd, returnReasonLabel, returnStatusLabel } from '@mnd-market/shared-logic';
 import { useId, useState } from 'react';
 import { ConfirmDialog } from './ConfirmDialog.jsx';
 import { Icon, Spinner } from './Icon.jsx';
@@ -30,11 +30,12 @@ const lineName = (line) => (line.variantTitle ? `${line.title} (${line.variantTi
 function RequestForm({ lines, flow, onDone }) {
   const ids = useId();
   const [counts, setCounts] = useState({});
-  const [note, setNote] = useState('');
+  const [details, setDetails] = useState({});
+  const setDetail = (lineItemId, key, value) => setDetails((d) => ({ ...d, [lineItemId]: { ...d[lineItemId], [key]: value } }));
   const [error, setError] = useState(null);
   const submit = async (event) => {
     event.preventDefault();
-    const chosen = lines.map((line) => ({ lineItemId: line.lineItemId, quantity: Number(counts[line.lineItemId] || 0), remaining: line.remaining }));
+    const chosen = lines.map((line) => ({ lineItemId: line.lineItemId, quantity: Number(counts[line.lineItemId] || 0), remaining: line.remaining, reasonId: details[line.lineItemId]?.reasonId ?? '', note: details[line.lineItemId]?.note ?? '' }));
     if (chosen.some((l) => !Number.isInteger(l.quantity) || l.quantity < 0 || l.quantity > l.remaining)) {
       setError('Số lượng trả phải là số nguyên, không vượt quá số lượng còn có thể trả.');
       return;
@@ -45,7 +46,7 @@ function RequestForm({ lines, flow, onDone }) {
     }
     setError(null);
     try {
-      await flow.request({ lines: chosen.map(({ lineItemId, quantity }) => ({ lineItemId, quantity })), note });
+      await flow.request({ lines: chosen.map(({ lineItemId, quantity, reasonId, note }) => ({ lineItemId, quantity, reasonId, note })) });
       onDone();
     } catch {
       // The problem is shown from `flow.requestProblem`; the form stays.
@@ -60,14 +61,31 @@ function RequestForm({ lines, flow, onDone }) {
             <label htmlFor={`${ids}-${line.lineItemId}`}>Số lượng trả: {lineName(line)}</label>
             <span className="order-detail__muted">Tối đa {line.remaining}</span>
             <input id={`${ids}-${line.lineItemId}`} type="number" inputMode="numeric" min="0" max={line.remaining} step="1" className="review-form__input" value={counts[line.lineItemId] ?? ''} placeholder="0" onChange={(event) => { setCounts((c) => ({ ...c, [line.lineItemId]: event.target.value })); setError(null); }} />
+            {Number(counts[line.lineItemId] || 0) > 0 && (
+              <>
+                <div className="review-form__field">
+                  <label htmlFor={`${ids}-${line.lineItemId}-reason`}>
+                    Lý do trả: {lineName(line)} <span className="rating-input__optional">(không bắt buộc)</span>
+                  </label>
+                  <select id={`${ids}-${line.lineItemId}-reason`} className="review-form__input" value={details[line.lineItemId]?.reasonId ?? ''} onChange={(event) => setDetail(line.lineItemId, 'reasonId', event.target.value)}>
+                    <option value="">Chọn lý do</option>
+                    {RETURN_REASONS.map((reason) => (
+                      <option key={reason.id} value={reason.id}>
+                        {reason.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="review-form__field">
+                  <label htmlFor={`${ids}-${line.lineItemId}-note`}>
+                    Ghi chú: {lineName(line)} <span className="rating-input__optional">(không bắt buộc)</span>
+                  </label>
+                  <textarea id={`${ids}-${line.lineItemId}-note`} className="review-form__input" rows={2} maxLength={RETURN_NOTE_MAX} value={details[line.lineItemId]?.note ?? ''} onChange={(event) => setDetail(line.lineItemId, 'note', event.target.value)} />
+                </div>
+              </>
+            )}
           </div>
         ))}
-        <div className="review-form__field">
-          <label htmlFor={`${ids}-note`}>
-            Ghi chú <span className="rating-input__optional">(không bắt buộc)</span>
-          </label>
-          <textarea id={`${ids}-note`} className="review-form__input" rows={3} maxLength={RETURN_NOTE_MAX} value={note} onChange={(event) => setNote(event.target.value)} />
-        </div>
       </fieldset>
       {(error || flow.requestProblem) && (
         <p className="rating-input__error" role="alert">
@@ -101,6 +119,7 @@ function ReturnItem({ item, titles, onCancel, busy }) {
         {item.items.map((line) => (
           <li key={line.id ?? line.lineItemId}>
             {titles.get(line.lineItemId) ?? 'Sản phẩm'} × {line.quantity}
+            {returnReasonLabel(line.reasonId) && ` — ${returnReasonLabel(line.reasonId)}`}
             {inspected && ` — đã nhận ${line.receivedQuantity}${line.damagedQuantity > 0 ? `, hỏng ${line.damagedQuantity}` : ''}`}
           </li>
         ))}

@@ -52,15 +52,16 @@ describe('buyer-zalo-app order returns (E09)', () => {
 
     await user.clear(quantity);
     await user.type(quantity, '1');
+    await user.selectOptions(within(section).getByLabelText(/^Lý do trả/), 'retrsn_damaged');
     await user.type(within(section).getByLabelText(/^Ghi chú/), '  Hộp bị móp ');
     expect(await axeViolations(container)).toEqual([]);
     await user.click(within(section).getByRole('button', { name: 'Gửi yêu cầu trả hàng' }));
     expect(await within(section).findByText('Đã gửi yêu cầu')).toBeTruthy();
     const list = within(section).getAllByRole('list')[0];
-    expect(within(list).getByText(/× 1/)).toBeTruthy();
+    expect(within(list).getByText(/× 1 — Hàng bị hư hỏng/)).toBeTruthy();
     const sent = calls.find((c) => c.key === 'POST /me/orders/order_mock_past_1/returns').body;
-    expect(sent.lines).toEqual([{ lineItemId: 'order_mock_past_1:var_mock_06_1', quantity: 1, note: 'Hộp bị móp' }]);
-    expect(JSON.stringify(sent)).not.toMatch(/price|amount|reasonId/i);
+    expect(sent.lines).toEqual([{ lineItemId: 'order_mock_past_1:var_mock_06_1', quantity: 1, reasonId: 'retrsn_damaged', note: 'Hộp bị móp' }]);
+    expect(JSON.stringify(sent)).not.toMatch(/price|amount/i);
     expect(within(section).getByText(/Tiền được hoàn về phương thức thanh toán ban đầu/)).toBeTruthy();
 
     await user.click(within(section).getByRole('button', { name: /^Hủy yêu cầu trả hàng/ }));

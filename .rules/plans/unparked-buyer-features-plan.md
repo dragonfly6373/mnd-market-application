@@ -13,7 +13,7 @@
 T01 → T02 → T03 in sequence (shared account-page navigation from T02 on). T04 depends on the external store answer; only parts needing no new field may be built.
 
 ## 3. Work Breakdown Structure
-- [ ] E12-T01: return reason and note (ADR-034 D1).
+- [x] E12-T01: return reason and note (ADR-034 D1).
 - [ ] E12-T02: wallet entry (D2).
 - [ ] E12-T03: contact phones (D3).
 - [ ] E12-T04: search refinements (D4), blocked.

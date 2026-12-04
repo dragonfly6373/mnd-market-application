@@ -395,6 +395,8 @@ export {
 
 export {
   RETURN_NOTE_MAX,
+  RETURN_REASONS,
+  returnReasonLabel,
   RETURN_WINDOW_DAYS,
   ReturnStatus,
   returnStatusLabel,

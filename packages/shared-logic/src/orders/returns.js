@@ -12,6 +12,8 @@
 //   Cancel: `409` `returnAlreadyInspected`, `returnCanceled`, `returnNotActionable`. `returnNotRefundableAutomatically`, `returnRefundBalanceTooLow` and
 //   `returnQuantityOutOfBounds` belong to the staff inspection, so a buyer never sees them (the generic word covers one). A `409` with a
 //   reason this client does not know gets the generic per-action word; the English message is never matched.
+// Reason and note (ADR-034 D1): each line may carry one of five reason ids of store migration V100 (`RETURN_REASONS`, PROVISIONAL: the
+// store has no reason list route and does not check the id) and a free note. Both are optional (ASSUMPTION (needs user confirmation)).
 // Personal data: return views live in the query cache under the order's key (dropped by the order cache reset), never in storage
 // or logs; the free `note` of a line is never read back, and no price or amount is ever sent (ADR-001 D5).
 import { ErrorKind } from '@mnd-market/api-client';
@@ -24,6 +26,16 @@ import { orderKeys } from './orders.js';
 export const RETURN_WINDOW_DAYS = 7;
 /** Backend `ReturnRequestBody.Line.note`: at most 500 characters. */
 export const RETURN_NOTE_MAX = 500;
+/** PROVISIONAL (ADR-034 D1): the ids seeded by store V100, with the buyer's wording, in the order the picker shows them. */
+export const RETURN_REASONS = Object.freeze([
+  { id: 'retrsn_damaged', label: 'Hàng bị hư hỏng' },
+  { id: 'retrsn_not_delivered', label: 'Chưa nhận được hàng' },
+  { id: 'retrsn_wrong_item', label: 'Giao sai hàng' },
+  { id: 'retrsn_not_as_described', label: 'Không đúng mô tả' },
+  { id: 'retrsn_other', label: 'Lý do khác' },
+]);
+/** The wording of a known reason id, or null (an unknown or missing id is not shown). */
+export const returnReasonLabel = (id) => RETURN_REASONS.find((reason) => reason.id === id)?.label ?? null;
 export const ReturnStatus = Object.freeze({
   REQUESTED: 'requested',
   PARTIALLY_RECEIVED: 'partially_received',
@@ -56,7 +68,7 @@ function toReturnLine(raw) {
   const lineItemId = text(raw?.lineItemId);
   const quantity = whole(raw?.quantity);
   if (!lineItemId || quantity === null || quantity < 1) return null;
-  return { id: text(raw.id) || null, lineItemId, quantity, receivedQuantity: whole(raw.receivedQuantity) ?? 0, damagedQuantity: whole(raw.damagedQuantity) ?? 0 };
+  return { id: text(raw.id) || null, lineItemId, quantity, receivedQuantity: whole(raw.receivedQuantity) ?? 0, damagedQuantity: whole(raw.damagedQuantity) ?? 0, reasonId: text(raw.reasonId) || null };
 }
 
 /** `OrderReturnView` → `{ id, orderId, displayId, status, refundAmount, requestedAt, receivedAt, items }`, or null without an ID. */
@@ -83,15 +95,18 @@ export async function fetchOrderReturns(apiClient, orderId, { signal } = {}) {
 }
 
 /**
- * Asks for a return. `lines` is `[{ lineItemId, quantity }]`; lines with no units are dropped, and a request with no unit, a
- * fractional quantity or an over-long note never leaves the client (TypeError). No reason is sent (ADR-029 D4).
+ * Asks for a return. `lines` is `[{ lineItemId, quantity, reasonId?, note? }]`; lines with no units are dropped, and a request with no
+ * unit, a fractional quantity, an unknown reason or an over-long note never leaves the client (TypeError). A blank reason or note is
+ * omitted (ADR-034 D1).
  */
-export async function requestReturn(apiClient, orderId, { lines, note = '' }) {
-  const trimmed = text(note);
-  if (trimmed.length > RETURN_NOTE_MAX) throw new TypeError(`A note is at most ${RETURN_NOTE_MAX} characters`);
+export async function requestReturn(apiClient, orderId, { lines }) {
   const body = (Array.isArray(lines) ? lines : []).filter((l) => l?.quantity !== 0).map((l) => {
     if (!text(l?.lineItemId) || !Number.isSafeInteger(l.quantity) || l.quantity < 1) throw new TypeError('Each line needs a whole number of units');
-    return trimmed ? { lineItemId: l.lineItemId, quantity: l.quantity, note: trimmed } : { lineItemId: l.lineItemId, quantity: l.quantity };
+    const reasonId = text(l.reasonId);
+    if (reasonId && returnReasonLabel(reasonId) === null) throw new TypeError('Unknown return reason');
+    const note = text(l.note);
+    if (note.length > RETURN_NOTE_MAX) throw new TypeError(`A note is at most ${RETURN_NOTE_MAX} characters`);
+    return { lineItemId: l.lineItemId, quantity: l.quantity, ...(reasonId ? { reasonId } : {}), ...(note ? { note } : {}) };
   });
   if (body.length === 0) throw new TypeError('At least one unit is required');
   const { data } = await apiClient.post(ordersPath(orderId), { lines: body });

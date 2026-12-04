@@ -27,7 +27,7 @@ export function returnRoutes({ book, now = () => new Date('2026-12-03T12:00:00Z'
   /** return ID → view; insertion order is the request order. */
   const returns = new Map();
   const lineIdOf = (order, line) => `${order.id}:${line.variantId}`;
-  const add = (order, { status, quantity, received = 0, damaged = 0, refundAmount = 0, at }) => {
+  const add = (order, { status, quantity, received = 0, damaged = 0, refundAmount = 0, at, reasonId = null }) => {
     sequence += 1;
     display += 1;
     const line = order.lines[0];
@@ -39,7 +39,7 @@ export function returnRoutes({ book, now = () => new Date('2026-12-03T12:00:00Z'
       refundAmount,
       requestedAt: at ?? now().toISOString(),
       receivedAt: status === 'received' ? now().toISOString() : null,
-      items: [{ id: `retitem_mock_${sequence}`, lineItemId: lineIdOf(order, line), quantity, receivedQuantity: received, damagedQuantity: damaged, reasonId: null }],
+      items: [{ id: `retitem_mock_${sequence}`, lineItemId: lineIdOf(order, line), quantity, receivedQuantity: received, damagedQuantity: damaged, reasonId }],
     };
     returns.set(view.id, view);
     return view;
@@ -49,7 +49,7 @@ export function returnRoutes({ book, now = () => new Date('2026-12-03T12:00:00Z'
     if (order) add(order, { ...input, at: '2026-12-01T03:00:00Z' });
   };
   seed(MOCK_RETURN_INSPECTED_ORDER, { status: 'received', quantity: 1, received: 1, refundAmount: 45000 });
-  seed(MOCK_RETURN_PARTIAL_ORDER, { status: 'partially_received', quantity: 2, received: 1, damaged: 0, refundAmount: 30000 });
+  seed(MOCK_RETURN_PARTIAL_ORDER, { status: 'partially_received', quantity: 2, received: 1, damaged: 0, refundAmount: 30000, reasonId: 'retrsn_damaged' });
   const find = ({ params, headers }) => {
     const denied = signedIn(headers);
     if (denied) return { error: denied };
@@ -78,7 +78,7 @@ export function returnRoutes({ book, now = () => new Date('2026-12-03T12:00:00Z'
         if (!Number.isInteger(line.quantity) || line.quantity < 1) return failure(400, 'VALIDATION_ERROR', 'quantity: must be a whole number', 'returnQuantityInvalid');
         if (!target) return failure(404, 'NOT_FOUND', 'Order line not found');
         if (line.quantity > target.quantity - (taken.get(line.lineItemId) ?? 0)) return failure(409, 'DOMAIN_CONFLICT', 'More units than were delivered and not yet returned', 'returnQuantityExceeded');
-        items.push({ lineItemId: line.lineItemId, quantity: line.quantity });
+        items.push({ lineItemId: line.lineItemId, quantity: line.quantity, reasonId: line.reasonId ?? null });
       }
       sequence += 1;
       display += 1;
@@ -90,7 +90,7 @@ export function returnRoutes({ book, now = () => new Date('2026-12-03T12:00:00Z'
         refundAmount: 0,
         requestedAt: now().toISOString(),
         receivedAt: null,
-        items: items.map((item, index) => ({ id: `retitem_mock_${sequence}_${index}`, lineItemId: item.lineItemId, quantity: item.quantity, receivedQuantity: 0, damagedQuantity: 0, reasonId: null })),
+        items: items.map((item, index) => ({ id: `retitem_mock_${sequence}_${index}`, lineItemId: item.lineItemId, quantity: item.quantity, receivedQuantity: 0, damagedQuantity: 0, reasonId: item.reasonId })),
       };
       returns.set(view.id, view);
       return { body: envelope(view) };

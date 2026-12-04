@@ -8,7 +8,7 @@ import { ApiClientProvider, createStorefrontApiClient } from '../api/storefront-
 import { MOCK_RETURN_CLOSED_ORDER, MOCK_RETURN_INSPECTED_ORDER, MOCK_RETURN_PARTIAL_ORDER, createStorefrontMockFetch } from '../mocks/index.js';
 import { createQueryClient } from '../query/query-client.js';
 import { useSessionStore } from '../stores/session-store.js';
-import { cancelReturn, canRequestReturn, fetchOrderReturns, requestReturn, returnProblem, returnStatusLabel, returnableLines, toReturn, useOrderReturns } from './returns.js';
+import { RETURN_REASONS, cancelReturn, canRequestReturn, fetchOrderReturns, requestReturn, returnProblem, returnReasonLabel, returnStatusLabel, returnableLines, toReturn, useOrderReturns } from './returns.js';
 
 // ADR-029 against the return mock (built routes of store run 33).
 const client = () => createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl: createStorefrontMockFetch() });
@@ -26,9 +26,23 @@ beforeEach(() => {
 describe('readers', () => {
   it('keeps a return with whole quantities and a refund, and never reads the free note', () => {
     const view = toReturn({ id: 'r1', orderId: 'o1', displayId: 301, status: 'partially_received', refundAmount: '30000.00', requestedAt: '2026-12-01T03:00:00Z', receivedAt: null, items: [{ id: 'i1', lineItemId: 'l1', quantity: 2, receivedQuantity: 1, damagedQuantity: 0, note: 'secret' }, { lineItemId: '', quantity: 1 }, { lineItemId: 'l2', quantity: 0 }] });
-    expect(view).toEqual({ id: 'r1', orderId: 'o1', displayId: '301', status: 'partially_received', refundAmount: 30000, requestedAt: '2026-12-01T03:00:00Z', receivedAt: null, items: [{ id: 'i1', lineItemId: 'l1', quantity: 2, receivedQuantity: 1, damagedQuantity: 0 }] });
+    expect(view).toEqual({ id: 'r1', orderId: 'o1', displayId: '301', status: 'partially_received', refundAmount: 30000, requestedAt: '2026-12-01T03:00:00Z', receivedAt: null, items: [{ id: 'i1', lineItemId: 'l1', quantity: 2, receivedQuantity: 1, damagedQuantity: 0, reasonId: null }] });
     expect(toReturn({ status: 'requested' })).toBeNull();
     expect(toReturn({ id: 'r2', refundAmount: -5 }).refundAmount).toBe(0);
+  });
+
+  it('words the five known reasons, and shows no unknown id', () => {
+    expect(RETURN_REASONS.map((r) => returnReasonLabel(r.id))).toEqual(['Hàng bị hư hỏng', 'Chưa nhận được hàng', 'Giao sai hàng', 'Không đúng mô tả', 'Lý do khác']);
+    expect(returnReasonLabel('retrsn_made_up')).toBeNull();
+    expect(returnReasonLabel(null)).toBeNull();
+  });
+
+  it('sends a blank reason and note as nothing, and a reason and note as given', async () => {
+    signIn();
+    const calls = [];
+    const api = { post: async (path, body) => { calls.push(body); return { data: null }; } };
+    await requestReturn(api, 'o1', { lines: [{ lineItemId: 'a', quantity: 1, reasonId: '', note: '   ' }, { lineItemId: 'b', quantity: 2, reasonId: 'retrsn_other', note: ' x ' }] });
+    expect(calls[0].lines).toEqual([{ lineItemId: 'a', quantity: 1 }, { lineItemId: 'b', quantity: 2, reasonId: 'retrsn_other', note: 'x' }]);
   });
 
   it('words every status, and an unknown one neutrally', () => {
@@ -86,8 +100,8 @@ describe('routes on the mock', () => {
     const api = client();
     const order = 'order_mock_past_1';
     const lineItemId = `${order}:var_mock_06_1`;
-    const created = await requestReturn(api, order, { lines: [{ lineItemId, quantity: 1 }, { lineItemId: 'ignored', quantity: 0 }], note: '  Hộp bị móp  ' });
-    expect(created).toMatchObject({ status: 'requested', orderId: order, refundAmount: 0, items: [{ lineItemId, quantity: 1, receivedQuantity: 0 }] });
+    const created = await requestReturn(api, order, { lines: [{ lineItemId, quantity: 1, reasonId: 'retrsn_damaged', note: '  Hộp bị móp  ' }, { lineItemId: 'ignored', quantity: 0 }] });
+    expect(created).toMatchObject({ status: 'requested', orderId: order, refundAmount: 0, items: [{ lineItemId, quantity: 1, receivedQuantity: 0, reasonId: 'retrsn_damaged' }] });
     expect((await fetchOrderReturns(api, order)).map((r) => r.id)).toEqual([created.id]);
     expect((await cancelReturn(api, created.id)).status).toBe('canceled');
     expect((await cancelReturn(api, created.id)).status).toBe('canceled');
@@ -100,7 +114,8 @@ describe('routes on the mock', () => {
     const api = client();
     await expect(requestReturn(api, 'order_mock_past_1', { lines: [{ lineItemId: 'x', quantity: 0 }] })).rejects.toBeInstanceOf(TypeError);
     await expect(requestReturn(api, 'order_mock_past_1', { lines: [{ lineItemId: 'x', quantity: 1.5 }] })).rejects.toBeInstanceOf(TypeError);
-    await expect(requestReturn(api, 'order_mock_past_1', { lines: [{ lineItemId: 'x', quantity: 1 }], note: 'a'.repeat(501) })).rejects.toBeInstanceOf(TypeError);
+    await expect(requestReturn(api, 'order_mock_past_1', { lines: [{ lineItemId: 'x', quantity: 1, note: 'a'.repeat(501) }] })).rejects.toBeInstanceOf(TypeError);
+    await expect(requestReturn(api, 'order_mock_past_1', { lines: [{ lineItemId: 'x', quantity: 1, reasonId: 'retrsn_made_up' }] })).rejects.toBeInstanceOf(TypeError);
   });
 
   it('refuses with the reasons the live service names', async () => {

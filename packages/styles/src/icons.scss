@@ -24,7 +24,9 @@ $used: (
   "check", "check-circle-outline", "close-circle-outline", "alert-circle-outline", "alert-outline", "information-outline",
   "refresh", "loading", "wifi-off",
   // ratings and reviews (J9)
-  "star", "star-half-full", "star-outline"
+  "star", "star-half-full", "star-outline",
+  // account (ADR-034)
+  "wallet-outline", "phone-outline", "account-outline", "pencil-outline"
 );
 
 /// The codepoint of an MDI icon. Fails the build for a name that MDI does not have.

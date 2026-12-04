@@ -129,6 +129,10 @@ function AccountEntry() {
           {unread > 0 && <span className="app-account__dot" aria-hidden="true" />}
         </summary>
         <div className="app-account__menu">
+          <Link to="/account" className="app-account__item" onClick={closeMenu}>
+            <Icon name="account-outline" />
+            Tài khoản của tôi
+          </Link>
           <Link to="/orders" className="app-account__item" onClick={closeMenu}>
             <Icon name="receipt-text-outline" />
             Đơn hàng của tôi

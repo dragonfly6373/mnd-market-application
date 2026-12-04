@@ -88,6 +88,8 @@ describe('the order and its instructions (mock)', () => {
       deliveryAddress: { block: 'Block A2', unit: '04.12' },
       createdAt: expect.stringMatching(/^2026-11-23T/),
       canceledAt: null,
+      deliveredAt: null,
+      returnWindowEndsAt: null,
     });
     expect(needsPaymentInstructions(order)).toBe(true);
 
@@ -147,9 +149,16 @@ describe('toOrder and toPaymentInstructions', () => {
     expect(toOrder({ id: 'o4', currencyCode: 'VND', totals: { currencyCode: 'VND', total: 25000 } }).shippingTotal).toBe(0);
   });
 
+  it('reads the delivery and the end of the return window as instants, null otherwise (store R43)', () => {
+    const order = toOrder({ id: 'o1', deliveredAt: '2026-12-04T02:30:00Z', returnWindowEndsAt: '2026-12-11T17:00:00Z' });
+    expect([order.deliveredAt, order.returnWindowEndsAt]).toEqual(['2026-12-04T02:30:00Z', '2026-12-11T17:00:00Z']);
+    const none = toOrder({ id: 'o2', deliveredAt: null, returnWindowEndsAt: 'next week' });
+    expect([none.deliveredAt, none.returnWindowEndsAt]).toEqual([null, null]);
+  });
+
   it('reads the order whitelist only, whole VND', () => {
     const order = toOrder({ id: 'o1', displayId: '7', currencyCode: 'VND', totals: { currencyCode: 'VND', total: '45000.00' }, payment: { providerId: 'cod', state: 'weird' }, fulfillment: { mode: 'PICKUP' }, deliveryAddress: { address1: 'Block A2' }, items: [{ title: 'x' }] });
-    expect(order).toEqual({ id: 'o1', displayId: '7', storeId: null, total: 45000, creditTotal: 0, shippingTotal: 0, providerId: 'cod', paymentState: null, buyerStatus: null, fulfillmentMode: 'PICKUP', lines: [], deliveryAddress: null, createdAt: null, canceledAt: null });
+    expect(order).toEqual({ id: 'o1', displayId: '7', storeId: null, total: 45000, creditTotal: 0, shippingTotal: 0, providerId: 'cod', paymentState: null, buyerStatus: null, fulfillmentMode: 'PICKUP', lines: [], deliveryAddress: null, createdAt: null, canceledAt: null, deliveredAt: null, returnWindowEndsAt: null });
     // A pickup order has no delivery address to show; a line without a quantity is left out.
     expect(JSON.stringify(order)).not.toMatch(/Block A2/);
     expect(toOrder({ id: 'o2', totals: { currencyCode: 'USD', total: 5 } }).total).toBeNull();
@@ -299,5 +308,21 @@ describe('the order list and the stall by store (mock)', () => {
     expect(await fetchStallByStore(apiClient, 'st_mock_lunch')).toMatchObject({ id: 'stl_mock_lunch', name: 'Cơm Nhà Lan', locationLabel: 'Block B, Kiot 03' });
     expect(new URL(String(fetchImpl.mock.calls.at(-1)[0]), 'http://x').search).toBe('?storeId=st_mock_lunch');
     await expect(fetchStallByStore(apiClient, 'st_mock_closed')).rejects.toMatchObject({ kind: ErrorKind.NOT_FOUND });
+  });
+});
+
+describe('the return window of a mock order (store R43)', () => {
+  it('is null until delivered, open for a recent delivery and closed for order_mock_past_9, ending at midnight market time', async () => {
+    const { apiClient } = client();
+    useSessionStore.getState().signIn('id-token-1');
+    const open = await fetchOrder(apiClient, 'order_mock_past_1');
+    expect(open.deliveredAt).not.toBeNull();
+    expect(Date.parse(open.returnWindowEndsAt)).toBeGreaterThan(Date.now());
+    // Start of a market day: 17:00Z.
+    expect(open.returnWindowEndsAt).toMatch(/T17:00:00\.000Z$/);
+    const closed = await fetchOrder(apiClient, 'order_mock_past_9');
+    expect(Date.parse(closed.returnWindowEndsAt)).toBeLessThan(Date.now());
+    const preparing = await fetchOrder(apiClient, 'order_mock_paid');
+    expect([preparing.deliveredAt, preparing.returnWindowEndsAt]).toEqual([null, null]);
   });
 });

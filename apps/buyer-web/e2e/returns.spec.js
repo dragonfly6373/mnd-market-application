@@ -45,7 +45,7 @@ test('order returns: request, see the list, cancel while nothing was inspected',
   await openOrder(page, 'order_mock_past_1');
 
   const section = page.getByRole('region', { name: 'Trả hàng' });
-  await expect(section.getByText(/trong 7 ngày kể từ ngày nhận hàng/)).toBeVisible();
+  await expect(section.getByText(/^Còn .* để yêu cầu trả hàng\.$/)).toBeVisible();
   await section.getByRole('button', { name: 'Yêu cầu trả hàng' }).click();
   await section.getByLabel(/^Số lượng trả:/).fill('1');
   await section.getByLabel(/^Lý do trả/).selectOption('retrsn_damaged');
@@ -72,10 +72,8 @@ test('order returns: a closed window is explained, and an inspected return shows
   await expect(page).toHaveURL(/\/orders$/);
   await openOrder(page, 'order_mock_past_9');
   let section = page.getByRole('region', { name: 'Trả hàng' });
-  await section.getByRole('button', { name: 'Yêu cầu trả hàng' }).click();
-  await section.getByLabel(/^Số lượng trả:/).fill('1');
-  await section.getByRole('button', { name: 'Gửi yêu cầu trả hàng' }).click();
-  await expect(section.getByRole('alert')).toContainText('Đã quá 7 ngày');
+  // The store's `returnWindowEndsAt` (E13-T03) is already past, so the action is not offered and the window is said closed.
+  await expect(section.getByText('Đã hết thời hạn yêu cầu trả hàng cho đơn này.')).toBeVisible();
   await expect(section.getByRole('button', { name: 'Yêu cầu trả hàng' })).toHaveCount(0);
   expect(await axeViolations(page)).toEqual([]);
 

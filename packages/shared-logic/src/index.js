@@ -236,6 +236,7 @@ export {
 } from './notifications/inbox.js';
 export { useHomeDiscovery, readDiscoveryParams, writeDiscoveryParams, ALL_CATEGORIES } from './listings/use-home-discovery.js';
 export { formatVnd, formatDistance, formatMarketDateTime, variantOption } from './utils/format.js';
+export { remainingMs, formatDaysHoursLeft, formatClockLeft, useNow } from './utils/countdown.js';
 export { getTimeSlot, toMarketTime, TimeSlotCode, MARKET_TIME_ZONE } from './utils/time-slot.js';
 export {
   createStorefrontApiClient,
@@ -425,6 +426,8 @@ export {
   cancelReturn,
   returnableLines,
   canRequestReturn,
+  returnWindow,
+  useReturnWindow,
   returnProblem,
   useOrderReturns,
   useOrderReturnList,

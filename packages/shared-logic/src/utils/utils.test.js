@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatDistance, formatMarketDateTime, formatVnd, variantOption } from './format.js';
 import { TimeSlotCode, getTimeSlot, toMarketTime } from './time-slot.js';
+import { formatClockLeft, formatDaysHoursLeft, remainingMs } from './countdown.js';
 
 const NBSP = ' ';
 
@@ -108,5 +109,30 @@ describe('variantOption (backend ADR-067 D4; user decision 2026-12-01)', () => {
     expect(variantOption('Cơm gà', null)).toBe('');
     expect(variantOption('Cơm gà', '   ')).toBe('');
     expect(variantOption(null, 'Phần thường')).toBe('Phần thường');
+  });
+});
+
+describe('countdown (ADR-035 D3, D5, D6)', () => {
+  const H = 3600 * 1000;
+  it('reads the time left from an instant, never below 0, null when invalid', () => {
+    expect(remainingMs('2026-12-12T00:00:00+07:00', Date.parse('2026-12-11T00:00:00+07:00'))).toBe(24 * H);
+    expect(remainingMs('2026-12-12T00:00:00+07:00', Date.parse('2026-12-13T00:00:00+07:00'))).toBe(0);
+    expect(remainingMs(null)).toBeNull();
+    expect(remainingMs('soon')).toBeNull();
+  });
+  it('words days and hours, rounding the last day up to a whole hour', () => {
+    expect(formatDaysHoursLeft(7 * 24 * H + 14 * H + 5)).toBe('7 ngày 14 giờ');
+    expect(formatDaysHoursLeft(5 * 24 * H)).toBe('5 ngày');
+    expect(formatDaysHoursLeft(24 * H - 1)).toBe('24 giờ');
+    expect(formatDaysHoursLeft(8 * H + 1)).toBe('9 giờ');
+    expect(formatDaysHoursLeft(H)).toBe('dưới 1 giờ');
+    expect(formatDaysHoursLeft(30 * 1000)).toBe('dưới 1 giờ');
+    expect(formatDaysHoursLeft(0)).toBe('');
+  });
+  it('words a short hold as a clock', () => {
+    expect(formatClockLeft(14 * 60 * 1000 + 5000)).toBe('14:05');
+    expect(formatClockLeft(1)).toBe('00:01');
+    expect(formatClockLeft(H + 2 * 60 * 1000 + 3000)).toBe('1:02:03');
+    expect(formatClockLeft(0)).toBe('');
   });
 });

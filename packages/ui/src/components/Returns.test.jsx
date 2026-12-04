@@ -40,3 +40,38 @@ describe('OrderReturnBadges', () => {
     expect(container.textContent).toBe('');
   });
 });
+
+// E13-T03 (ADR-035 D3): the countdown to the window end the store sent.
+describe('OrderReturns window', () => {
+  const lines = [{ lineItemId: 'l1', title: 'Cơm tấm', variantTitle: null, remaining: 1 }];
+  const DAY = 24 * 3600 * 1000;
+  const view = (window, canRequest = window.state !== 'closed', over = {}) => render(<OrderReturns flow={flow({ returns: [], ...over })} canRequest={canRequest} window={window} lines={lines} titles={new Map()} />);
+
+  it('counts down in days and hours, and keeps the request action', () => {
+    view({ state: 'open', remainingMs: 3 * DAY + 5 * 3600 * 1000 });
+    expect(screen.getByText('Còn 3 ngày 5 giờ để yêu cầu trả hàng.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Yêu cầu trả hàng' })).toBeTruthy();
+  });
+
+  it('shows hours on the last day', () => {
+    view({ state: 'open', remainingMs: 2 * 3600 * 1000 - 1 });
+    expect(screen.getByText('Còn 2 giờ để yêu cầu trả hàng.')).toBeTruthy();
+  });
+
+  it('keeps the 7-day sentence when the store sent no window', () => {
+    view({ state: 'none', remainingMs: null });
+    expect(screen.getByText('Bạn có thể yêu cầu trả hàng trong 7 ngày kể từ ngày nhận hàng.')).toBeTruthy();
+  });
+
+  it('still words a refusal from the store when the window passed while the form was open', () => {
+    view({ state: 'open', remainingMs: 1000 }, true, { requestProblem: 'windowClosed' });
+    expect(screen.getByRole('alert').textContent).toMatch(/Đã quá 7 ngày/);
+    expect(screen.queryByRole('button', { name: 'Yêu cầu trả hàng' })).toBeNull();
+  });
+
+  it('says the window closed and offers no return action', () => {
+    view({ state: 'closed', remainingMs: 0 });
+    expect(screen.getByText('Đã hết thời hạn yêu cầu trả hàng cho đơn này.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Yêu cầu trả hàng' })).toBeNull();
+  });
+});

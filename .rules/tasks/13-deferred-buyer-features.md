@@ -10,7 +10,7 @@
 
 - [x] E13-T01: A1, return status in the order list (D1). [brief](completed/E13-T01-returns-in-order-list.md)
 - [x] E13-T02: A2, per-line notes on a return: already delivered by E12-T01 (ADR-034 D1); no work (D2).
-- [ ] E13-T03: A3, return-window countdown (D3). **Waiting on store: R43.** [brief](backlog/E13-T03-return-window-countdown.md)
+- [x] E13-T03: A3, return-window countdown (D3). [brief](completed/E13-T03-return-window-countdown.md)
 - [ ] E13-T04: B1, read-only wallet history on the account page (D4). **Waiting on store: R44.** [brief](backlog/E13-T04-wallet-history.md)
 - [ ] E13-T05: B2, wallet hold countdown (D5). **Waiting on store: R45.** [brief](backlog/E13-T05-wallet-hold-countdown.md)
 - [ ] E13-T06: C1, first-in-line waitlist hold (D6). **Waiting on store: R46; Q1 (hold duration) open.** [brief](backlog/E13-T06-waitlist-first-in-line-hold.md)

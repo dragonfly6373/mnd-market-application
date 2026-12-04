@@ -3,7 +3,7 @@
 // quantities, an optional reason and note per line, ADR-034 D1), the list of the order's returns with status and refunded amount, and cancel while
 // nothing was inspected. The 7-day window is told, never computed: the order read has no delivery date (ADR-029 D2).
 // Notes typed here are sent and never shown again, stored or logged.
-import { RETURN_NOTE_MAX, RETURN_REASONS, RETURN_WINDOW_DAYS, ReturnStatus, formatMarketDateTime, formatVnd, returnReasonLabel, returnStatusLabel } from '@mnd-market/shared-logic';
+import { RETURN_NOTE_MAX, formatDaysHoursLeft, RETURN_REASONS, RETURN_WINDOW_DAYS, ReturnStatus, formatMarketDateTime, formatVnd, returnReasonLabel, returnStatusLabel } from '@mnd-market/shared-logic';
 import { useId, useState } from 'react';
 import { ConfirmDialog } from './ConfirmDialog.jsx';
 import { Icon, Spinner } from './Icon.jsx';
@@ -137,11 +137,13 @@ function ReturnItem({ item, titles, onCancel, busy }) {
 /**
  * @param {object} props
  * @param {ReturnType<import('@mnd-market/shared-logic').useOrderReturns>} props.flow
- * @param {boolean} props.canRequest the order status allows a request (ADR-029 D1)
+ * @param {boolean} props.canRequest the order status allows a request and its window is not closed (ADR-029 D1, ADR-035 D3)
+ * @param {{ state: 'none'|'open'|'closed', remainingMs: number|null }} [props.window] the return window the store sent (ADR-035 D3)
  * @param {Array<{ lineItemId: string, title: string, variantTitle: string|null, remaining: number }>} props.lines returnable lines
  * @param {Map<string, string>} props.titles line ID → name, for the returns list
  */
-export function OrderReturns({ flow, canRequest, lines, titles }) {
+export function OrderReturns({ flow, canRequest, lines, titles, window: returnWindow = null }) {
+  const closedWindow = returnWindow?.state === 'closed';
   const titleId = useId();
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(null);
@@ -161,7 +163,7 @@ export function OrderReturns({ flow, canRequest, lines, titles }) {
   if (flow.isLoading) body = <LoadingState label="Đang tải yêu cầu trả hàng…" />;
   else if (flow.error) body = <ErrorState error={flow.error} onRetry={flow.onRetry} />;
   else {
-    if (!canRequest && flow.returns.length === 0) return null;
+    if (!canRequest && flow.returns.length === 0 && !closedWindow) return null;
     body = (
       <>
         {flow.returns.length > 0 && (
@@ -177,9 +179,12 @@ export function OrderReturns({ flow, canRequest, lines, titles }) {
           </p>
         )}
         {flow.returns.length > 0 && <p className="order-detail__muted">Tiền được hoàn về phương thức thanh toán ban đầu sau khi gian hàng kiểm hàng trả lại.</p>}
+        {closedWindow && <p className="order-detail__muted">Đã hết thời hạn yêu cầu trả hàng cho đơn này.</p>}
         {canRequest && (
           <>
-            <p className="order-detail__muted">Bạn có thể yêu cầu trả hàng trong {RETURN_WINDOW_DAYS} ngày kể từ ngày nhận hàng.</p>
+            <p className="order-detail__muted">
+              {returnWindow?.state === 'open' ? `Còn ${formatDaysHoursLeft(returnWindow.remainingMs)} để yêu cầu trả hàng.` : `Bạn có thể yêu cầu trả hàng trong ${RETURN_WINDOW_DAYS} ngày kể từ ngày nhận hàng.`}
+            </p>
             {windowClosed && (
               <p className="rating-input__error" role="alert">
                 {PROBLEMS.windowClosed}

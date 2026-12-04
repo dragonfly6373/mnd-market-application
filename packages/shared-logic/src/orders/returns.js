@@ -16,11 +16,13 @@
 // store has no reason list route and does not check the id) and a free note. Both are optional (ASSUMPTION (needs user confirmation)).
 // Personal data: return views live in the query cache under the order's key (dropped by the order cache reset), never in storage
 // or logs; the free `note` of a line is never read back, and no price or amount is ever sent (ADR-001 D5).
+import { useEffect, useRef } from 'react';
 import { ErrorKind } from '@mnd-market/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApiClient } from '../api/storefront-api.js';
 import { SessionStatus, useSessionStore } from '../stores/session-store.js';
 import { orderKeys } from './orders.js';
+import { remainingMs, useNow } from '../utils/countdown.js';
 
 /** User decision 26d: calendar days after the delivery day. */
 export const RETURN_WINDOW_DAYS = 7;
@@ -134,8 +136,35 @@ export function returnableLines(order, returns) {
     .filter((line) => line.remaining > 0);
 }
 
-/** ADR-029 D1 (ASSUMPTION): only a completed order shows the request action; the backend decides "delivered". */
-export const canRequestReturn = (order) => order?.buyerStatus === 'completed';
+/**
+ * The return window of an order (ADR-035 D3, store R43): `{ state, remainingMs }`. `none` when the store sent no `returnWindowEndsAt` (nothing
+ * delivered yet), `open` before that instant, `closed` at or after it (the end is exclusive). The client only compares with the instant
+ * the store sent; it computes no window of its own.
+ */
+export function returnWindow(order, now = Date.now()) {
+  const left = remainingMs(order?.returnWindowEndsAt, now);
+  if (left === null) return { state: 'none', remainingMs: null };
+  return left > 0 ? { state: 'open', remainingMs: left } : { state: 'closed', remainingMs: 0 };
+}
+
+/** ADR-029 D1: only a completed order shows the request action, and not after its window closed; the backend decides "delivered". */
+export const canRequestReturn = (order, now = Date.now()) => order?.buyerStatus === 'completed' && returnWindow(order, now).state !== 'closed';
+
+/**
+ * The live return window of the order page (ADR-035 D3): `{ state, remainingMs, canRequest }`, ticking each 30 s and at the end instant.
+ * `onClosed` is called once when the window passes while the page is open (the app reads the order again); a window already closed
+ * when the order loads does not call it.
+ */
+export function useReturnWindow(order, onClosed) {
+  const now = useNow(order?.returnWindowEndsAt ?? null, 30_000);
+  const info = returnWindow(order, now);
+  const previous = useRef(info.state);
+  useEffect(() => {
+    if (previous.current === 'open' && info.state === 'closed') onClosed?.();
+    previous.current = info.state;
+  }, [info.state, onClosed]);
+  return { ...info, canRequest: canRequestReturn(order, now) };
+}
 
 const REASON_PROBLEMS = [
   ['notDelivered', 'returnNotDelivered'],

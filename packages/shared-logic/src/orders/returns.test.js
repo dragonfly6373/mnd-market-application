@@ -3,12 +3,12 @@ import { ErrorKind } from '@mnd-market/api-client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientProvider, createStorefrontApiClient } from '../api/storefront-api.js';
 import { MOCK_RETURN_CLOSED_ORDER, MOCK_RETURN_INSPECTED_ORDER, MOCK_RETURN_PARTIAL_ORDER, createStorefrontMockFetch } from '../mocks/index.js';
 import { createQueryClient } from '../query/query-client.js';
 import { useSessionStore } from '../stores/session-store.js';
-import { RETURN_REASONS, cancelReturn, canRequestReturn, fetchOrderReturns, requestReturn, returnProblem, returnReasonLabel, returnStatusLabel, returnableLines, toReturn, useOrderReturns } from './returns.js';
+import { RETURN_REASONS, cancelReturn, canRequestReturn, fetchOrderReturns, requestReturn, returnProblem, returnReasonLabel, returnStatusLabel, returnableLines, returnWindow, toReturn, useOrderReturns, useReturnWindow } from './returns.js';
 
 // ADR-029 against the return mock (built routes of store run 33).
 const client = () => createStorefrontApiClient({ publishableKey: 'pk_test_storefront', fetchImpl: createStorefrontMockFetch() });
@@ -56,6 +56,53 @@ describe('readers', () => {
     expect(returnableLines(order, returns)).toEqual([{ lineItemId: 'b', title: 'Trà', variantTitle: null, ordered: 1, remaining: 1 }]);
     expect(canRequestReturn({ buyerStatus: 'completed' })).toBe(true);
     expect(canRequestReturn({ buyerStatus: 'preparing' })).toBe(false);
+  });
+});
+
+// E13-T03 (ADR-035 D3, store R43): the window the store sent, compared with the clock; nothing computed here.
+describe('return window', () => {
+  const ENDS = '2026-12-11T17:00:00Z';
+  const completed = { buyerStatus: 'completed', returnWindowEndsAt: ENDS };
+  const at = (iso) => Date.parse(iso);
+
+  it('is none without an end, open before it and closed at or after it (the end is exclusive)', () => {
+    expect(returnWindow({ buyerStatus: 'completed', returnWindowEndsAt: null }, at(ENDS))).toEqual({ state: 'none', remainingMs: null });
+    expect(returnWindow(undefined)).toEqual({ state: 'none', remainingMs: null });
+    expect(returnWindow(completed, at('2026-12-11T16:59:59.999Z'))).toEqual({ state: 'open', remainingMs: 1 });
+    expect(returnWindow(completed, at(ENDS))).toEqual({ state: 'closed', remainingMs: 0 });
+    expect(returnWindow(completed, at('2026-12-20T00:00:00Z')).state).toBe('closed');
+  });
+
+  it('offers the request only for a completed order whose window is not closed', () => {
+    expect(canRequestReturn(completed, at('2026-12-10T00:00:00Z'))).toBe(true);
+    expect(canRequestReturn(completed, at(ENDS))).toBe(false);
+    expect(canRequestReturn({ buyerStatus: 'completed', returnWindowEndsAt: null })).toBe(true);
+    expect(canRequestReturn({ buyerStatus: 'preparing', returnWindowEndsAt: ENDS }, at('2026-12-10T00:00:00Z'))).toBe(false);
+  });
+
+  describe('live', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('closes at the end instant and calls onClosed once', () => {
+      vi.setSystemTime(at('2026-12-11T16:59:00Z'));
+      const onClosed = vi.fn();
+      const { result } = renderHook(() => useReturnWindow(completed, onClosed));
+      expect(result.current).toMatchObject({ state: 'open', canRequest: true });
+      act(() => vi.advanceTimersByTime(61_000));
+      expect(result.current).toMatchObject({ state: 'closed', remainingMs: 0, canRequest: false });
+      expect(onClosed).toHaveBeenCalledTimes(1);
+      act(() => vi.advanceTimersByTime(120_000));
+      expect(onClosed).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not call onClosed for a window that was already closed when loaded', () => {
+      vi.setSystemTime(at('2026-12-12T00:00:00Z'));
+      const onClosed = vi.fn();
+      const { result } = renderHook(() => useReturnWindow(completed, onClosed));
+      expect(result.current.state).toBe('closed');
+      expect(onClosed).not.toHaveBeenCalled();
+    });
   });
 });
 

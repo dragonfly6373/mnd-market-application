@@ -93,7 +93,7 @@ function toDeliveryAddress(raw) {
 
 /**
  * `BuyerOrderDetail` → `{ id, displayId, storeId, total, creditTotal, shippingTotal, providerId, paymentState, buyerStatus, fulfillmentMode,
- * lines, deliveryAddress, createdAt, canceledAt }`, or null without an ID. `total` is whole VND or null; an
+ * lines, deliveryAddress, createdAt, canceledAt, deliveredAt, returnWindowEndsAt }`, or null without an ID. `total` is whole VND or null; an
  * unknown payment state is null; `buyerStatus` is kept as sent (buyerStatusLabel() words an unknown value).
  */
 export function toOrder(raw) {
@@ -117,6 +117,9 @@ export function toOrder(raw) {
     deliveryAddress: fulfillmentMode === 'PICKUP' ? null : toDeliveryAddress(raw.deliveryAddress),
     createdAt: instant(raw.createdAt),
     canceledAt: instant(raw.canceledAt),
+    // Built (store R43, ADR-096): the delivery and the end-exclusive end of the return window; both null until something is delivered.
+    deliveredAt: instant(raw.deliveredAt),
+    returnWindowEndsAt: instant(raw.returnWindowEndsAt),
   };
 }
 

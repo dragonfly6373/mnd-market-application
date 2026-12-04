@@ -1,7 +1,7 @@
 import { createQueryClient, createStorefrontApiClient, useSessionStore } from '@mnd-market/shared-logic';
 import { MOCK_RETURN_CLOSED_ORDER, MOCK_RETURN_INSPECTED_ORDER, MOCK_RETURN_PARTIAL_ORDER, createStorefrontMockFetch } from '@mnd-market/shared-logic/mocks';
 import { axeViolations } from '@mnd-market/ui/testing';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,7 +35,7 @@ describe('buyer-web order returns (E09)', () => {
     const user = userEvent.setup();
     const { container, calls } = renderAt('/orders/order_mock_past_1');
     const section = await screen.findByRole('region', { name: 'Trả hàng' });
-    expect(await within(section).findByText(/trong 7 ngày kể từ ngày nhận hàng/)).toBeTruthy();
+    expect(await within(section).findByText(/^Còn .* để yêu cầu trả hàng\.$/)).toBeTruthy();
     expect(within(section).queryByRole('list')).toBeNull();
     await user.click(within(section).getByRole('button', { name: 'Yêu cầu trả hàng' }));
 
@@ -84,16 +84,12 @@ describe('buyer-web order returns (E09)', () => {
     expect(within(section).queryByRole('button', { name: /^Hủy yêu cầu/ })).toBeNull();
   });
 
-  it('explains a closed window and hides the action', async () => {
-    const user = userEvent.setup();
+  it('says the window closed from the store returnWindowEndsAt and offers no action (E13-T03)', async () => {
     renderAt(`/orders/${MOCK_RETURN_CLOSED_ORDER}`);
     const section = await screen.findByRole('region', { name: 'Trả hàng' });
-    await user.click(await within(section).findByRole('button', { name: 'Yêu cầu trả hàng' }));
-    await user.type(within(section).getByLabelText(/^Số lượng trả:/), '1');
-    await user.click(within(section).getByRole('button', { name: 'Gửi yêu cầu trả hàng' }));
-    await waitFor(() => expect(within(section).getByRole('alert').textContent).toMatch(/Đã quá 7 ngày/));
+    expect(await within(section).findByText('Đã hết thời hạn yêu cầu trả hàng cho đơn này.')).toBeTruthy();
     expect(within(section).queryByRole('button', { name: 'Yêu cầu trả hàng' })).toBeNull();
-    expect(within(section).queryByRole('button', { name: 'Gửi yêu cầu trả hàng' })).toBeNull();
+    expect(within(section).queryByText(/^Còn /)).toBeNull();
   });
 
   it('shows nothing for an order that is not completed, and reads no returns for it', async () => {

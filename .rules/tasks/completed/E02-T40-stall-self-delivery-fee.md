@@ -32,7 +32,7 @@ Show the stall's flat self-delivery fee ("Phí giao hàng", "Miễn phí" at 0) 
 - **Verified:** `yarn lint` clean; `yarn check:deps` OK; `yarn build` OK; vitest (shared-logic carts, checkout, orders; ui Cart, Checkout, Orders; both apps' Cart, Checkout, Orders pages): all passed, with the new tests; `npx playwright test --list e2e/delivery-fee.spec.js` lists 2 (web) and 1 (Mini App). Full suite: not run (scoped per testing plan). E2E is host only: `delivery-fee.spec.js` in both apps has not run.
 - **References Consulted:** the store note; ADR-001 D5, ADR-006; SAD §6.
 - **Changes:** `carts.js`, `orders.js`, `checkout.js` (`shown`, `TotalChanged`); `Cart.jsx`, `Checkout.jsx`, `Orders.jsx`, `_orders.scss`; both `CheckoutPage.jsx`; mocks `carts.mock.js`, `orders.mock.js`; unit tests; both `e2e/delivery-fee.spec.js`; ADR-032, INDEX, QUICK-REFERENCE, SAD §6.
-- **Blockers/Decisions:** ASSUMPTION (ADR-032 D3): a first delivery pick at a stall with a fee asks for one extra "Đặt hàng" tap, since the fee is unknown until the mode is saved. ASSUMPTION: with wallet credit applied the prepared total is not compared (it is net and the hold may move); the fee check at the `PUT` still applies. Host e2e pending.
+- **Blockers/Decisions:** (D3 confirmed by user decision 2026-12-04, ADR-033 D4) A first delivery pick at a stall with a fee asks for one extra "Đặt hàng" tap, since the fee is unknown until the mode is saved. ASSUMPTION: with wallet credit applied the prepared total is not compared (it is net and the hold may move); the fee check at the `PUT` still applies. Host e2e pending.
 - **Next:** orchestrator host gate (scoped: the two `delivery-fee.spec.js` files).
 
 ### 2026-12-04 (Session 2, autopilot run 32)

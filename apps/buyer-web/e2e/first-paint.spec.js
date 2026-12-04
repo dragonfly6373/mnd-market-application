@@ -121,7 +121,7 @@ for (const start of STARTS) {
     const shifts = await page.evaluate(() => window.__layoutShifts);
     const total = (list) => list.reduce((sum, shift) => sum + shift.value, 0);
     expect(total(shifts.filter((shift) => shift.frame)), 'the header, navigation and main frame').toBe(0);
-    // ASSUMPTION (needs user confirmation): content inside .app-main may shift by sub-pixel rounding (a
+    // Tolerance confirmed by user decision 2026-12-04 (ADR-033): content inside .app-main may shift by sub-pixel rounding (a
     // late text or image box settling on a fractional pixel; seen on the host as 2.3e-6). The tolerance is
     // 0.001, a hundredth of the CLS "good" threshold (0.1); anything larger fails and names its sources.
     const SUBPIXEL_TOLERANCE = 0.001;

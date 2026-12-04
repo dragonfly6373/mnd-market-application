@@ -7,6 +7,7 @@
 - **Specs & ADRs:** [ADR-001](../../adr/001-storefront-architecture.md) D1, D6, D14; [ADR-003](../../adr/003-backend-storefront-contracts.md); [Plan](../../plans/storefront-plan.md) §4 Phase B exit
 - **Backend Contracts:** Backend E19-T02, E19-T04, E07-T18, E07-T19, E07-T20, E08-T15, E06-T13 built; storefront key per environment; R6 Mini App origin configured; R8 (stall products) and R9 (storefront key header) answered and applied; the OIDC issuer and client ID per environment, with self-registration on (ADR-004)
 - **Prerequisites:** E02-T13, E02-T01..T07, E02-T14
+- **Host run (user decision 2026-12-04):** on physical Zalo hardware right after the host Zalo App Secret Key rotation.
 - **Status:** blocked (parked 2026-12-01: waiting for the mnd-dev backend rebuild from backend `17732ca`)
 
 ## Objective

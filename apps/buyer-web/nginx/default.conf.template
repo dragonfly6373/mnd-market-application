@@ -8,11 +8,11 @@ map $http_x_forwarded_proto $forwarded_proto {
 }
 
 # HSTS only over TLS (ADR-022 D3): the proxy that terminates TLS reports it in X-Forwarded-Proto. Empty means
-# "no header" (nginx omits an add_header with an empty value). ASSUMPTION (needs user confirmation): one year,
-# includeSubDomains, no preload.
+# "no header" (nginx omits an add_header with an empty value). Confirmed by user decision 2026-12-04 (ADR-033): one year,
+# includeSubDomains, preload.
 map $forwarded_proto $hsts {
   default "";
-  https "max-age=31536000; includeSubDomains";
+  https "max-age=31536000; includeSubDomains; preload";
 }
 
 server {

@@ -61,7 +61,7 @@ describe('nginx wiring', () => {
   });
 
   it('sends HSTS only for a TLS request, and the other transport headers always', () => {
-    expect(site).toMatch(/map \$forwarded_proto \$hsts \{\s*default "";\s*https "max-age=\d+; includeSubDomains";/);
+    expect(site).toMatch(/map \$forwarded_proto \$hsts \{\s*default "";\s*https "max-age=31536000; includeSubDomains; preload";/);
     const headers = read('../nginx/security-headers.conf');
     expect(headers).toContain('add_header Strict-Transport-Security $hsts always;');
     for (const name of ['X-Content-Type-Options', 'Referrer-Policy', 'X-Frame-Options', 'Permissions-Policy']) expect(headers).toMatch(new RegExp(`add_header ${name} "[^"]+" always;`));

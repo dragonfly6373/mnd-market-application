@@ -1,7 +1,7 @@
 // Search results (Storefront SAD §4 J12; ADR-030). `/search?q=&page=`: the URL is the state. Zalo draws the top bar, so the page's
 // own heading sits at the top. Needs a selected cluster; without one the cluster picker opens.
 import { stallPath, useClusterStore, useStoreSearch } from '@mnd-market/shared-logic';
-import { SearchPageBox, SearchResults } from '@mnd-market/ui';
+import { SearchFilters, SearchPageBox, SearchResults } from '@mnd-market/ui';
 import { Link, Navigate, useSearchParams } from 'react-router';
 
 const stallLink = (hit) => (
@@ -33,6 +33,7 @@ function Search({ cluster }) {
         </h1>
       </div>
       <SearchPageBox box={search.box} />
+      <SearchFilters filters={search.filters} />
       <SearchResults results={search.results} renderStallLink={stallLink} homeLink={homeLink} />
     </section>
   );

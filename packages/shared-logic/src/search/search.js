@@ -9,7 +9,7 @@ import { ErrorKind } from '@mnd-market/api-client';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useApiClient } from '../api/storefront-api.js';
-import { SEARCH_MAX_LENGTH } from '../listings/listings.js';
+import { SEARCH_MAX_LENGTH, useCategories } from '../listings/listings.js';
 import { createQueryKeys } from '../query/query-keys.js';
 import { fetchStallByStore, stallByStoreKey } from '../stalls/stalls.js';
 
@@ -37,20 +37,29 @@ export function cleanSearchText(value) {
 /** A search text the backend accepts (2 to 100 characters after trimming). */
 export const isSearchable = (q) => q.length >= SEARCH_MIN_LENGTH && q.length <= SEARCH_MAX_LENGTH;
 
-/** `{ q, page }` from the URL: `page` is 1-based, at least 1 and at most 50 (an edited URL is repaired, never sent as is). */
+/** The backend refuses a `categoryId` over 255 characters (backend ADR-094). */
+export const SEARCH_CATEGORY_MAX_LENGTH = 255;
+
+/** `{ q, page, categoryId }` from the URL: `page` is 1-based, at least 1 and at most 50; `categoryId` is a trimmed id or null (an edited URL is repaired, never sent as is). */
 export function readSearchParams(searchParams) {
   const raw = Number(searchParams.get('page'));
   const page = Number.isInteger(raw) && raw >= 1 ? Math.min(raw, MAX_PAGES) : 1;
-  return { q: cleanSearchText(searchParams.get('q') ?? ''), page };
+  const categoryId = text(searchParams.get('categoryId')).slice(0, SEARCH_CATEGORY_MAX_LENGTH) || null;
+  return { q: cleanSearchText(searchParams.get('q') ?? ''), page, categoryId };
 }
 
-/** A copy of `searchParams` with `q` and/or `page` applied; an empty `q` and page 1 are left out. */
+/** A copy of `searchParams` with `q`, `categoryId` and/or `page` applied; an empty `q` or `categoryId` and page 1 are left out. */
 export function writeSearchParams(searchParams, changes) {
   const next = new URLSearchParams(searchParams);
   if ('q' in changes) {
     const q = cleanSearchText(changes.q);
     if (q) next.set('q', q);
     else next.delete('q');
+  }
+  if ('categoryId' in changes) {
+    const id = text(changes.categoryId).slice(0, SEARCH_CATEGORY_MAX_LENGTH);
+    if (id) next.set('categoryId', id);
+    else next.delete('categoryId');
   }
   if ('page' in changes) {
     if (changes.page > 1) next.set('page', String(changes.page));
@@ -75,8 +84,8 @@ export function toSearchHit(raw) {
 }
 
 /** One page: `{ items, total, pages }`; `page` is 1-based. */
-export async function fetchSearch(apiClient, { channelId, q, page = 1 }, { signal } = {}) {
-  const { data, meta } = await apiClient.get('/search', { query: { q, channelId, page: page - 1, limit: SEARCH_PAGE_SIZE }, signal });
+export async function fetchSearch(apiClient, { channelId, q, page = 1, categoryId = null }, { signal } = {}) {
+  const { data, meta } = await apiClient.get('/search', { query: { q, channelId, categoryId: categoryId ?? undefined, page: page - 1, limit: SEARCH_PAGE_SIZE }, signal });
   const items = (Array.isArray(data) ? data : []).map(toSearchHit).filter(Boolean);
   const total = Number.isFinite(meta?.total) && meta.total >= 0 ? meta.total : items.length;
   return { items, total, pages: Math.max(1, Math.ceil(Math.min(total, SEARCH_MAX_RESULTS) / SEARCH_PAGE_SIZE)) };
@@ -111,15 +120,18 @@ function useHitStalls(items) {
  */
 export function useStoreSearch({ cluster, searchParams, setSearchParams, searchDelayMs = 400 }) {
   const apiClient = useApiClient();
-  const { q, page } = readSearchParams(searchParams);
+  const { q, page, categoryId } = readSearchParams(searchParams);
   const channelId = cluster?.salesChannelId ?? null;
   const enabled = Boolean(channelId) && isSearchable(q);
   const query = useQuery({
-    queryKey: searchKeys.list({ channelId, q, page }),
-    queryFn: ({ signal }) => fetchSearch(apiClient, { channelId, q, page }, { signal }),
+    queryKey: searchKeys.list({ channelId, q, page, categoryId }),
+    queryFn: ({ signal }) => fetchSearch(apiClient, { channelId, q, page, categoryId }, { signal }),
     enabled,
     staleTime: STALE_MS,
   });
+
+  // The category filter (ADR-034 D4, backend ADR-094): the same category list as the home chips; the choice lives in the URL.
+  const categories = useCategories(channelId);
 
   // The box follows the URL when it changes elsewhere (clear, back); a typing pause or Enter commits it.
   const [draft, setDraft] = useState({ text: q, base: q });
@@ -147,6 +159,11 @@ export function useStoreSearch({ cluster, searchParams, setSearchParams, searchD
   else status = items.length === 0 ? 'empty' : 'ready';
 
   return {
+    filters: {
+      categories: { items: categories.data ?? [], isLoading: categories.isLoading, selectedId: categoryId, onSelect: (id) => setSearchParams((prev) => writeSearchParams(prev, { categoryId: id ?? '', page: 1 }), { replace: true }) },
+      active: Boolean(categoryId),
+      onClear: () => setSearchParams((prev) => writeSearchParams(prev, { categoryId: '', page: 1 }), { replace: true }),
+    },
     box: {
       value,
       onChange: (next) => setDraft({ text: next, base: q }),
@@ -160,6 +177,8 @@ export function useStoreSearch({ cluster, searchParams, setSearchParams, searchD
       status,
       q,
       page,
+      filtered: Boolean(categoryId),
+      onClearFilters: () => setSearchParams((prev) => writeSearchParams(prev, { categoryId: '', page: 1 }), { replace: true }),
       pages: query.data?.pages ?? 1,
       total: query.data?.total ?? 0,
       items,

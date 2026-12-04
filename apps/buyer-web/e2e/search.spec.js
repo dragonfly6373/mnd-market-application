@@ -85,3 +85,33 @@ test('with the backend switch off the page says search is unavailable and links 
   expect(await axeViolations(page)).toEqual([]);
   expect(searches(testInfo)).toHaveLength(1);
 });
+
+// E12-T04 slice 1 (backend ADR-094): the category chips filter the results through `categoryId`, kept in the URL.
+test('the category chips put categoryId in the URL, send it, reset the page and survive a reload; "Tất cả" removes it', async ({ page }, testInfo) => {
+  await serveMockApi(page, testInfo.api, { now: () => LUNCH });
+  await page.goto('/search?q=c%C6%A1m&page=1');
+  await expect.poll(async () => (await titles(page)).length).toBeGreaterThan(0);
+  const all = await titles(page);
+  await page.getByRole('button', { name: 'Cơm', exact: true }).click();
+  await expect(page).toHaveURL(/\/search\?q=c%C6%A1m&categoryId=cat_mock_rice$/);
+  await expect.poll(() => searches(testInfo).at(-1)?.get('categoryId')).toBe('cat_mock_rice');
+  await expect(page.getByRole('button', { name: 'Cơm', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  expect((await titles(page)).length).toBeLessThanOrEqual(all.length);
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Cơm', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Tất cả', exact: true }).click();
+  await expect(page).toHaveURL(/\/search\?q=c%C6%A1m$/);
+});
+
+test('before the category index is built, a filtered search is an empty page explained neutrally, and "Xóa bộ lọc" brings the results back', async ({ page }, testInfo) => {
+  await serveMockApi(page, testInfo.api, { now: () => LUNCH, searchCategoryIndex: false });
+  await page.goto('/search?q=c%C6%A1m&categoryId=cat_mock_rice');
+  await expect(page.getByText('Chưa có kết quả cho “cơm” trong danh mục này')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Xóa bộ lọc', exact: true }).click();
+  await expect(page).toHaveURL(/\/search\?q=c%C6%A1m$/);
+  await expect.poll(async () => (await titles(page)).length).toBeGreaterThan(0);
+});

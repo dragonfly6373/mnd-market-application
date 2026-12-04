@@ -25,7 +25,7 @@ const params = (query) => new URLSearchParams(query);
 
 describe('URL helpers', () => {
   it('reads q trimmed and cut at 100, and page 1-based within 1..50', () => {
-    expect(readSearchParams(params('q=%20com%20ga%20&page=3'))).toEqual({ q: 'com ga', page: 3 });
+    expect(readSearchParams(params('q=%20com%20ga%20&page=3'))).toEqual({ q: 'com ga', page: 3, categoryId: null });
     expect(readSearchParams(params(`q=${'a'.repeat(120)}`)).q).toHaveLength(100);
     for (const bad of ['page=0', 'page=-2', 'page=abc', 'page=1.5', '']) expect(readSearchParams(params(bad)).page).toBe(1);
     expect(readSearchParams(params('page=999')).page).toBe(50);
@@ -77,6 +77,50 @@ describe('fetchSearch against the mock', () => {
   it('is 404 while the backend switch is off, and 400 for a text the backend refuses', async () => {
     expect(searchProblem(await refusal(fetchSearch(client({ search: false }), { channelId: 'sc_mock_ehome3', q: 'com' })))).toBe('unavailable');
     expect(searchProblem(await refusal(fetchSearch(client(), { channelId: 'sc_mock_ehome3', q: 'c' })))).toBe('invalid');
+  });
+});
+
+describe('category filter (E12-T04, backend ADR-094)', () => {
+  it('reads and writes categoryId in the URL: trimmed, cut at 255, removed when empty; page 1 is left out', () => {
+    expect(readSearchParams(params('q=com&categoryId=%20cat_a%20')).categoryId).toBe('cat_a');
+    expect(readSearchParams(params('q=com')).categoryId).toBeNull();
+    expect(readSearchParams(params(`q=com&categoryId=${'x'.repeat(300)}`)).categoryId).toHaveLength(255);
+    expect(writeSearchParams(params('q=com&page=3'), { categoryId: 'cat_a', page: 1 }).toString()).toBe('q=com&categoryId=cat_a');
+    expect(writeSearchParams(params('q=com&categoryId=cat_a'), { categoryId: '' }).toString()).toBe('q=com');
+  });
+  it('sends categoryId only when set, and the mock filters by it', async () => {
+    const all = await fetchSearch(client(), { channelId: 'sc_mock_ehome3', q: 'cơm' });
+    expect(calls.at(-1)).not.toContain('categoryId');
+    const one = await fetchSearch(client(), { channelId: 'sc_mock_ehome3', q: 'cơm', categoryId: 'cat_mock_rice' });
+    expect(calls.at(-1)).toContain('categoryId=cat_mock_rice');
+    expect(one.items.length).toBeGreaterThan(0);
+    expect(one.items.length).toBeLessThanOrEqual(all.items.length);
+    expect((await fetchSearch(client(), { channelId: 'sc_mock_ehome3', q: 'cơm', categoryId: 'cat_mock_unknown' })).items).toEqual([]);
+  });
+  it('is an empty page, not an error, before the category index is built', async () => {
+    const page = await fetchSearch(client({ searchCategoryIndex: false }), { channelId: 'sc_mock_ehome3', q: 'cơm', categoryId: 'cat_mock_rice' });
+    expect(page).toEqual({ items: [], total: 0, pages: 1 });
+  });
+  it('refuses a categoryId over 255 characters as invalid', async () => {
+    expect(searchProblem(await refusal(fetchSearch(client(), { channelId: 'sc_mock_ehome3', q: 'com', categoryId: 'x'.repeat(256) })))).toBe('invalid');
+  });
+  it('useStoreSearch: the chips come from the categories, a pick sets the URL and resets the page, empty+filtered is marked', async () => {
+    let current = params('q=cơm&page=2');
+    const setSearchParams = (update) => {
+      current = update(current);
+    };
+    const { result } = renderHook(() => useStoreSearch({ cluster: CLUSTER, searchParams: current, setSearchParams, searchDelayMs: 20 }), { wrapper: wrapperFor(client()) });
+    await waitFor(() => expect(result.current.filters.categories.items.length).toBeGreaterThan(0));
+    expect(result.current.filters.active).toBe(false);
+    act(() => result.current.filters.categories.onSelect('cat_mock_rice'));
+    expect(current.toString()).toBe('q=c%C6%A1m&categoryId=cat_mock_rice');
+    act(() => result.current.filters.onClear());
+    expect(current.toString()).toBe('q=c%C6%A1m');
+
+    const empty = renderHook(() => useStoreSearch({ cluster: CLUSTER, searchParams: params('q=cơm&categoryId=cat_mock_unknown'), setSearchParams, searchDelayMs: 20 }), { wrapper: wrapperFor(client()) });
+    await waitFor(() => expect(empty.result.current.results.status).toBe('empty'));
+    expect(empty.result.current.results.filtered).toBe(true);
+    expect(empty.result.current.filters.active).toBe(true);
   });
 });
 

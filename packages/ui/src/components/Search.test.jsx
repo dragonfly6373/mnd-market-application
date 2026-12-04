@@ -3,12 +3,45 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { axeViolations } from '../testing/a11y.js';
-import { HeaderSearch, SearchResults } from './Search.jsx';
+import { HeaderSearch, SearchFilters, SearchResults } from './Search.jsx';
 
 // E10-T02 (ADR-030): the search entry and the results states, as shared-logic's useStoreSearch() returns them.
 const HIT = { id: 'p1', title: 'Chè thái', subtitle: 'Chè Cô Tư', imageUrl: null, storeId: 'st_1', stall: { id: 'stl_1', name: 'Chè Cô Tư' }, stallPending: false };
 const base = { status: 'ready', q: 'che', page: 1, pages: 1, total: 1, items: [HIT], error: null, onRetry: vi.fn(), onPage: vi.fn() };
 const show = (over) => render(<SearchResults results={{ ...base, ...over }} renderStallLink={(hit) => <a href={`/stalls/${hit.stall.id}`}>Xem gian hàng</a>} homeLink={<a href="/">Về trang chủ</a>} />);
+
+describe('category filter (E12-T04)', () => {
+  const categories = { items: [{ id: 'cat_a', name: 'Cơm' }, { id: 'cat_b', name: 'Cà phê' }], isLoading: false, selectedId: 'cat_a', onSelect: vi.fn() };
+  it('shows the chips with the choice pressed and reports a pick or "Tất cả" (null)', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<SearchFilters filters={{ categories }} />);
+    expect(screen.getByRole('button', { name: 'Cơm' }).getAttribute('aria-pressed')).toBe('true');
+    await user.click(screen.getByRole('button', { name: 'Cà phê' }));
+    expect(categories.onSelect).toHaveBeenLastCalledWith('cat_b');
+    await user.click(screen.getByRole('button', { name: 'Tất cả' }));
+    expect(categories.onSelect).toHaveBeenLastCalledWith(null);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+  it('has no row without categories', () => {
+    const { container } = render(<SearchFilters filters={{ categories: { ...categories, items: [] } }} />);
+    expect(container.textContent).toBe('');
+  });
+  it('explains an empty filtered result neutrally and clears the filter', async () => {
+    const user = userEvent.setup();
+    const onClearFilters = vi.fn();
+    const { container } = show({ status: 'empty', items: [], total: 0, filtered: true, onClearFilters });
+    expect(screen.getByText('Chưa có kết quả cho “che” trong danh mục này')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }));
+    expect(onClearFilters).toHaveBeenCalledOnce();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+  it('keeps the plain empty words without a filter', () => {
+    show({ status: 'empty', items: [], total: 0, filtered: false });
+    expect(screen.getByText('Không tìm thấy kết quả cho “che”')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Xóa bộ lọc' })).toBeNull();
+  });
+});
 
 describe('HeaderSearch', () => {
   it('only reports the trimmed text on Enter, and ignores an empty one', async () => {

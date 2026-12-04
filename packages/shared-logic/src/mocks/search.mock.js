@@ -1,7 +1,7 @@
-// Mock of `GET /search?q=&channelId=&page=&limit=` (backend ADR-087 D5, built in `CatalogSearchController`; store-api `cd0bc301`), for
+// Mock of `GET /search?q=&channelId=&categoryId=&page=&limit=` (backend ADR-087 D5, built in `CatalogSearchController`; store-api `cd0bc301`), for
 // development and tests. It follows the built contract: `q` 2 to 100 characters, `channelId` required, `limit` 1–50, a negative page or
 // a page starting past the first 1000 results is `400`; a hit is a catalog product `{ productId, title, handle, subtitle, thumbnail,
-// ownerStoreId, score }` (no price, no stall name). Matching is accent-insensitive and substring-based like the backend (the mock has no
+// ownerStoreId, categoryIds, score }` (no price, no stall name). `categoryId` (backend ADR-094; category and, in the backend, its descendants; the mock's tree is flat) filters the matches; `categoryIndex: false` models the time before index `catalog_products/v2` is built: a `categoryId` gives an empty page and `categoryIds` is `[]`. Matching is accent-insensitive and substring-based like the backend (the mock has no
 // typo tolerance). `enabled: false` models the backend switch `store.search.enabled` (off by default): the route is `404`. Only the
 // products of the stalls in the channel's cluster are found. Fictional data.
 import { MOCK_PRODUCTS, MOCK_STALLS, fold } from './listings.mock.js';
@@ -18,7 +18,7 @@ const withKey = (handler) => (request) =>
 /**
  * @param {{ enabled?: boolean, clusters?: readonly object[], stalls?: readonly object[] }} [options]
  */
-export function searchRoutes({ enabled = true, clusters = [], stalls = MOCK_STALLS } = {}) {
+export function searchRoutes({ enabled = true, clusters = [], stalls = MOCK_STALLS, categoryIndex = true } = {}) {
   return {
     'GET /search': withKey(({ query }) => {
       if (!enabled) return failure(404, 'NOT_FOUND', 'Search is not available');
@@ -30,9 +30,11 @@ export function searchRoutes({ enabled = true, clusters = [], stalls = MOCK_STAL
       if (!Number.isInteger(page) || !Number.isInteger(limit) || page < 0 || limit < 1 || limit > 50 || page * limit > 1000) return failure(400, 'VALIDATION', 'Invalid page or limit');
       const clusterIds = new Set(clusters.filter((c) => c.salesChannelId === channelId).map((c) => c.id));
       if (clusters.length && clusterIds.size === 0) return failure(400, 'VALIDATION', 'Sales channel is not available');
+      const categoryId = (query.get('categoryId') ?? '').trim();
+      if (categoryId.length > 255) return { status: 400, body: { data: null, meta: null, errors: [{ code: 'VALIDATION_ERROR', message: 'Invalid filter', reason: 'invalidFilter' }] } };
       const needle = fold(q);
       const stallOf = new Map(stalls.filter((s) => !clusterIds.size || clusterIds.has(s.clusterId)).map((s) => [s.id, s]));
-      const matching = [...MOCK_PRODUCTS, ...BULK].filter((p) => stallOf.has(p.stallId) && fold(p.title).includes(needle));
+      const matching = [...MOCK_PRODUCTS, ...BULK].filter((p) => stallOf.has(p.stallId) && fold(p.title).includes(needle) && (!categoryId || (categoryIndex && p.categoryId === categoryId)));
       const items = matching.slice(page * limit, page * limit + limit).map((p) => ({
         productId: p.productId,
         title: p.title,
@@ -40,6 +42,7 @@ export function searchRoutes({ enabled = true, clusters = [], stalls = MOCK_STAL
         subtitle: stallOf.get(p.stallId).name,
         thumbnail: null,
         ownerStoreId: stallOf.get(p.stallId).storeId,
+        categoryIds: categoryIndex && p.categoryId ? [p.categoryId] : [],
         score: 1,
       }));
       return { body: envelope(items, { total: matching.length, page, limit }) };

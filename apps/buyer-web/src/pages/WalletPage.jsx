@@ -1,5 +1,5 @@
 // The wallet screen (Storefront SAD §4 J12; ADR-034 D2): the spendable balance and what is held. Top-up is not offered. Needs the buyer's session.
-import { SessionStatus, useSessionStore, useWalletBalance } from '@mnd-market/shared-logic';
+import { SessionStatus, useNow, useSessionStore, useWalletBalance } from '@mnd-market/shared-logic';
 import { WalletBalance } from '@mnd-market/ui';
 import { Link } from 'react-router';
 import { usePageTitle } from '../app/use-page-title.js';
@@ -23,5 +23,7 @@ export function WalletPage() {
 
 function Wallet() {
   const wallet = useWalletBalance();
-  return <WalletBalance wallet={wallet.data} isLoading={wallet.isPending} error={wallet.error} onRetry={() => wallet.refetch()} onHoldEnded={() => wallet.refetch()} />;
+  // ADR-035 D5: the clock ticks each second only while the store's `heldUntil` is ahead.
+  const now = useNow(wallet.data?.heldUntil ?? null, 1000);
+  return <WalletBalance wallet={wallet.data} isLoading={wallet.isPending} error={wallet.error} onRetry={() => wallet.refetch()} now={now} onHoldEnded={() => wallet.refetch()} />;
 }

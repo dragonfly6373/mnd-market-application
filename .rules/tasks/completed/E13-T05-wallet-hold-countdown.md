@@ -36,3 +36,4 @@ Where the wallet shows the held amount, "Số tiền đang giữ sẽ được t
 - **Changes:** `toWallet` reads `heldUntil`; `formatMarketClock`; `WalletBalance` shows "Giữ đến HH:mm, còn mm:ss" (`HoldCountdown`, 1 s tick, one re-read when it passes via `onHoldEnded`); both `WalletPage`; wallet mock returns `heldUntil` (15 minutes after the credit PUT).
 - **Blockers/Decisions:** none. Nothing is shown when `heldUntil` is null.
 - **Next:** host e2e.
+- **Correction (same session):** the first commit failed `yarn check:deps` (the UI package may not import `useNow`); the pages now call `useNow` and pass `now` to `WalletBalance`. After the fix: lint clean, check:deps OK, build OK, `WalletBalance`, `Account` (both apps) vitest 12 passed.

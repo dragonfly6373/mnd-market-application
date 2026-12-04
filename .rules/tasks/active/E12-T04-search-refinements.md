@@ -40,3 +40,7 @@ Slice 1 (done): a category filter on `/search` in both apps over `categoryId`, k
 - **Changes:** `packages/shared-logic/src/search/search.js`, `mocks/search.mock.js`, `mocks/index.js` (option `searchCategoryIndex`), `packages/ui/src/components/Search.jsx` (`SearchFilters`, filtered empty state), both `SearchPage.jsx`, both `e2e/checks.js` and `search.spec.js`.
 - **Blockers/Decisions:** slice 2 waits for the store run 48 ANSWER; the fulfillment filter is closed (user decision Q4 B). ASSUMPTIONs (need user confirmation): (1) the filter reuses the home category chips (all categories of the channel, label "Danh mục món"), not a separate control; (2) `categoryIds` on a hit is not read yet (nothing uses it); (3) the empty state under a category is worded neutrally for both "no match" and "index not built yet", since the client cannot tell them apart.
 - **Next:** the store run 48 ANSWER, then slice 2; host e2e of slice 1.
+
+### 2026-12-04 (Session 3, run 36): host evidence for slice 1
+- **Verified (orchestrator, host):** scoped gate at `2015bc4` (merged, `main` = `sandbox/main`): lint, vitest 905/905, build, buyer-web e2e 12/12, buyer-zalo-app e2e 5/5 (log `logs/host-gate-market-scoped-2015bc4.log` on the host). Slice 1 host e2e is therefore no longer PENDING.
+- **Next:** slice 2 per `STORE-ANSWER-2026-12-04-search-refinements-2.md`.

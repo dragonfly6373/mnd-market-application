@@ -19,3 +19,4 @@
 ## Notes
 - 2026-12-04 (run 36): T04 slice 2 built on the store answer (backend ADR-095); full suite 112 files, 1146 tests passed; epic complete.
 - 2026-12-04: created by autopilot run 34 from the user decision (input kept until the epic closes, RULES §12).
+- 2026-12-04 (run 37): host FULL gate at `71c4843` passed (lint, vitest 1146/1146, build, buyer-web 154/154, buyer-zalo-app 66/66; `logs/host-gate-market-full-71c4843.log`, exit=0). E12-T04 slice 2 host e2e no longer pending.

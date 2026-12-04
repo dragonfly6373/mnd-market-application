@@ -68,8 +68,8 @@ test('signed out → sign in → contact phones: add two, the third is refused b
   expect(await axeViolations(page)).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('contact-phones.png'), fullPage: true });
 
-  await emergency.getByRole('button', { name: 'Đặt Bố làm số chính' }).click();
-  await expect(emergency.getByRole('button', { name: 'Đặt Bố làm số chính' })).toHaveCount(0);
+  await emergency.getByRole('button', { name: 'Đặt làm số chính: Bố' }).click();
+  await expect(emergency.getByRole('button', { name: 'Đặt làm số chính: Bố' })).toHaveCount(0);
 
   await emergency.getByRole('button', { name: 'Xác minh Mẹ' }).click();
   const panel = emergency.getByRole('form', { name: 'Xác minh số +84 912 345 678' });

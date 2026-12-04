@@ -47,7 +47,7 @@ test('pending surveys: sign in, the list, skip one, and the account bar', async 
   await expect(list.getByRole('listitem')).toHaveCount(1);
 
   const bar = page.locator('.app-bar');
-  await bar.getByText('Tài khoản').click();
+  await bar.getByText('Tài khoản', { exact: true }).click();
   await bar.getByRole('link', { name: 'Khảo sát' }).click();
   await expect(page).toHaveURL(`${BASE}/surveys`);
 });

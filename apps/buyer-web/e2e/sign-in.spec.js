@@ -66,7 +66,7 @@ test('from a stall: sign in through the issuer, back on the stall, signed in, no
   await page.getByRole('button', { name: 'Tiếp tục với Google' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Cơm Nhà Lan' })).toBeVisible();
   await expect(page).toHaveURL(/\/stalls\/stl_mock_lunch$/);
-  await expect(page.getByText('Tài khoản')).toBeVisible();
+  await expect(page.getByText('Tài khoản', { exact: true })).toBeVisible();
 
   // The provider saw a public client with PKCE (S256) and the callback route; no client secret exists.
   const authorize = testInfo.issuer.requests.find((r) => r.kind === 'authorize').params;

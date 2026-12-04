@@ -96,7 +96,7 @@ test('waitlist: "Báo khi có chỗ" on the full slot, then "Đang chờ chỗ" 
   expect(await axeViolations(page)).toEqual([]);
   await dialog.getByRole('button', { name: 'Đóng' }).click();
   const bar = page.locator('.app-bar');
-  await bar.getByText('Tài khoản').click();
+  await bar.getByText('Tài khoản', { exact: true }).click();
   await bar.getByRole('link', { name: 'Lịch đặt của tôi' }).click();
   const section = page.getByRole('region', { name: 'Đang chờ chỗ' });
   await expect(section).toContainText('Số 1 trong hàng chờ');

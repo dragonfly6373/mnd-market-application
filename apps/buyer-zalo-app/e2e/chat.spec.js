@@ -38,7 +38,7 @@ test('order chat: start, send, the stall reply, and a report', async ({ page }, 
   await page.goto(`${BASE}/sign-in?returnTo=%2F`);
   await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
   const bar = page.locator('.app-bar');
-  await bar.getByText('Tài khoản').click();
+  await bar.getByText('Tài khoản', { exact: true }).click();
   await bar.getByRole('link', { name: 'Đơn hàng của tôi' }).click();
   await page.getByRole('list', { name: 'Đơn hàng' }).locator(`a[href="/zapps/${APP_ID}/orders/order_mock_paid"]`).click();
 
@@ -68,7 +68,7 @@ test('order chat history: the newest page first, older messages on request throu
   await page.goto(`${BASE}/sign-in?returnTo=%2F`);
   await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
   const bar = page.locator('.app-bar');
-  await bar.getByText('Tài khoản').click();
+  await bar.getByText('Tài khoản', { exact: true }).click();
   await bar.getByRole('link', { name: 'Đơn hàng của tôi' }).click();
   await page.getByRole('list', { name: 'Đơn hàng' }).locator(`a[href="/zapps/${APP_ID}/orders/order_mock_paid"]`).click();
 

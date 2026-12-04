@@ -39,7 +39,7 @@ test('signed in with Zalo: my bookings from the account bar, past, the next page
   await page.goto(`${BASE}/sign-in?returnTo=%2F`);
   await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
   const bar = page.locator('.app-bar');
-  await bar.getByText('Tài khoản').click();
+  await bar.getByText('Tài khoản', { exact: true }).click();
   await bar.getByRole('link', { name: 'Lịch đặt của tôi' }).click();
 
   await expect(page).toHaveURL(`${BASE}/bookings`);

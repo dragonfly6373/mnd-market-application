@@ -39,7 +39,7 @@ test('signed in with Zalo: the order list from the account bar, the next page, o
   await page.goto(`${BASE}/sign-in?returnTo=%2F`);
   await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
   const bar = page.locator('.app-bar');
-  await bar.getByText('Tài khoản').click();
+  await bar.getByText('Tài khoản', { exact: true }).click();
   await bar.getByRole('link', { name: 'Đơn hàng của tôi' }).click();
 
   await expect(page).toHaveURL(`${BASE}/orders`);
@@ -60,7 +60,7 @@ test('signed in with Zalo: the order list from the account bar, the next page, o
   expect(await axeViolations(page)).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('order-detail.png'), fullPage: true });
 
-  await bar.getByText('Tài khoản').click();
+  await bar.getByText('Tài khoản', { exact: true }).click();
   await bar.getByRole('button', { name: 'Đăng xuất' }).click();
   await expect(page.getByText('Đăng nhập để xem đơn hàng')).toBeVisible();
   await expect(page.getByText('Giao tận nơi: Block A2, 04.12')).toHaveCount(0);

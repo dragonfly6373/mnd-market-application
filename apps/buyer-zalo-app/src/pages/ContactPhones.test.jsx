@@ -65,8 +65,8 @@ describe('zalo-app contact phones (E12-T03)', () => {
     expect(within(emergency).getByText(/Đã đủ 2 số/)).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
 
-    await user.click(within(emergency).getByRole('button', { name: 'Đặt Bố làm số chính' }));
-    await waitFor(() => expect(within(emergency).queryByRole('button', { name: 'Đặt Bố làm số chính' })).toBeNull());
+    await user.click(within(emergency).getByRole('button', { name: 'Đặt làm số chính: Bố' }));
+    await waitFor(() => expect(within(emergency).queryByRole('button', { name: 'Đặt làm số chính: Bố' })).toBeNull());
     expect(within(emergency).getAllByText('Số chính')).toHaveLength(1);
     // The other type has its own two.
     const notification = await section('Nhận thông báo quan trọng');

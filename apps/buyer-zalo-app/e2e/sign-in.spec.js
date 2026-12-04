@@ -41,7 +41,7 @@ test('signs in from the account bar, then again on the same device without the p
 
   await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
   await expect(page).toHaveURL(`${BASE}/stalls/stl_mock_lunch`);
-  await expect(bar.getByText('Tài khoản')).toBeVisible();
+  await expect(bar.getByText('Tài khoản', { exact: true })).toBeVisible();
   expect(await axeViolations(page)).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('signed-in.png') });
 
@@ -61,9 +61,9 @@ test('signs in from the account bar, then again on the same device without the p
   });
   await bar.getByRole('link', { name: 'Đăng nhập' }).click();
   await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
-  await expect(bar.getByText('Tài khoản')).toBeVisible();
+  await expect(bar.getByText('Tài khoản', { exact: true })).toBeVisible();
 
-  await bar.getByText('Tài khoản').click();
+  await bar.getByText('Tài khoản', { exact: true }).click();
   await bar.getByRole('button', { name: 'Đăng xuất' }).click();
   await expect(bar.getByRole('link', { name: 'Đăng nhập' })).toBeVisible();
   expect(await storedKeys(page)).not.toContain('mnd-market.zalo-device');

@@ -234,7 +234,7 @@ function ContactRow({ contact, busy, onEdit, onPrimary, onDelete, onVerify }) {
           Sửa
         </button>
         {!contact.primary && (
-          <button type="button" className="button button--secondary" onClick={() => onPrimary(contact)} disabled={busy} aria-label={`Đặt ${contact.name} làm số chính`}>
+          <button type="button" className="button button--secondary" onClick={() => onPrimary(contact)} disabled={busy} aria-label={`Đặt làm số chính: ${contact.name}`}>
             Đặt làm số chính
           </button>
         )}

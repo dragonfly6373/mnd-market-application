@@ -35,7 +35,7 @@ test('signed in with Zalo: the inbox from the account bar, next page, read marks
   await page.goto(`${BASE}/sign-in?returnTo=%2F`);
   await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
   const bar = page.locator('.app-bar');
-  await bar.getByText('Tài khoản').click();
+  await bar.getByText('Tài khoản', { exact: true }).click();
   await bar.getByRole('link', { name: /^Hộp thư/ }).click();
 
   await expect(page).toHaveURL(`${BASE}/inbox`);

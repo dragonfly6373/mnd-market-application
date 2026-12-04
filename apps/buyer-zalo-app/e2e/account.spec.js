@@ -34,7 +34,7 @@ test('signed in with Zalo: the account page shows the wallet balance and opens t
   await page.goto(`${BASE}/sign-in?returnTo=%2F`);
   await page.getByRole('button', { name: 'Tiếp tục với Zalo' }).click();
   const bar = page.locator('.app-bar');
-  await bar.getByText('Tài khoản').click();
+  await bar.getByText('Tài khoản', { exact: true }).click();
   await bar.getByRole('link', { name: 'Tài khoản của tôi' }).click();
 
   await expect(page).toHaveURL(`${BASE}/account`);
@@ -71,8 +71,8 @@ test('signed in with Zalo: contact phones: add two, the third is refused by the 
   expect(await axeViolations(page)).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('contact-phones.png'), fullPage: true });
 
-  await emergency.getByRole('button', { name: 'Đặt Bố làm số chính' }).click();
-  await expect(emergency.getByRole('button', { name: 'Đặt Bố làm số chính' })).toHaveCount(0);
+  await emergency.getByRole('button', { name: 'Đặt làm số chính: Bố' }).click();
+  await expect(emergency.getByRole('button', { name: 'Đặt làm số chính: Bố' })).toHaveCount(0);
 
   await emergency.getByRole('button', { name: 'Xác minh Mẹ' }).click();
   const panel = emergency.getByRole('form', { name: 'Xác minh số +84 912 345 678' });

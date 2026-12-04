@@ -108,4 +108,11 @@ describe('CheckoutForm with the wallet covering the whole total (ADR-031 D8)', (
     rerender(<CheckoutForm stall={STALL} paymentMethods={[]} onSubmit={vi.fn()} fullCredit />);
     expect(screen.getByRole('button', { name: 'Đặt hàng bằng số dư ví' }).disabled).toBe(false);
   });
+
+  it('tells the page which payment method the buyer picked', async () => {
+    const onPaymentChange = vi.fn();
+    render(<CheckoutForm stall={STALL} paymentMethods={METHODS} onSubmit={() => {}} onPaymentChange={onPaymentChange} />);
+    await userEvent.setup().click(screen.getByRole('radio', { name: 'Tiền mặt khi nhận hàng' }));
+    expect(onPaymentChange).toHaveBeenCalledWith('cod');
+  });
 });

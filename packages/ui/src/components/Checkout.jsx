@@ -59,6 +59,7 @@ function Choice({ name, value, checked, onChange, label, hint, disabled }) {
  * @param {{ name: string, locationLabel: string, fulfillmentModes: string[] }} props.stall
  * @param {{ mode?: string, block?: string, unit?: string, note?: string, paymentMethod?: string }} [props.initial]
  * @param {string[]} props.paymentMethods offered provider IDs, in order; with none, the form cannot be submitted (ADR-011 D1)
+ * @param {(method: string) => void} [props.onPaymentChange] told when the buyer picks a payment method, so the page can keep it across a cart round trip
  * @param {(values: { mode, block, unit, note, paymentMethod }) => void} props.onSubmit
  * @param {Record<string, string>} [props.fieldErrors] by backend field path
  * @param {boolean} [props.pending]
@@ -66,7 +67,7 @@ function Choice({ name, value, checked, onChange, label, hint, disabled }) {
  * @param {number|null} [props.deliveryFee] the stall's self-delivery fee once the cart has it saved (backend ADR-093); null while unknown
  * @param {boolean} [props.fullCredit] wallet credit covers the whole total: no payment step, the order is placed from the wallet (ADR-031 D8)
  */
-export function CheckoutForm({ stall, initial = {}, paymentMethods, onSubmit, fieldErrors = {}, pending = false, notice, fullCredit = false, deliveryFee = null }) {
+export function CheckoutForm({ stall, initial = {}, paymentMethods, onSubmit, fieldErrors = {}, pending = false, notice, fullCredit = false, deliveryFee = null, onPaymentChange }) {
   const ids = { block: useId(), unit: useId(), note: useId(), errors: useId() };
   const single = stall.fulfillmentModes.length === 1 ? stall.fulfillmentModes[0] : '';
   const [values, setValues] = useState({
@@ -146,7 +147,7 @@ export function CheckoutForm({ stall, initial = {}, paymentMethods, onSubmit, fi
         <legend className="checkout-form__legend">Thanh toán</legend>
         {paymentMethods.length === 0 && <p className="checkout-form__unavailable">Gian hàng chưa nhận thanh toán lúc này. Vui lòng quay lại sau.</p>}
         {paymentMethods.map((method) => (
-          <Choice key={method} name="paymentMethod" value={method} checked={values.paymentMethod === method} onChange={set('paymentMethod')} label={PAYMENT_COPY[method]?.label ?? method} hint={PAYMENT_COPY[method]?.hint} disabled={pending} />
+          <Choice key={method} name="paymentMethod" value={method} checked={values.paymentMethod === method} onChange={(value) => { set('paymentMethod')(value); onPaymentChange?.(value); }} label={PAYMENT_COPY[method]?.label ?? method} hint={PAYMENT_COPY[method]?.hint} disabled={pending} />
         ))}
         <FieldError id={errorId('providerId')} message={fieldErrors.providerId} />
       </fieldset>

@@ -64,6 +64,10 @@ export function CheckoutPage() {
   );
 }
 
+// The payment choice lives only on the client (the backend cart does not hold it), so it is kept per cart for the
+// session: a round trip through the cart must not lose it. Cleared once the order is placed.
+const chosenPayment = new Map();
+
 function Checkout({ cart, entry, stall, payment }) {
   const navigate = useNavigate();
   const { submit, pending, outcome } = useCheckout({ stallId: stall.id, entry });
@@ -86,6 +90,7 @@ function Checkout({ cart, entry, stall, payment }) {
     setClientErrors(fieldErrors);
     if (Object.keys(fieldErrors).length) return;
     const result = await submit({ details: body, providerId: fullCredit ? null : values.paymentMethod, creditTotal: cart.totals.credit, shown: { fee: savedFee ?? 0, total: cart.totals.total } });
+    if (result.ok) chosenPayment.delete(cart.id);
     if (result.ok) navigate(`/orders/${encodeURIComponent(result.orderId)}/payment`, { replace: true });
     else if (result.problem === CheckoutProblem.SIGN_IN_REQUIRED) navigate(signInPath(`/checkout?payment=${encodeURIComponent(values.paymentMethod)}`));
   };
@@ -118,7 +123,8 @@ function Checkout({ cart, entry, stall, payment }) {
         deliveryFee={savedFee}
         stall={stall}
         paymentMethods={paymentMethods}
-        initial={{ mode: saved?.mode, block: saved?.address?.block, unit: saved?.address?.unit, note: saved?.note, paymentMethod: payment }}
+        initial={{ mode: saved?.mode, block: saved?.address?.block, unit: saved?.address?.unit, note: saved?.note, paymentMethod: payment ?? chosenPayment.get(cart.id) }}
+        onPaymentChange={(method) => chosenPayment.set(cart.id, method)}
         onSubmit={onSubmit}
         fieldErrors={fieldErrors}
         pending={pending}

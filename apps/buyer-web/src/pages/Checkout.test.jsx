@@ -295,4 +295,20 @@ describe('buyer-web checkout (ADR-006)', () => {
     const posts = calls.filter((c) => c.method === 'POST' && /\/checkout/.test(c.path)).map((c) => [c.path.replace(/^.*\/carts\/[^/]+/, ''), c.body]);
     expect(posts).toEqual([['/checkout/complete-with-credit', null]]);
   });
+
+  it('no payment chosen: a visible message, no request; the choice survives a round trip through the cart', async () => {
+    const user = userEvent.setup();
+    const mock = createStorefrontMockFetch({ now: () => clock });
+    await addLunchDish(user, mock);
+    renderAt('/cart', { mock });
+    await user.click(await screen.findByRole('link', { name: 'Đặt hàng' }));
+    await user.type(await screen.findByRole('textbox', { name: 'Block hoặc toà nhà' }), 'Block B1');
+    await user.type(screen.getByRole('textbox', { name: 'Số căn hộ' }), '12.03');
+    await user.click(screen.getByRole('button', { name: 'Đặt hàng' }));
+    expect(screen.getByText('Chọn cách thanh toán.')).toBeTruthy();
+    await user.click(screen.getByRole('radio', { name: 'Tiền mặt khi nhận hàng' }));
+    await user.click(screen.getByRole('link', { name: 'Sửa giỏ hàng' }));
+    await user.click(await screen.findByRole('link', { name: 'Đặt hàng' }));
+    expect((await screen.findByRole('radio', { name: 'Tiền mặt khi nhận hàng' })).checked).toBe(true);
+  });
 });

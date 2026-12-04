@@ -1,6 +1,6 @@
 # Market Remaining Work Inventory
 
-**Updated 2026-12-04 (run 34): item 10 ADR-029 reason picker and note, ADR-031 account wallet entry and ADR-030 filters, price and region are UNPARKED by ADR-034 (Epic 12).** **Written:** 2026-12-04 (autopilot run 30), from `.rules/tasks/README.md`, the ADR deferred sections, the SAD, the backlog briefs and the code markers (`PROVISIONAL`, `ASSUMPTION`). It is a list for the user to decide what to unpark. Nothing here was unparked or built. Effort: S under a day, M one to three days, L more than three days.
+**Updated 2026-12-04 (run 36): item 10 search filters, price on a hit built (E12-T04, Epic 12 complete); region not needed in the UI.** **Updated 2026-12-04 (run 34): item 10 ADR-029 reason picker and note, ADR-031 account wallet entry and ADR-030 filters, price and region are UNPARKED by ADR-034 (Epic 12).** **Written:** 2026-12-04 (autopilot run 30), from `.rules/tasks/README.md`, the ADR deferred sections, the SAD, the backlog briefs and the code markers (`PROVISIONAL`, `ASSUMPTION`). It is a list for the user to decide what to unpark. Nothing here was unparked or built. Effort: S under a day, M one to three days, L more than three days.
 
 State at this date: every phase 1 epic is complete except E02-T08 (host only). No task is unblocked for autopilot.
 
@@ -43,4 +43,4 @@ Non-stall carrier logistics, the loyalty points engine and versioned exchanges/c
 
 ## Unparked 2026-12-04 (user decision ~13:10, ADR-034, Epic 12)
 
-Inventory item 10, unparked: ADR-029 reason picker and per-line notes (E12-T01); ADR-031 account-page wallet entry (E12-T02); contact phones (E12-T03, new); ADR-030 result filters, price on a hit and region filter (E12-T04, blocked on R42, sent 2026-12-04). Still deferred in item 10: wallet top-up, history and hold countdown, return in the order list, window countdown, product highlight, suggestions, recent searches, ADR-023 items, SSR.
+Inventory item 10, unparked: ADR-029 reason picker and per-line notes (E12-T01); ADR-031 account-page wallet entry (E12-T02); contact phones (E12-T03, new); ADR-030 result filters, price on a hit and region filter (E12-T04, built 2026-12-04 on backend ADR-094 and ADR-095; region not needed in the UI; Epic 12 complete). Still deferred in item 10: wallet top-up, history and hold countdown, return in the order list, window countdown, product highlight, suggestions, recent searches, ADR-023 items, SSR.

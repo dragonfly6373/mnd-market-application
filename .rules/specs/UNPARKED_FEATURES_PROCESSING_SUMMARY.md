@@ -7,10 +7,10 @@
 - [ADR-034](../adr/034-unparked-buyer-features.md) (APPROVED, autopilot);
 - the [Storefront SAD](02-1_SAD_Storefront.md) (updated per task as each is built);
 - the [implementation plan](../plans/unparked-buyer-features-plan.md);
-- [Epic 12](../tasks/12-unparked-buyer-features.md), E12-T01..T04;
-- backend requests: `MARKET-REQ-2026-12-04-search-refinements` (R42, sent 2026-12-04, no outcome yet; file in `/contracts/backend-requests/`).
+- [Epic 12](../tasks/completed/12-unparked-buyer-features.md), E12-T01..T04;
+- backend requests: `MARKET-REQ-2026-12-04-search-refinements` (R42, answered: backend ADR-094 and ADR-095; file in `/contracts/backend-requests/`).
 
-**Input file status:** kept in `.rules/input/` until the epic closes and the user confirms removal (RULES §12).
+**Input file status:** removed 2026-12-04 (run 36) after Epic 12 closed (autopilot: every gate pre-approved); readable at `git show 18e0bc8:.rules/input/MARKET-DECISION-2026-12-04-unpark-four-buyer-features.md`.
 
 ## Mapping
 

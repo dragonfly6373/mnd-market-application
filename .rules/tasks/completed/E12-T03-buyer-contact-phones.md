@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned and autopilot agent (run 34)
 - **Branch:** sandbox/main
-- **Parent Epic:** [12-unparked-buyer-features.md](../12-unparked-buyer-features.md); master index [README](../README.md)
+- **Parent Epic:** [12-unparked-buyer-features.md](12-unparked-buyer-features.md); master index [README](../README.md)
 - **Specs & ADRs:** [ADR-034](../../adr/034-unparked-buyer-features.md) D3; Storefront SAD §4 J12; ADR-014 (code entry limits)
 - **Backend Contracts:** store E06-T09 (`CustomerContactPhoneController`, `CustomerContactPhoneService`, user decision S7: C2 max 2 per type and one primary, C3 unverified saved and flagged, C4 no step-up); IAM SAD §9.1 (`POST /auth/phone-verification`, `…/completion`, kind `CONTACT`); backend ADR-071 D3 (OTP reasons)
 - **Prerequisites:** E12-T02 (account page)

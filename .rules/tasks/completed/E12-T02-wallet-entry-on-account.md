@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned and autopilot agent (run 34)
 - **Branch:** sandbox/main
-- **Parent Epic:** [12-unparked-buyer-features.md](../12-unparked-buyer-features.md); master index [README](../README.md)
+- **Parent Epic:** [12-unparked-buyer-features.md](12-unparked-buyer-features.md); master index [README](../README.md)
 - **Specs & ADRs:** [ADR-034](../../adr/034-unparked-buyer-features.md) D2 (amends ADR-031 D9); Storefront SAD §4 J12
 - **Backend Contracts:** built `GET /me/wallet` (backend ADR-089 D2), read by `useWalletBalance` (Epic 11)
 - **Prerequisites:** Epic 11 (approved)

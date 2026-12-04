@@ -48,11 +48,11 @@ async function servePhotos(page, log, origin, photosByStall) {
  * documented shape, and the provisional ones, so no backend runs in these checks. Records each request's method, path with query, and
  * X-API-Key in `log`. Also serves the mock's photo host; those requests go to `photoLog`.
  */
-export async function serveMockApi(page, log = [], { clusters, now, paymentMethods, photoLog = [], search, searchCategoryIndex } = {}) {
+export async function serveMockApi(page, log = [], { clusters, now, paymentMethods, photoLog = [], search, searchCategoryIndex, searchRegionLinked } = {}) {
   const { createStorefrontMockFetch, MOCK_PHOTO_ORIGIN, MOCK_STALL_PHOTOS } = await import('@mnd-market/shared-logic/mocks');
   await servePhotos(page, photoLog, MOCK_PHOTO_ORIGIN, MOCK_STALL_PHOTOS);
   // `now` is the mock server's clock; pass the page's fixed time, since the mock runs outside the page.
-  const mockFetch = createStorefrontMockFetch({ clusters, now, paymentMethods, search, searchCategoryIndex });
+  const mockFetch = createStorefrontMockFetch({ clusters, now, paymentMethods, search, searchCategoryIndex, searchRegionLinked });
   await page.route(/\/api\//, async (route) => {
     const request = route.request();
     const url = new URL(request.url());

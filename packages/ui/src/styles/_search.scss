@@ -16,3 +16,24 @@
 .search-pager__page {
   color: var(--color-text-muted);
 }
+
+.search-filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.search-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.search-price__error {
+  flex-basis: 100%;
+}
+
+.search-filters__clear {
+  align-self: flex-start;
+}

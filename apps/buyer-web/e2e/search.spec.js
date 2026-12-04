@@ -115,3 +115,67 @@ test('before the category index is built, a filtered search is an empty page exp
   await expect(page).toHaveURL(/\/search\?q=c%C6%A1m$/);
   await expect.poll(async () => (await titles(page)).length).toBeGreaterThan(0);
 });
+
+const openSearch = (page, query) => page.goto(`/search?q=${query}`);
+
+// E12-T04 slice 2 (backend ADR-095): the price on a hit, and the price range kept in the URL. No region control, and no regionId is sent.
+test('a hit shows its price, and none shows "0 ₫"; no price filter and no regionId is sent without a choice', async ({ page }, testInfo) => {
+  await serveMockApi(page, testInfo.api, { now: () => LUNCH });
+  await openSearch(page, 'c%C6%A1m');
+  await expect.poll(async () => (await titles(page)).length).toBeGreaterThan(0);
+  const cards = page.getByRole('list', { name: 'Kết quả tìm kiếm' }).getByRole('article');
+  await expect(cards.first().getByText(/₫/)).toBeVisible();
+  await expect(page.getByText(/(^|\s)0\s₫/)).toHaveCount(0);
+  expect(searches(testInfo).every((p) => !p.has('minPrice') && !p.has('maxPrice') && !p.has('regionId'))).toBe(true);
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+});
+
+test('the price range goes to the URL as whole VND, resets the page, survives a reload, and "Xóa bộ lọc" clears it', async ({ page }, testInfo) => {
+  await serveMockApi(page, testInfo.api, { now: () => LUNCH });
+  await openSearch(page, 'th%E1%BB%AD%20nghi%E1%BB%87m&page=2');
+  await expect(page.getByText('Trang 2 / 3')).toBeVisible();
+  await page.getByLabel('Giá từ (₫)', { exact: true }).fill('1.000.000');
+  await page.getByLabel('Giá đến (₫)', { exact: true }).fill('2000000');
+  await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+  await expect(page).toHaveURL(/minPrice=1000000&maxPrice=2000000$/);
+  await expect.poll(() => searches(testInfo).at(-1)?.get('minPrice')).toBe('1000000');
+  expect(searches(testInfo).at(-1).get('page')).toBe('0');
+  expect(searches(testInfo).at(-1).has('regionId')).toBe(false);
+  await expect(page.getByText('Chưa có kết quả cho “thử nghiệm” với bộ lọc này')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await page.reload();
+  await expect(page.getByLabel('Giá từ (₫)', { exact: true })).toHaveValue('1000000');
+  await page.getByRole('button', { name: 'Xóa bộ lọc', exact: true }).click();
+  await expect(page).not.toHaveURL(/minPrice|maxPrice/);
+  await expect.poll(async () => (await titles(page)).length).toBe(20);
+});
+
+test('a wrong range is refused in words and nothing is sent', async ({ page }, testInfo) => {
+  await serveMockApi(page, testInfo.api, { now: () => LUNCH });
+  await openSearch(page, 'c%C6%A1m');
+  await expect.poll(async () => (await titles(page)).length).toBeGreaterThan(0);
+  const sent = searches(testInfo).length;
+  await page.getByLabel('Giá từ (₫)', { exact: true }).fill('90000');
+  await page.getByLabel('Giá đến (₫)', { exact: true }).fill('1000');
+  await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('Giá từ phải nhỏ hơn hoặc bằng giá đến.');
+  await page.getByLabel('Giá đến (₫)', { exact: true }).fill('abc');
+  await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('Nhập số tiền là số nguyên, không âm.');
+  expect(await axeViolations(page)).toEqual([]);
+  expect(searches(testInfo)).toHaveLength(sent);
+});
+
+test('a channel without a region link: no price on a hit, and a price filter is a neutral empty page', async ({ page }, testInfo) => {
+  await serveMockApi(page, testInfo.api, { now: () => LUNCH, searchRegionLinked: false });
+  await openSearch(page, 'c%C6%A1m');
+  await expect.poll(async () => (await titles(page)).length).toBeGreaterThan(0);
+  await expect(page.getByRole('list', { name: 'Kết quả tìm kiếm' }).getByText(/₫/)).toHaveCount(0);
+  await page.getByLabel('Giá từ (₫)', { exact: true }).fill('0');
+  await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+  await expect(page.getByText('Chưa có kết quả cho “cơm” với bộ lọc này')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});

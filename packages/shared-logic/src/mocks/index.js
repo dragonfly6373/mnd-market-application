@@ -42,9 +42,9 @@ export { MOCK_PAYEE, createOrderBook, crc16, orderRoutes, vietQrPayload } from '
  * mock server's clock (stall profiles' "operating now" and the cart's stall rule). Each call has its own carts
  * and orders; a completed checkout becomes an order there.
  */
-export function createStorefrontMockFetch({ baseUrl = '/api', clusters = MOCK_CLUSTERS, categories, now, paymentMethods, webPush = true, bookingPolicy, search = true, searchCategoryIndex = true, walletBalance } = {}) {
+export function createStorefrontMockFetch({ baseUrl = '/api', clusters = MOCK_CLUSTERS, categories, now, paymentMethods, webPush = true, bookingPolicy, search = true, searchCategoryIndex = true, searchRegionLinked = true, walletBalance } = {}) {
   const book = createOrderBook();
   const ledger = createReviewLedger();
   const bookingLedger = createBookingLedger({ policy: bookingPolicy ?? undefined });
-  return createMockFetch({ baseUrl, routes: { ...clusterRoutes({ clusters }), ...listingRoutes({ clusters, categories, now }), ...stallRoutes({ now }), ...cartRoutes({ now, orders: book, paymentMethods, walletBalance }), ...orderRoutes({ book }), ...returnRoutes({ book, now }), ...contactPhoneRoutes(), ...searchRoutes({ enabled: search, clusters, categoryIndex: searchCategoryIndex }), ...feedbackRoutes({ book, ledger }), ...surveyRoutes(), ...bookingRoutes({ now, decorate: bookingLedger.decorate }), ...bookingLifecycleRoutes({ ledger: bookingLedger, now, policy: bookingPolicy }), ...authRoutes(), ...notificationRoutes({ enabled: webPush }), ...inboxRoutes(), ...chatRoutes() } });
+  return createMockFetch({ baseUrl, routes: { ...clusterRoutes({ clusters }), ...listingRoutes({ clusters, categories, now }), ...stallRoutes({ now }), ...cartRoutes({ now, orders: book, paymentMethods, walletBalance }), ...orderRoutes({ book }), ...returnRoutes({ book, now }), ...contactPhoneRoutes(), ...searchRoutes({ enabled: search, clusters, categoryIndex: searchCategoryIndex, regionLinked: searchRegionLinked }), ...feedbackRoutes({ book, ledger }), ...surveyRoutes(), ...bookingRoutes({ now, decorate: bookingLedger.decorate }), ...bookingLifecycleRoutes({ ledger: bookingLedger, now, policy: bookingPolicy }), ...authRoutes(), ...notificationRoutes({ enabled: webPush }), ...inboxRoutes(), ...chatRoutes() } });
 }

@@ -112,3 +112,62 @@ describe('SearchResults', () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 });
+
+describe('price on a hit and the price range (E12-T04 slice 2)', () => {
+  it('shows the price of a hit with the money formatter, and nothing when it is null (never 0)', () => {
+    show({ items: [{ ...HIT, price: 35000 }, { ...HIT, id: 'p2', title: 'Chè đậu', price: null }, { ...HIT, id: 'p3', title: 'Chè khoai' }] });
+    expect(screen.getAllByText(/₫/)).toHaveLength(1);
+    expect(screen.getByText(/35\.000/)).toBeTruthy();
+    expect(screen.queryByText(/^0/)).toBeNull();
+  });
+  const price = (over) => ({ min: null, max: null, onApply: vi.fn(), ...over });
+  const filters = (over) => ({ categories: { items: [], isLoading: false, selectedId: null, onSelect: vi.fn() }, active: false, showClear: true, onClear: vi.fn(), ...over });
+  it('applies a valid range as digits, and an empty box as null', async () => {
+    const user = userEvent.setup();
+    const p = price();
+    const { container } = render(<SearchFilters filters={filters({ price: p })} />);
+    await user.type(screen.getByLabelText('Giá từ (₫)'), '10.000');
+    await user.type(screen.getByLabelText('Giá đến (₫)'), '50000');
+    await user.click(screen.getByRole('button', { name: 'Áp dụng' }));
+    expect(p.onApply).toHaveBeenLastCalledWith('10000', '50000');
+    await user.clear(screen.getByLabelText('Giá từ (₫)'));
+    await user.click(screen.getByRole('button', { name: 'Áp dụng' }));
+    expect(p.onApply).toHaveBeenLastCalledWith(null, '50000');
+    expect(await axeViolations(container)).toEqual([]);
+  });
+  it('refuses a wrong range in words and sends nothing', async () => {
+    const user = userEvent.setup();
+    const p = price();
+    render(<SearchFilters filters={filters({ price: p })} />);
+    await user.type(screen.getByLabelText('Giá từ (₫)'), '90000');
+    await user.type(screen.getByLabelText('Giá đến (₫)'), '1000');
+    await user.click(screen.getByRole('button', { name: 'Áp dụng' }));
+    expect(screen.getByRole('alert').textContent).toBe('Giá từ phải nhỏ hơn hoặc bằng giá đến.');
+    await user.clear(screen.getByLabelText('Giá đến (₫)'));
+    await user.type(screen.getByLabelText('Giá đến (₫)'), 'abc');
+    await user.click(screen.getByRole('button', { name: 'Áp dụng' }));
+    expect(screen.getByRole('alert').textContent).toBe('Nhập số tiền là số nguyên, không âm.');
+    expect(p.onApply).not.toHaveBeenCalled();
+  });
+  it('shows "Xóa bộ lọc" only while a filter is active and the result is not empty', async () => {
+    const user = userEvent.setup();
+    const f = filters({ price: price({ min: '1000' }), active: true });
+    const { rerender } = render(<SearchFilters filters={f} />);
+    expect(screen.getByLabelText('Giá từ (₫)').value).toBe('1000');
+    await user.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }));
+    expect(f.onClear).toHaveBeenCalledOnce();
+    rerender(<SearchFilters filters={{ ...f, showClear: false }} />);
+    expect(screen.queryByRole('button', { name: 'Xóa bộ lọc' })).toBeNull();
+    rerender(<SearchFilters filters={{ ...f, active: false }} />);
+    expect(screen.queryByRole('button', { name: 'Xóa bộ lọc' })).toBeNull();
+  });
+  it('words an empty price-filtered result neutrally, with the one clear button', async () => {
+    const user = userEvent.setup();
+    const onClearFilters = vi.fn();
+    show({ status: 'empty', items: [], total: 0, filtered: true, priceFiltered: true, onClearFilters });
+    expect(screen.getByText('Chưa có kết quả cho “che” với bộ lọc này')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }));
+    expect(onClearFilters).toHaveBeenCalledOnce();
+  });
+});

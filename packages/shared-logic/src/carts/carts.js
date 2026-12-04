@@ -45,8 +45,8 @@ const quantity = (value) => (whole(value) > 0 ? whole(value) : null);
  * fulfillment, promotion }`, or null. `items[]` is `{ id, productId, variantId, title, variantTitle, imageUrl, quantity,
  * unitPrice }`; `totals` is `{ subtotal, discount, total, complete, incompleteReasons }` (toTotals). Amounts in another currency are left
  * out (phase 1 is VND). `paymentMethods` lists the known provider IDs checkout accepts, in the backend's order
- * (empty for a completed cart, or when none is offered). PROVISIONAL (backend ADR-058 D5): `fulfillment` is
- * `{ mode, address: { block, unit } | null, note }` or null.
+ * (empty for a completed cart, or when none is offered). `fulfillment` is `{ mode, address: { block, unit } | null, note, fee }` or null; `fee` is the stall's flat self-delivery
+ * fee in whole VND (backend ADR-093, E07-T32), 0 for pickup, a free stall, or a backend that does not send it.
  */
 export function toCart(raw) {
   if (raw === null || typeof raw !== 'object' || !nonEmpty(raw.id)) return null;
@@ -79,6 +79,7 @@ export function toCart(raw) {
           mode,
           address: mode === 'SELF_DELIVERY' && nonEmpty(f.address?.block) && nonEmpty(f.address?.unit) ? { block: text(f.address.block), unit: text(f.address.unit) } : null,
           note: text(f.note),
+          fee: mode === 'SELF_DELIVERY' ? (vnd(f.fee) ?? 0) : 0,
         }
       : null,
     paymentMethods: Array.isArray(raw.paymentMethods) ? raw.paymentMethods.filter((m) => m === 'cod' || m === 'vietqr_direct') : [],
@@ -107,7 +108,7 @@ export function toCartPromotion(raw) {
 
 /**
  * `CartTotalsResponse` (the cart read's `totals`, `POST …/recalculate`, and the `totals` of the promotion-code routes,
- * backend ADR-081 D1) → `{ subtotal, discount, credit, total, complete, incompleteReasons }`. `credit` is the wallet credit (`creditTotal`, ADR-031; 0 when none). `discount` is the merchandise
+ * backend ADR-081 D1) → `{ subtotal, discount, shipping, credit, total, complete, incompleteReasons }`. `shipping` is the self-delivery fee included in `total` (`shippingTotal`, else `shippingSubtotal`; 0 when none, ADR-093). `credit` is the wallet credit (`creditTotal`, ADR-031; 0 when none). `discount` is the merchandise
  * discount (0 when none or unreadable). Amounts in another currency are null (phase 1 is VND).
  */
 export function toTotals(raw, currencyCode = 'VND') {
@@ -116,6 +117,7 @@ export function toTotals(raw, currencyCode = 'VND') {
   return {
     subtotal: isVnd ? vnd(totals.merchandiseSubtotal) : null,
     discount: isVnd ? (vnd(totals.merchandiseDiscount) ?? 0) : 0,
+    shipping: isVnd ? (vnd(totals.shippingTotal) ?? vnd(totals.shippingSubtotal) ?? 0) : 0,
     credit: isVnd ? (vnd(totals.creditTotal) ?? 0) : 0,
     total: isVnd ? vnd(totals.total) : null,
     complete: totals.totalsComplete === true,

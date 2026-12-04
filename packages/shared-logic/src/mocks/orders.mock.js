@@ -85,7 +85,7 @@ function pastOrder(i) {
 export function createOrderBook({ history = 22 } = {}) {
   const orders = new Map();
   let displaySequence = 1040;
-  const record = ({ id, storeId, providerId, total, creditTotal = 0, fulfillmentMode, paymentState = 'pending_collection', buyerStatus = 'awaiting_payment_confirmation', displayId, lines = [], address = null, note = null }) => {
+  const record = ({ id, storeId, providerId, total, creditTotal = 0, shippingTotal = 0, fulfillmentMode, paymentState = 'pending_collection', buyerStatus = 'awaiting_payment_confirmation', displayId, lines = [], address = null, note = null }) => {
     displaySequence += 1;
     const order = {
       id,
@@ -94,6 +94,7 @@ export function createOrderBook({ history = 22 } = {}) {
       providerId,
       total,
       creditTotal,
+      shippingTotal,
       fulfillmentMode,
       paymentState,
       buyerStatus,
@@ -148,7 +149,7 @@ const listItem = (o) => ({ ...header(o), total: o.total, itemCount: o.lines.leng
 /** `BuyerOrderDetail`; the address's name and phone are fictional and must never be read by the storefront. */
 const detail = (o) => ({
   ...header(o),
-  totals: { currencyCode: 'VND', total: o.total, merchandiseSubtotal: o.total, merchandiseDiscount: 0, merchandiseTax: 0, shippingSubtotal: 0, shippingDiscount: 0, shippingTax: 0, creditTotal: o.creditTotal },
+  totals: { currencyCode: 'VND', total: o.total, merchandiseSubtotal: o.total, merchandiseDiscount: 0, merchandiseTax: 0, shippingSubtotal: o.shippingTotal ?? 0, shippingDiscount: 0, shippingTax: 0, shippingTotal: o.shippingTotal ?? 0, creditTotal: o.creditTotal },
   items: o.lines.map(toLine(o.id)),
   ...footer(o),
   fulfillment: { ...footer(o).fulfillment, note: o.note ?? null },

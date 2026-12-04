@@ -1,5 +1,5 @@
 import { ApiRequestError, ErrorKind } from '@mnd-market/shared-logic';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { axeViolations } from '../testing/a11y.js';
@@ -108,6 +108,29 @@ describe('CartView (ADR-005 D3, D7)', () => {
 });
 
 // E05-T03 (ADR-017 D5; backend E07-T25 built): a booking line shows its slot and hold, and "Chọn lại giờ".
+describe('CartView delivery fee (ADR-032 D1)', () => {
+  const withFulfillment = (fulfillment, totals) => ({ ...CART, fulfillment, totals: { ...CART.totals, ...totals } });
+  const fee = (cart) => {
+    render(<CartView cart={cart} onQuantity={() => {}} onRemove={() => {}} />);
+    return screen.queryByText('Phí giao hàng')?.nextSibling?.textContent ?? null;
+  };
+
+  it('shows the fee as its own row for delivery, "Miễn phí" at 0, and the server total as is', () => {
+    expect(fee(withFulfillment({ mode: 'SELF_DELIVERY', address: null, note: '', fee: 10000 }, { shipping: 10000, total: 155000 }))).toBe('10.000\u00a0₫');
+    expect(screen.getByText('Tổng cộng').nextSibling.textContent).toBe('155.000\u00a0₫');
+  });
+
+  it('says "Miễn phí" for a free stall', () => {
+    expect(fee(withFulfillment({ mode: 'SELF_DELIVERY', address: null, note: '', fee: 0 }, {}))).toBe('Miễn phí');
+  });
+
+  it('shows no fee row for pickup or before the buyer chooses', () => {
+    expect(fee(withFulfillment({ mode: 'PICKUP', address: null, note: '', fee: 0 }, {}))).toBeNull();
+    cleanup();
+    expect(fee(withFulfillment(null, {}))).toBeNull();
+  });
+});
+
 describe('CartView with a booking line (ADR-017 D5)', () => {
   const slot = { slotId: 's1', resourceId: 'r1', startsAt: '2026-11-25T10:00:00Z', endsAt: '2026-11-25T11:00:00Z', holdExpiresAt: '2026-11-23T05:45:00Z' };
   const BOOKING_CART = { ...CART, items: [{ id: 'b1', variantId: 'vb', productId: 'pb', title: 'Sân cầu lông', variantTitle: '1 giờ', imageUrl: null, quantity: 2, unitPrice: 150000, booking: slot }], totals: { subtotal: 300000, total: 300000, complete: true, incompleteReasons: [] } };

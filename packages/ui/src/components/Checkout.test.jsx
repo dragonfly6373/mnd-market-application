@@ -68,6 +68,28 @@ describe('CheckoutForm (ADR-006 D1, D3, D8; ADR-011)', () => {
   });
 });
 
+describe('CheckoutForm delivery fee (ADR-032 D1)', () => {
+  const hint = () => screen.getByRole('radio', { name: 'Giao tận nơi' }).closest('.choice').textContent;
+
+  it('shows the fee next to "Giao tận nơi" only once delivery is chosen and the fee is known', async () => {
+    const user = userEvent.setup();
+    render(<CheckoutForm stall={STALL} paymentMethods={METHODS} onSubmit={() => {}} deliveryFee={10000} />);
+    expect(hint()).not.toContain('Phí giao hàng');
+    await user.click(screen.getByRole('radio', { name: 'Giao tận nơi' }));
+    expect(hint()).toContain('Phí giao hàng: 10.000\u00a0₫.');
+  });
+
+  it('says "Miễn phí" at 0 and shows nothing while the fee is unknown', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<CheckoutForm stall={STALL} paymentMethods={METHODS} onSubmit={() => {}} deliveryFee={0} initial={{ mode: 'SELF_DELIVERY' }} />);
+    expect(hint()).toContain('Phí giao hàng: Miễn phí.');
+    rerender(<CheckoutForm stall={STALL} paymentMethods={METHODS} onSubmit={() => {}} deliveryFee={null} initial={{ mode: 'SELF_DELIVERY' }} />);
+    expect(hint()).not.toContain('Phí giao hàng');
+    await user.click(screen.getByRole('radio', { name: 'Tự đến lấy' }));
+    expect(hint()).not.toContain('Phí giao hàng');
+  });
+});
+
 describe('CheckoutForm with the wallet covering the whole total (ADR-031 D8)', () => {
   it('hides the payment step, says why, and submits from the wallet without a method', async () => {
     const onSubmit = vi.fn();

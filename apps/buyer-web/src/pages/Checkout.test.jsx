@@ -82,6 +82,33 @@ describe('buyer-web checkout (ADR-006)', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(target));
   });
 
+
+  it('a stall with a delivery fee: the first placement stops on the unseen fee, then the order is placed with the server total (ADR-032)', async () => {
+    const user = userEvent.setup();
+    const DESSERT = new Date('2026-11-23T16:00:00+07:00');
+    clock = DESSERT;
+    vi.setSystemTime(DESSERT);
+    const mock = createStorefrontMockFetch({ now: () => DESSERT });
+    signedIn();
+    const { router, calls } = renderAt('/stalls/stl_mock_dessert', { mock });
+    await user.click(await screen.findByRole('button', { name: 'Thêm Chè thái vào giỏ' }));
+    await user.click(await screen.findByRole('link', { name: /^Giỏ hàng/ }));
+    await user.click(await screen.findByRole('link', { name: 'Đặt hàng' }));
+    await user.click(await screen.findByRole('radio', { name: 'Giao tận nơi' }));
+    await user.type(screen.getByRole('textbox', { name: 'Block hoặc toà nhà' }), 'A2');
+    await user.type(screen.getByRole('textbox', { name: 'Số căn hộ' }), '04.12');
+    await user.click(screen.getByRole('radio', { name: 'Tiền mặt khi nhận hàng' }));
+    await user.click(screen.getByRole('button', { name: 'Đặt hàng' }));
+    // The fee was not known before: nothing is completed, the cart is re-read and the buyer sees it.
+    expect(await screen.findByText('Giỏ hàng cần cập nhật trước khi đặt hàng.')).toBeTruthy();
+    expect(await screen.findByText(/Phí giao hàng 10\.000/)).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Giao tận nơi' }).closest('.choice').textContent).toContain('Phí giao hàng: 10.000');
+    expect(calls.some((call) => call.path.endsWith('/checkout/complete'))).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Đặt hàng' }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/orders\/.+\/payment$/));
+    expect(calls.filter((call) => call.path.endsWith('/checkout/complete'))).toHaveLength(1);
+  });
+
   it('signed in: from the cart to the order, saving the details, preparing, and completing once', async () => {
     const user = userEvent.setup();
     const mock = createStorefrontMockFetch({ now: () => clock });

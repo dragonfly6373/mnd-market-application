@@ -204,6 +204,16 @@
   white-space: nowrap;
 }
 
+.order-detail__fee {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+
+  dd {
+    margin: 0;
+  }
+}
+
 .order-detail__total {
   display: flex;
   justify-content: space-between;

@@ -1,7 +1,7 @@
 // The checkout form (Storefront SAD §4 J5; ADR-006 D1, D3, D8). Presentational: the app's checkout page owns
 // the cart read and the calls (shared-logic useCheckout) and passes values, errors, and callbacks in. The
 // address and note it holds are the buyer's personal data: kept in this form's state only, never stored.
-import { ADDRESS_MAX_LENGTH, NOTE_MAX_LENGTH, PaymentMethod } from '@mnd-market/shared-logic';
+import { ADDRESS_MAX_LENGTH, NOTE_MAX_LENGTH, PaymentMethod, formatVnd } from '@mnd-market/shared-logic';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from './Icon.jsx';
 
@@ -28,6 +28,10 @@ function FieldError({ id, message }) {
     </p>
   );
 }
+
+const DELIVERY_HINT = 'Gian hàng giao đến căn hộ của bạn trong khu.';
+/** The fee is shown only after the buyer picks delivery and the cart has it (backend ADR-093); 0 reads "Miễn phí". */
+const deliveryHint = (fee) => (fee === null ? DELIVERY_HINT : `${DELIVERY_HINT} Phí giao hàng: ${fee > 0 ? formatVnd(fee) : 'Miễn phí'}.`);
 
 function Choice({ name, value, checked, onChange, label, hint, disabled }) {
   const id = useId();
@@ -59,9 +63,10 @@ function Choice({ name, value, checked, onChange, label, hint, disabled }) {
  * @param {Record<string, string>} [props.fieldErrors] by backend field path
  * @param {boolean} [props.pending]
  * @param {import('react').ReactNode} [props.notice] shown above the submit button
+ * @param {number|null} [props.deliveryFee] the stall's self-delivery fee once the cart has it saved (backend ADR-093); null while unknown
  * @param {boolean} [props.fullCredit] wallet credit covers the whole total: no payment step, the order is placed from the wallet (ADR-031 D8)
  */
-export function CheckoutForm({ stall, initial = {}, paymentMethods, onSubmit, fieldErrors = {}, pending = false, notice, fullCredit = false }) {
+export function CheckoutForm({ stall, initial = {}, paymentMethods, onSubmit, fieldErrors = {}, pending = false, notice, fullCredit = false, deliveryFee = null }) {
   const ids = { block: useId(), unit: useId(), note: useId(), errors: useId() };
   const single = stall.fulfillmentModes.length === 1 ? stall.fulfillmentModes[0] : '';
   const [values, setValues] = useState({
@@ -95,7 +100,7 @@ export function CheckoutForm({ stall, initial = {}, paymentMethods, onSubmit, fi
       <fieldset className="checkout-form__group" aria-describedby={errorId('mode')}>
         <legend className="checkout-form__legend">Cách nhận món</legend>
         {stall.fulfillmentModes.includes('SELF_DELIVERY') && (
-          <Choice name="mode" value="SELF_DELIVERY" checked={values.mode === 'SELF_DELIVERY'} onChange={set('mode')} label="Giao tận nơi" hint="Gian hàng giao đến căn hộ của bạn trong khu." disabled={pending} />
+          <Choice name="mode" value="SELF_DELIVERY" checked={values.mode === 'SELF_DELIVERY'} onChange={set('mode')} label="Giao tận nơi" hint={deliveryHint(values.mode === 'SELF_DELIVERY' ? deliveryFee : null)} disabled={pending} />
         )}
         {stall.fulfillmentModes.includes('PICKUP') && (
           <Choice name="mode" value="PICKUP" checked={values.mode === 'PICKUP'} onChange={set('mode')} label="Tự đến lấy" hint={stall.locationLabel ? `Tại ${stall.locationLabel}` : undefined} disabled={pending} />

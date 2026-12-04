@@ -122,14 +122,24 @@ class ProviderNotOffered extends Error {
   }
 }
 
+/** The amount to pay is not the one the buyer was shown (the stall's delivery fee or a price changed): re-read the cart (ADR-093). */
+class TotalChanged extends Error {
+  constructor() {
+    super('The total differs from the one shown');
+  }
+}
+
 /** The completion route: with a session after prepare, or with the credit alone (no body, backend ADR-089 D3). */
 const completionRoute = (entry, fullCredit) => `${cartPath(entry)}/checkout/${fullCredit ? 'complete-with-credit' : 'complete'}`;
+
+/** The fee of a saved fulfillment (backend ADR-093): only self-delivery has one. */
+const feeOf = (fulfillment) => (fulfillment?.mode === 'SELF_DELIVERY' && Number.isSafeInteger(fulfillment.fee) ? fulfillment.fee : 0);
 
 async function prepare(apiClient, entry, providerId) {
   const { data } = await apiClient.post(`${cartPath(entry)}/checkout`, { providerId }, { headers: headersFor(entry) });
   const sessionId = text(data?.paymentSession?.id);
   if (!sessionId) throw new Error('The checkout snapshot has no payment session');
-  return sessionId;
+  return { sessionId, total: Number.isSafeInteger(data?.totals?.total) ? data.totals.total : null };
 }
 
 /**
@@ -138,14 +148,26 @@ async function prepare(apiClient, entry, providerId) {
  * backend replays into the same order. On success the stall's cart is forgotten (D7).
  * @returns {Promise<{ ok: true, orderId: string } | { ok: false, problem: string, fieldErrors?: object, error?: unknown }>}
  */
-export async function placeOrder(apiClient, { stallId, entry, details, providerId, creditTotal = 0, completionAttempts = 3 }) {
+export async function placeOrder(apiClient, { stallId, entry, details, providerId, creditTotal = 0, shown = null, completionAttempts = 3 }) {
   try {
-    await apiClient.put(`${cartPath(entry)}/fulfillment`, details, { headers: headersFor(entry) });
+    const saved = (await apiClient.put(`${cartPath(entry)}/fulfillment`, details, { headers: headersFor(entry) }))?.data;
+    // `shown` is `{ fee, total }` as the buyer saw them. The fee only becomes known once the mode is saved, so a fee the
+    // buyer has not seen stops here: the cart is re-read and the buyer confirms the new total (backend ADR-093).
+    const fee = feeOf(saved);
+    if (shown && Number.isSafeInteger(shown.fee) && fee !== shown.fee) throw new TotalChanged();
     // A cart the credit covers in full has no provider: skip prepare entirely (backend ADR-089 D3).
     const fullCredit = !providerId && creditTotal > 0;
     let sessionId = null;
+    // With credit applied the totals are net of it and the hold may move, so only a cash total is compared.
+    const checkTotal = (prepared) => {
+      if (shown && Number.isSafeInteger(shown.total) && creditTotal === 0 && prepared.total !== null && prepared.total !== shown.total) throw new TotalChanged();
+    };
     try {
-      if (!fullCredit) sessionId = await prepare(apiClient, entry, providerId);
+      if (!fullCredit) {
+        const prepared = await prepare(apiClient, entry, providerId);
+        sessionId = prepared.sessionId;
+        checkTotal(prepared);
+      }
     } catch (error) {
       if (refused(error, 'incompleteTotals')) {
         // The statement carries no list: the cart read does (backend ADR-069 D5).
@@ -156,7 +178,9 @@ export async function placeOrder(apiClient, { stallId, entry, details, providerI
       await apiClient.post(`${cartPath(entry)}/checkout/reset`, {}, { headers: headersFor(entry) });
       // The reset also removed the credit line: never place the order at the full price without the buyer's say (ADR-031 D6).
       if (creditTotal > 0) throw new WalletLapsed();
-      sessionId = await prepare(apiClient, entry, providerId);
+      const prepared = await prepare(apiClient, entry, providerId);
+      sessionId = prepared.sessionId;
+      checkTotal(prepared);
     }
     let lastError;
     for (let attempt = 0; attempt < completionAttempts; attempt += 1) {
@@ -194,6 +218,7 @@ const PROVIDER_NOT_OFFERED = 'Gian hàng không còn nhận cách thanh toán n�
 
 /** A failure → `{ problem, fieldErrors, error }` for the form (ADR-006 D8). */
 export function toCheckoutProblem(error) {
+  if (error instanceof TotalChanged) return { problem: CheckoutProblem.CART_CHANGED };
   if (error instanceof IncompleteCart) return { problem: error.reasons.includes('fulfillment_missing') ? CheckoutProblem.DETAILS_REQUIRED : CheckoutProblem.CART_CHANGED };
   if (error instanceof WalletLapsed) return { problem: CheckoutProblem.WALLET_UNAVAILABLE };
   if (error instanceof ProviderNotOffered || refused(error, 'providerNotOffered')) return { problem: CheckoutProblem.INVALID, fieldErrors: { providerId: PROVIDER_NOT_OFFERED } };
@@ -228,13 +253,13 @@ export function useCheckout({ stallId, entry }) {
   const [outcome, setOutcome] = useState(null);
 
   const submit = useCallback(
-    async ({ details, providerId, creditTotal = 0 }) => {
+    async ({ details, providerId, creditTotal = 0, shown = null }) => {
       if (running.current) return { ok: false, problem: 'busy' };
       running.current = true;
       setPending(true);
       setOutcome(null);
       try {
-        const result = await placeOrder(apiClient, { stallId, entry, details, providerId, creditTotal });
+        const result = await placeOrder(apiClient, { stallId, entry, details, providerId, creditTotal, shown });
         await queryClient.invalidateQueries({ queryKey: cartKeys.detail(entry.cartId) });
         queryClient.invalidateQueries({ queryKey: walletKeys.all }); // holds and the spend change the available balance
         if (!result.ok) {

@@ -150,6 +150,12 @@ export function CartView({ cart, isLoading, error, onRetry, onQuantity, onRemove
             <dd>{`-${formatVnd(cart.totals.discount)}`}</dd>
           </div>
         )}
+        {cart.fulfillment?.mode === 'SELF_DELIVERY' && (
+          <div className="cart-totals__row">
+            <dt>Phí giao hàng</dt>
+            <dd>{cart.fulfillment.fee > 0 ? formatVnd(cart.fulfillment.fee) : 'Miễn phí'}</dd>
+          </div>
+        )}
         {cart.totals.total !== null && (
           <div className="cart-totals__row cart-totals__row--total">
             <dt>Tổng cộng</dt>

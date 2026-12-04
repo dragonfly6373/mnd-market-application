@@ -78,12 +78,14 @@ function Checkout({ cart, entry, stall, payment }) {
   const paymentMethods = offeredPaymentMethods(cart).filter((method) => !(refusedCash && method === PaymentMethod.COD));
   const fullCredit = isFullyCovered(cart.totals);
   const saved = cart.fulfillment;
+  // The fee the buyer has been shown: known only while delivery is saved on the cart (backend ADR-093).
+  const savedFee = saved?.mode === 'SELF_DELIVERY' ? saved.fee : null;
 
   const onSubmit = async (values) => {
     const { body, fieldErrors } = toCheckoutDetails(values, { modes: stall.fulfillmentModes, paymentMethods, fullCredit });
     setClientErrors(fieldErrors);
     if (Object.keys(fieldErrors).length) return;
-    const result = await submit({ details: body, providerId: fullCredit ? null : values.paymentMethod, creditTotal: cart.totals.credit });
+    const result = await submit({ details: body, providerId: fullCredit ? null : values.paymentMethod, creditTotal: cart.totals.credit, shown: { fee: savedFee ?? 0, total: cart.totals.total } });
     if (result.ok) navigate(`/orders/${encodeURIComponent(result.orderId)}/payment`, { replace: true });
     else if (result.problem === CheckoutProblem.SIGN_IN_REQUIRED) navigate(signInPath(`/checkout?payment=${encodeURIComponent(values.paymentMethod)}`));
   };
@@ -98,6 +100,7 @@ function Checkout({ cart, entry, stall, payment }) {
         <p>
           {cart.lineCount} món
           {cart.totals.discount > 0 && ` · Giảm giá -${formatVnd(cart.totals.discount)}`}
+          {savedFee !== null && ` · Phí giao hàng ${savedFee > 0 ? formatVnd(savedFee) : 'Miễn phí'}`}
           {cart.totals.credit > 0 && ` · Số dư ví -${formatVnd(cart.totals.credit)}`}
           {cart.totals.total !== null && (
             <>
@@ -112,6 +115,7 @@ function Checkout({ cart, entry, stall, payment }) {
       {wallet.available && <WalletCredit credit={wallet.credit} suggested={suggestedCredit(cart.totals, spendable)} balance={balance?.available ?? null} pending={wallet.pending} error={wallet.error} onApply={wallet.apply} onRemove={wallet.remove} />}
       <CheckoutForm
         fullCredit={fullCredit}
+        deliveryFee={savedFee}
         stall={stall}
         paymentMethods={paymentMethods}
         initial={{ mode: saved?.mode, block: saved?.address?.block, unit: saved?.address?.unit, note: saved?.note, paymentMethod: payment }}

@@ -86,6 +86,15 @@ describe('OrderList', () => {
   });
 });
 
+describe('OrderDetail delivery fee (ADR-032 D4)', () => {
+  it('shows "Phí giao hàng" above the total only when it is above 0', () => {
+    const { rerender } = render(<OrderDetail order={{ ...ORDER, shippingTotal: 10000 }} stall={STALL} />);
+    expect(screen.getByText('Phí giao hàng').nextSibling.textContent).toBe(`10.000${NBSP}₫`);
+    rerender(<OrderDetail order={{ ...ORDER, shippingTotal: 0 }} stall={STALL} />);
+    expect(screen.queryByText('Phí giao hàng')).toBeNull();
+  });
+});
+
 describe('OrderDetail', () => {
   it('shows the status, stall, lines, total, the buyer’s address and the time, with the contact note', async () => {
     const { container } = render(<OrderDetail order={ORDER} stall={STALL} />);

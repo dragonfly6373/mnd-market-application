@@ -141,10 +141,18 @@ export function OrderDetail({ order, stall = null, paymentAction, contact = null
           <p className="order-detail__muted">Chưa có thông tin món.</p>
         )}
         {order.total !== null && (
-          <dl className="order-detail__total">
-            <dt>Tổng cộng</dt>
-            <dd>{formatVnd(order.total)}</dd>
-          </dl>
+          <>
+            {order.shippingTotal > 0 && (
+              <dl className="order-detail__fee">
+                <dt>Phí giao hàng</dt>
+                <dd>{formatVnd(order.shippingTotal)}</dd>
+              </dl>
+            )}
+            <dl className="order-detail__total">
+              <dt>Tổng cộng</dt>
+              <dd>{formatVnd(order.total)}</dd>
+            </dl>
+          </>
         )}
       </section>
 

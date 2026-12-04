@@ -65,6 +65,11 @@ const addressPartError = (value) => {
  *   the server clock, for the stall rule; the order book that completion writes to (orders.mock.js); the
  *   providers every open cart offers (default `cod`, `vietqr_direct`)
  */
+// Backend ADR-093 (store E07-T32): a stall's flat self-delivery fee in VND (the stall profile does not carry it). Pickup is free;
+// a stall not listed here delivers free of charge.
+const SELF_DELIVERY_FEES = Object.freeze({ st_mock_dessert: 10000 });
+const deliveryFee = (cart) => (cart.fulfillment?.mode === 'SELF_DELIVERY' ? (SELF_DELIVERY_FEES[cart.storeId] ?? 0) : 0);
+
 export function cartRoutes({ now = () => new Date(), orders = null, paymentMethods = PAYMENT_METHODS, walletBalance = MOCK_WALLET_BALANCE } = {}) {
   // ADR-031: one customer wallet (whole VND); a cart's `credit` is its hold, spent at completion.
   const wallet = { balance: walletBalance };
@@ -98,10 +103,11 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
     // Backend ADR-081 D6 (E07-T30): a code that stops applying stays on the cart with its reason until the buyer removes it.
     c.promoReason = promoReason(c, subtotal);
     // ADR-058 D4: a stall cart's totals are complete once its fulfillment is set (no carrier quote needed).
+    const fee = deliveryFee(c);
     const incompleteReasons = c.lines.length === 0 ? ['empty_cart'] : c.fulfillment ? [] : ['fulfillment_missing'];
     // Backend E07-T04: the credit is clamped when the cart shrinks (and removed at zero).
-    c.credit = Math.min(c.credit, subtotal - discount);
-    return { cartId: c.id, currencyCode: 'VND', currencyPrecision: 0, merchandiseSubtotal: subtotal, merchandiseDiscount: discount, merchandiseTax: 0, shippingSubtotal: 0, shippingDiscount: 0, shippingTax: 0, creditTotal: c.credit, total: subtotal - discount - c.credit, totalsComplete: incompleteReasons.length === 0, incompleteReasons };
+    c.credit = Math.min(c.credit, subtotal - discount + fee);
+    return { cartId: c.id, currencyCode: 'VND', currencyPrecision: 0, merchandiseSubtotal: subtotal, merchandiseDiscount: discount, merchandiseTax: 0, shippingSubtotal: fee, shippingDiscount: 0, shippingTax: 0, shippingTotal: fee, creditTotal: c.credit, total: subtotal - discount + fee - c.credit, totalsComplete: incompleteReasons.length === 0, incompleteReasons };
   };
   /** A line of the read (Cart SAD §14; ADR-056 D2): `title` is the variant title, else the product title. */
   const item = (l) => {
@@ -117,7 +123,7 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
   };
   // Backend ADR-077 (E07-T26): a cart with a booking line does not offer cash, whatever else it holds.
   const offered = (c) => (c.lines.some((l) => l.slot) ? paymentMethods.filter((id) => id !== 'cod') : paymentMethods);
-  const detail = (c) => ({ ...header(c), items: c.lines.map(item), totals: totals(c), paymentMethods: c.completedAt ? [] : offered(c), fulfillment: c.fulfillment, promotionCode: c.promo, promotionCodeApplied: c.promo !== null && c.promoReason === null, promotionCodeReason: c.promo ? c.promoReason : null });
+  const detail = (c) => ({ ...header(c), items: c.lines.map(item), totals: totals(c), paymentMethods: c.completedAt ? [] : offered(c), fulfillment: c.fulfillment ? { ...c.fulfillment, fee: deliveryFee(c) } : null, promotionCode: c.promo, promotionCodeApplied: c.promo !== null && c.promoReason === null, promotionCodeReason: c.promo ? c.promoReason : null });
   const iso = (ms) => new Date(ms).toISOString().replace('.000Z', 'Z');
   /**
    * Booking rules at checkout (ADR-017 D6, D9; backend E17-T12 reasons): a started slot is closed (`slotClosed`) and a
@@ -192,7 +198,7 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
       if (note != null && (typeof note !== 'string' || note.trim().length > 500 || NOTE_CONTROL.test(note))) errors.note = 'size must be at most 500';
       if (Object.keys(errors).length) return fieldFailure(errors);
       cart.fulfillment = { mode, address: mode === 'SELF_DELIVERY' ? { block: address.block.trim(), unit: address.unit.trim() } : null, note: typeof note === 'string' && note.trim() ? note.trim() : null };
-      return { body: envelope(cart.fulfillment) };
+      return { body: envelope({ ...cart.fulfillment, fee: deliveryFee(cart) }) };
     }),
     'POST /carts/:cartId/checkout': withKey((request) => {
       const { cart, error } = access(request);
@@ -259,6 +265,7 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
         lines: cart.lines.map(({ variantId, quantity }) => ({ variantId, quantity })),
         address: cart.fulfillment.address,
         note: cart.fulfillment.note,
+        shippingTotal: deliveryFee(cart),
       });
       return result(false);
     }),
@@ -301,6 +308,7 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
         lines: cart.lines.map(({ variantId, quantity }) => ({ variantId, quantity })),
         address: cart.fulfillment.address,
         note: cart.fulfillment.note,
+        shippingTotal: deliveryFee(cart),
       });
       return result(false);
     }),

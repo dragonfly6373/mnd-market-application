@@ -146,7 +146,7 @@ describe('customer cart and the claim (ADR-005 D1, D5)', () => {
     expect(cartsByStall).toEqual({ [MORNING_STALL.id]: { cartId: customerCart, guestToken: null }, [LUNCH_STALL.id]: { cartId: lunchGuest, guestToken: null } });
     const merged = await fetchCart(apiClient, cartsByStall[MORNING_STALL.id]);
     expect(merged.items.map((i) => i.quantity)).toEqual([3]);
-    expect(merged.fulfillment).toEqual({ mode: 'PICKUP', address: null, note: 'Lấy lúc 7 giờ' });
+    expect(merged.fulfillment).toEqual({ mode: 'PICKUP', address: null, note: 'Lấy lúc 7 giờ', fee: 0 });
 
     // A network failure keeps the entry, token included, for the next try.
     useCartStore.getState().setCart('stl_later', 'cart_later', 'tok_later');
@@ -191,9 +191,20 @@ describe('the built cart read (Cart SAD §14, backend E07-T21)', () => {
       items: [{ id: 'li_1', productId: 'prod_31', variantId: 'var_31a', title: 'Cơm tấm sườn bì chả', variantTitle: 'Phần thường', imageUrl: 'https://…/com-tam.jpg', quantity: 2, unitPrice: 45000, booking: null }],
       hasBooking: false,
       lineCount: 2,
-      totals: { subtotal: 90000, discount: 0, credit: 0, total: 90000, complete: false, incompleteReasons: ['fulfillment_missing'] },
+      totals: { subtotal: 90000, discount: 0, shipping: 0, credit: 0, total: 90000, complete: false, incompleteReasons: ['fulfillment_missing'] },
       promotion: null,
     });
+  });
+
+  it('reads the stall self-delivery fee and the shipping total (backend ADR-093)', () => {
+    const delivery = { mode: 'SELF_DELIVERY', address: { block: 'A2', unit: '04.12' }, note: null, fee: 10000 };
+    const cart = toCart({ ...SAD_14_EXAMPLE, fulfillment: delivery, totals: { ...SAD_14_EXAMPLE.totals, shippingSubtotal: 10000, shippingTotal: 10000, total: 100000, totalsComplete: true, incompleteReasons: [] } });
+    expect(cart.fulfillment).toEqual({ mode: 'SELF_DELIVERY', address: { block: 'A2', unit: '04.12' }, note: '', fee: 10000 });
+    expect(cart.totals).toMatchObject({ shipping: 10000, total: 100000 });
+    // Pickup never has a fee, and a backend without the field reads as free.
+    expect(toCart({ ...SAD_14_EXAMPLE, fulfillment: { mode: 'PICKUP', fee: 5000 } }).fulfillment.fee).toBe(0);
+    expect(toCart({ ...SAD_14_EXAMPLE, fulfillment: { mode: 'SELF_DELIVERY' } }).fulfillment.fee).toBe(0);
+    expect(toTotals({ shippingSubtotal: 7000 }).shipping).toBe(7000);
   });
 
   it('reads the stored promotion code, its state and its reason (backend ADR-081 D6, E07-T30)', () => {

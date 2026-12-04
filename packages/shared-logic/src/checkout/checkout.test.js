@@ -28,9 +28,64 @@ async function signedInCartWithLine(apiClient) {
   return useCartStore.getState().entryFor(LUNCH_STALL.id);
 }
 
+const DESSERT = new Date('2026-11-23T16:00:00+07:00');
+const DESSERT_STALL = { id: 'stl_mock_dessert', storeId: 'st_mock_dessert', name: 'Chè Cô Tư' };
+
+// A stall with a 10,000 VND self-delivery fee (backend ADR-093; cart mock), one 25,000 VND dish.
+async function dessertCart(apiClient) {
+  useSessionStore.getState().signIn('id-token-1');
+  useSessionStore.getState().setCustomerId('cus_1');
+  await addToStallCart(apiClient, { stall: DESSERT_STALL, cluster: CLUSTER, variantId: 'var_mock_25_1', quantity: 1 });
+  return useCartStore.getState().entryFor(DESSERT_STALL.id);
+}
+
 beforeEach(() => {
   useCartStore.setState(useCartStore.getInitialState(), true);
   useSessionStore.setState(useSessionStore.getInitialState(), true);
+});
+
+describe('the stall delivery fee (backend ADR-093, ADR-032 D3)', () => {
+  const details = { ...DELIVERY, note: '' };
+
+  it('adds the fee to the server total once delivery is saved, and not for pickup', async () => {
+    const { apiClient } = client({ now: () => DESSERT });
+    const entry = await dessertCart(apiClient);
+    await apiClient.put(`/carts/${entry.cartId}/fulfillment`, details);
+    const delivery = await fetchCart(apiClient, entry);
+    expect(delivery.fulfillment.fee).toBe(10000);
+    expect(delivery.totals).toMatchObject({ subtotal: 25000, shipping: 10000, total: 35000 });
+    await apiClient.put(`/carts/${entry.cartId}/fulfillment`, { mode: 'PICKUP', address: null, note: '' });
+    const pickup = await fetchCart(apiClient, entry);
+    expect(pickup.fulfillment.fee).toBe(0);
+    expect(pickup.totals).toMatchObject({ shipping: 0, total: 25000 });
+  });
+
+  it('stops before completion when the fee was not shown, then places the order once the buyer has seen it', async () => {
+    const { apiClient, calls } = client({ now: () => DESSERT });
+    const entry = await dessertCart(apiClient);
+    const first = await placeOrder(apiClient, { stallId: DESSERT_STALL.id, entry, details, providerId: 'cod', shown: { fee: 0, total: 25000 } });
+    expect(first).toEqual({ ok: false, problem: CheckoutProblem.CART_CHANGED });
+    expect(calls().some((call) => call.endsWith('/checkout/complete'))).toBe(false);
+    const cart = await fetchCart(apiClient, entry);
+    expect(cart.totals.total).toBe(35000);
+    const second = await placeOrder(apiClient, { stallId: DESSERT_STALL.id, entry, details, providerId: 'cod', shown: { fee: cart.fulfillment.fee, total: cart.totals.total } });
+    expect(second.ok).toBe(true);
+  });
+
+  it('stops when the prepared total is not the one shown (a fee or price changed)', async () => {
+    const { apiClient, calls } = client({ now: () => DESSERT });
+    const entry = await dessertCart(apiClient);
+    await apiClient.put(`/carts/${entry.cartId}/fulfillment`, details);
+    const result = await placeOrder(apiClient, { stallId: DESSERT_STALL.id, entry, details, providerId: 'cod', shown: { fee: 10000, total: 30000 } });
+    expect(result).toEqual({ ok: false, problem: CheckoutProblem.CART_CHANGED });
+    expect(calls().some((call) => call.endsWith('/checkout/complete'))).toBe(false);
+  });
+
+  it('does not stop a free stall or a placement without a shown total', async () => {
+    const { apiClient } = client();
+    const entry = await signedInCartWithLine(apiClient);
+    expect((await placeOrder(apiClient, { stallId: LUNCH_STALL.id, entry, details: DELIVERY, providerId: 'cod', shown: { fee: 0, total: 90000 } })).ok).toBe(true);
+  });
 });
 
 describe('placeOrder (ADR-006 D6, D7)', () => {
@@ -48,7 +103,7 @@ describe('placeOrder (ADR-006 D6, D7)', () => {
     const entry = await signedInCartWithLine(apiClient);
     await apiClient.put(`/carts/${entry.cartId}/fulfillment`, DELIVERY);
     const cart = await fetchCart(apiClient, entry);
-    expect(cart.fulfillment).toEqual({ mode: 'SELF_DELIVERY', address: { block: 'Block A2', unit: '04.12' }, note: 'Gọi trước khi giao' });
+    expect(cart.fulfillment).toEqual({ mode: 'SELF_DELIVERY', address: { block: 'Block A2', unit: '04.12' }, note: 'Gọi trước khi giao', fee: 0 });
     expect(offeredPaymentMethods(cart)).toEqual(['cod', 'vietqr_direct']);
   });
 

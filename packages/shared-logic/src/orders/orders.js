@@ -92,7 +92,7 @@ function toDeliveryAddress(raw) {
 }
 
 /**
- * `BuyerOrderDetail` → `{ id, displayId, storeId, total, creditTotal, providerId, paymentState, buyerStatus, fulfillmentMode,
+ * `BuyerOrderDetail` → `{ id, displayId, storeId, total, creditTotal, shippingTotal, providerId, paymentState, buyerStatus, fulfillmentMode,
  * lines, deliveryAddress, createdAt, canceledAt }`, or null without an ID. `total` is whole VND or null; an
  * unknown payment state is null; `buyerStatus` is kept as sent (buyerStatusLabel() words an unknown value).
  */
@@ -109,6 +109,8 @@ export function toOrder(raw) {
     providerId: text(raw.payment?.providerId) || null,
     paymentState: PAYMENT_STATES.includes(state) ? state : null,
     creditTotal: isVnd ? vnd(raw.totals?.creditTotal) ?? 0 : 0,
+    // The stall's self-delivery fee (backend ADR-093); 0 for pickup or a free stall.
+    shippingTotal: isVnd ? (vnd(raw.totals?.shippingTotal) ?? vnd(raw.totals?.shippingSubtotal) ?? 0) : 0,
     buyerStatus: text(raw.buyerStatus) || null,
     fulfillmentMode,
     lines: (Array.isArray(raw.items) ? raw.items : []).map((line) => toOrderLine(line, isVnd)).filter(Boolean),

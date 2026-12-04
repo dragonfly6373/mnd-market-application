@@ -1,6 +1,6 @@
 # ADR-035: Deferred Buyer Features (order list returns, wallet history, booking waitlist and tickets)
 
-**Status:** APPROVED (autopilot, 2026-12-04, run 37). The decision is the user's (`.rules/input/MARKET-DECISION-2026-12-04-deferred-buyer-features-epic13.md`, ~15:20). Autopilot decides only the minor defaults marked ASSUMPTION; Q1 answered 2026-12-04: configurable on the store, default 15 minutes.
+**Status:** APPROVED (autopilot, 2026-12-04, run 37). The decision is the user's (`.rules/input/MARKET-DECISION-2026-12-04-deferred-buyer-features-epic13.md`, ~15:20). Autopilot decides only the minor defaults marked ASSUMPTION; Q1 answered 2026-12-04: configurable on the store, default 15 minutes. Delivery: all decisions built (run 38, Epic 13 complete), see INDEX.
 **Date:** 2026-12-04
 **Amends (approved bodies stay as written, RULES §10):** [ADR-029](029-order-returns.md) §2 (deferred: return in the order list, per-line notes, window countdown); [ADR-031](031-wallet-credit.md) §2 (deferred: history, hold countdown); [ADR-023](023-booking-buyer-lifecycle.md) §3 (deferred: hold for the first in line, group size on a waitlist, QR tickets), P4 (option B replaces option A once built) and D6 (the fixed quantity of 1).
 
@@ -35,4 +35,4 @@ Built, no request: D1, D2, D7. Requests sent under `/contracts/backend-requests/
 
 ## 4. Tasks authorized
 
-[Epic 13](../tasks/13-deferred-buyer-features.md): E13-T01 (A1), E13-T02 (A2, already delivered), E13-T03 (A3), E13-T04 (B1), E13-T05 (B2), E13-T06 (C1), E13-T07 (C2), E13-T08 (C3).
+[Epic 13](../tasks/completed/13-deferred-buyer-features.md): E13-T01 (A1), E13-T02 (A2, already delivered), E13-T03 (A3), E13-T04 (B1), E13-T05 (B2), E13-T06 (C1), E13-T07 (C2), E13-T08 (C3).

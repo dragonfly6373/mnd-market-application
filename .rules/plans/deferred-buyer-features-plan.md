@@ -2,7 +2,7 @@
 
 ## 1. Scope & References
 - **Owner:** not assigned and autopilot agent (run 37)
-- **Parent Roadmap/Epic:** [tasks/README.md](../tasks/README.md); [Epic 13](../tasks/13-deferred-buyer-features.md)
+- **Parent Roadmap/Epic:** [tasks/README.md](../tasks/README.md); [Epic 13](../tasks/completed/13-deferred-buyer-features.md)
 - **Objective:** order list returns, wallet history and hold countdown, booking waitlist hold, group size and QR tickets.
 - **Boundaries:** `packages/shared-logic`, `packages/ui`, `apps/buyer-web`, `apps/buyer-zalo-app`. The staff check-in view is `mnd-admin-webapp`.
 - **Specs:** [Storefront SAD](../specs/02-1_SAD_Storefront.md)
@@ -15,12 +15,12 @@ T01 and T07 depend on nothing external (done). T03 to T06 and T08 each depend on
 ## 3. Work Breakdown Structure
 - [x] E13-T01: return in the order list.
 - [x] E13-T02: per-line notes (already delivered by E12-T01).
-- [ ] E13-T03: return-window countdown (R43).
-- [ ] E13-T04: wallet history (R44).
-- [ ] E13-T05: wallet hold countdown (R45).
-- [ ] E13-T06: first-in-line hold (R46, Q1).
+- [x] E13-T03: return-window countdown (R43).
+- [x] E13-T04: wallet history (R44).
+- [x] E13-T05: wallet hold countdown (R45).
+- [x] E13-T06: first-in-line hold (R46, Q1).
 - [x] E13-T07: group size on a waitlist.
-- [ ] E13-T08: QR ticket (R47).
+- [x] E13-T08: QR ticket (R47).
 
 ## 4. Phase Verification Gates
 - **Entry Criteria:** ADR-035 approved; per parked task, the store request accepted and built.

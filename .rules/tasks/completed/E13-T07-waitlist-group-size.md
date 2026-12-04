@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned and autopilot agent (run 37)
 - **Branch:** sandbox/main
-- **Parent Epic:** [tasks/13-deferred-buyer-features.md](../13-deferred-buyer-features.md); master index `tasks/README.md`
+- **Parent Epic:** [13-deferred-buyer-features.md](13-deferred-buyer-features.md); master index [README](../README.md)
 - **Specs & ADRs:** [ADR-035](../../adr/035-deferred-buyer-features.md) D7 (amends ADR-023 D6, §3); ADR-023 D6
 - **Backend Contracts:** built `POST /booking/slots/{slotId}/waitlist {quantity}` (1 to the slot's capacity, `invalidQuantity`); no request
 - **Prerequisites:** Epic 07 (complete)

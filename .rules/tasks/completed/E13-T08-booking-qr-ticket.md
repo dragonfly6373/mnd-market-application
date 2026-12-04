@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned and autopilot agent
 - **Branch:** sandbox/main
-- **Parent Epic:** [tasks/13-deferred-buyer-features.md](../13-deferred-buyer-features.md); master index `tasks/README.md`
+- **Parent Epic:** [13-deferred-buyer-features.md](13-deferred-buyer-features.md); master index [README](../README.md)
 - **Specs & ADRs:** [ADR-035](../../adr/035-deferred-buyer-features.md) D8 (amends ADR-023 §3)
 - **Backend Contracts:** `MARKET-REQ-2026-12-04-booking-ticket-token` (R47): `MyBooking.ticket {token, expiresAt}` (built by the store, answer `STORE-ANSWER-2026-12-04-*`, run 50)
 - **Prerequisites:** the store answer is built (see Backend Contracts); done

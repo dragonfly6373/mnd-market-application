@@ -3,7 +3,7 @@
 ## Metadata
 - **Owner:** not assigned and autopilot agent (run 37)
 - **Branch:** sandbox/main
-- **Parent Epic:** [tasks/13-deferred-buyer-features.md](../13-deferred-buyer-features.md); master index `tasks/README.md`
+- **Parent Epic:** [13-deferred-buyer-features.md](13-deferred-buyer-features.md); master index [README](../README.md)
 - **Specs & ADRs:** [ADR-035](../../adr/035-deferred-buyer-features.md) D1 (amends ADR-029 §2); ADR-029 D5, D7; Storefront SAD §4 J7
 - **Backend Contracts:** built `GET /me/orders/{orderId}/returns` (backend note `2026-12-04-order-returns-routes.md`); no request
 - **Prerequisites:** Epics 09 and 12 (complete)

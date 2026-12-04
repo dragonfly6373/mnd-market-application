@@ -8,7 +8,7 @@
 - the [Storefront SAD](02-1_SAD_Storefront.md) (updated per task as each is built);
 - the [implementation plan](../plans/unparked-buyer-features-plan.md);
 - [Epic 12](../tasks/12-unparked-buyer-features.md), E12-T01..T04;
-- backend requests: `MARKET-REQ-2026-12-04-search-refinements` (E12-T04).
+- backend requests: `MARKET-REQ-2026-12-04-search-refinements` (R42, sent 2026-12-04, no outcome yet; file in `/contracts/backend-requests/`).
 
 **Input file status:** kept in `.rules/input/` until the epic closes and the user confirms removal (RULES §12).
 

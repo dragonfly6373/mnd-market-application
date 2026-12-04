@@ -17,7 +17,7 @@
 | 09 | [Order Returns](completed/09-order-returns.md) | COMPLETE (archived 2026-12-04, autopilot run 25); T01–T04 approved; host e2e PASSED at 779c793; wallet credit (backend E07-T04) **blocked**, not built | F | ADR-029; Epic 08; built store return routes (no MARKET-REQ) |
 | 10 | [Storefront Search](completed/10-storefront-search.md) | COMPLETE (archived 2026-12-04, autopilot run 26); T01–T03 approved; host e2e PASSED at 5436ef1 | ADR-030 | none |
 | 11 | [Wallet Credit](completed/11-wallet-credit.md) | COMPLETE (archived 2026-12-03, autopilot run 27); T01–T04 approved; full vitest suite passed; host e2e of `wallet.spec.js` PENDING | F | ADR-031; Epic 09; built credit routes; balance route and `complete-with-credit` BUILT; aligned with backend ADR-089 in run 28, host gate pending |
-| 12 | [Unparked Buyer Features](12-unparked-buyer-features.md) | ACTIVE (autopilot run 34): T01 return reason and note, T02 wallet entry, T03 contact phones, T04 search refinements (blocked) | F | ADR-034 (user decision 2026-12-04); Epic 11; R42 (search) |
+| 12 | [Unparked Buyer Features](12-unparked-buyer-features.md) | ACTIVE (autopilot run 34): T01 return reason and note, T02 wallet entry, T03 contact phones approved; T04 search refinements BLOCKED on R42; host e2e of T02, T03 pending | F | ADR-034 (user decision 2026-12-04); Epic 11; R42 (search) |
 
 Plans: [buyer-feedback-booking-plan.md](../plans/buyer-feedback-booking-plan.md) (APPROVED autopilot 2026-12-02, Epics 03–05); [storefront-plan.md](../plans/storefront-plan.md); [stall-profile-plan.md](../plans/stall-profile-plan.md) (APPROVED 2026-11-25, Epic 02 E02-T16..T18). E02-T19's plan is in the [VietQR deep link summary](../specs/VIETQR_DEEPLINK_PROCESSING_SUMMARY.md).
 
@@ -66,7 +66,7 @@ Plans: [buyer-feedback-booking-plan.md](../plans/buyer-feedback-booking-plan.md)
 | R39 | `MARKET-REQ-2026-12-03-buyer-seller-chat.md` | E08-T04: a conversation and message module (none exists; backend ADR-047 §3) | Approved by decision 24 (M2–M5); **built** by the backend (backend ADR-084, E21-T02, `ff4dc0e5`); adopted by E08-T06 ([ADR-026](../adr/026-built-order-chat-contract.md), run 21) |
 | R40 | `MARKET-REQ-2026-12-03-notification-inbox-and-events.md` | E08-T05: a list of sent buyer messages and the event catalog | Approved by decision 24 (M6, M7); **built** by the backend (backend ADR-085, E21-T01) and adopted by E08-T05 (2026-12-03) |
 | R41 | `MARKET-REQ-2026-12-03-open-carts-list.md` (written under `/contracts/backend-requests/`) | E08-T02: `GET /me/carts` lists a signed-in buyer's open carts across stalls (restores carts after a storage reset); small read, no schema change | **Built** by the backend (E21-T04, `ff4dc0e5`); adopted by E08-T07 ([ADR-027](../adr/027-open-carts-list.md), run 21) |
-| R42 | `MARKET-REQ-2026-12-04-search-refinements.md` (under `/contracts/backend-requests/`) | E12-T04: result filters, price on a hit, region filter | **To be sent in E12-T04** |
+| R42 | `MARKET-REQ-2026-12-04-search-refinements.md` (written under `/contracts/backend-requests/`) | E12-T04: result filters (`categoryId`, `fulfillment`, `minPrice`, `maxPrice`), price on a hit, region filter (`regionId`), hit fields `categoryIds`, `fulfillmentModes` | **Sent 2026-12-04, no backend outcome yet** |
 
 Check each outcome in the backend `adr/INDEX.md` at session start when a dependent task is next. The R1–R5 outcomes are adopted by [ADR-003](../adr/003-backend-storefront-contracts.md) (approved 2026-11-23); each Epic 02 task then names its backend tasks.
 

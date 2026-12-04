@@ -1,6 +1,6 @@
 # Epic 12: Unparked Buyer Features
 
-**Status:** ACTIVE (autopilot run 34, 2026-12-04)
+**Status:** ACTIVE (autopilot run 34, 2026-12-04): T01 to T03 approved, T04 blocked on R42
 **Phase:** F
 **Goal and ownership:** four buyer features the user unparked on 2026-12-04 (~13:10), in order, in both apps: return reason and note, wallet entry on the account page, buyer contact phones, search refinements (blocked on the store).
 **Reading list:** [ADR-034](../adr/034-unparked-buyer-features.md); [plan](../plans/unparked-buyer-features-plan.md); [processing summary](../specs/UNPARKED_FEATURES_PROCESSING_SUMMARY.md); ADR-029, ADR-030, ADR-031
@@ -11,7 +11,7 @@
 - [x] E12-T01: return reason picker and per-line note (D1). [brief](completed/E12-T01-return-reason-and-note.md)
 - [x] E12-T02: wallet entry on the account page (D2). [brief](completed/E12-T02-wallet-entry-on-account.md)
 - [x] E12-T03: buyer contact phones screen (D3). [brief](completed/E12-T03-buyer-contact-phones.md)
-- [ ] E12-T04: search refinements (D4); BLOCKED on the store answer to the request.
+- [ ] E12-T04: search refinements (D4); BLOCKED on R42 (sent 2026-12-04). [brief](backlog/E12-T04-search-refinements.md)
 
 ## Verification Gates
 `yarn lint`, `yarn check:deps`, changed vitest files and those of touched components (`--maxWorkers=2`), `yarn build`, `npx playwright test --list`; e2e host only. Full suite: not run (scoped per testing plan).

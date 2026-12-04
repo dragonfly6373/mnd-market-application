@@ -43,4 +43,4 @@ Non-stall carrier logistics, the loyalty points engine and versioned exchanges/c
 
 ## Unparked 2026-12-04 (user decision ~13:10, ADR-034, Epic 12)
 
-Inventory item 10, unparked: ADR-029 reason picker and per-line notes (E12-T01); ADR-031 account-page wallet entry (E12-T02); contact phones (E12-T03, new); ADR-030 result filters, price on a hit and region filter (E12-T04, blocked on the store). Still deferred in item 10: wallet top-up, history and hold countdown, return in the order list, window countdown, product highlight, suggestions, recent searches, ADR-023 items, SSR.
+Inventory item 10, unparked: ADR-029 reason picker and per-line notes (E12-T01); ADR-031 account-page wallet entry (E12-T02); contact phones (E12-T03, new); ADR-030 result filters, price on a hit and region filter (E12-T04, blocked on R42, sent 2026-12-04). Still deferred in item 10: wallet top-up, history and hold countdown, return in the order list, window countdown, product highlight, suggestions, recent searches, ADR-023 items, SSR.

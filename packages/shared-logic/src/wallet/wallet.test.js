@@ -144,13 +144,18 @@ describe('the balance read (backend ADR-089 D2, store-api E07-T31)', () => {
   it('reads available (balance minus holds), regular and bonus, whole VND', async () => {
     const { apiClient } = client();
     const entry = await cartOf(apiClient);
-    expect(await fetchWallet(apiClient)).toEqual({ balance: 200000, regular: 150000, bonus: 50000, held: 0, available: 200000 });
+    expect(await fetchWallet(apiClient)).toEqual({ balance: 200000, regular: 150000, bonus: 50000, held: 0, heldUntil: null, available: 200000 });
     await applyWalletCredit(apiClient, entry, 30000);
     expect(await fetchWallet(apiClient)).toMatchObject({ balance: 200000, held: 30000, available: 170000 });
+    // Store R45: the hold taken at 12:30 lasts 15 minutes.
+    expect((await fetchWallet(apiClient)).heldUntil).toBe('2026-11-23T05:45:00.000Z');
   });
 
   it('is refused without a session, and toWallet reads zeros, other currencies and junk', () => {
     expect(toWallet({ currencyCode: 'VND', availableAmount: 0, balance: 0, heldAmount: 0 })).toMatchObject({ available: 0, held: 0 });
+    expect(toWallet({ currencyCode: 'VND', availableAmount: 120000, heldAmount: 30000, heldUntil: '2026-12-04T08:42:10Z' }).heldUntil).toBe('2026-12-04T08:42:10Z');
+    expect(toWallet({ currencyCode: 'VND', availableAmount: 0, heldUntil: null }).heldUntil).toBeNull();
+    expect(toWallet({ currencyCode: 'VND', availableAmount: 0, heldUntil: 'later' }).heldUntil).toBeNull();
     expect(toWallet({ currencyCode: 'USD', availableAmount: 5 })).toBeNull();
     expect(toWallet({ currencyCode: 'VND', availableAmount: 'x' })).toBeNull();
     expect(toWallet({ currencyCode: 'VND', availableAmount: -1 })).toBeNull();

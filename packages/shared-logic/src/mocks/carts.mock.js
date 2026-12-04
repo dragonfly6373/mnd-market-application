@@ -388,8 +388,11 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
     // Built (store-api E07-T31, backend ADR-089 D2): the signed-in customer's balance; available = balance minus live holds.
     'GET /me/wallet': ({ headers }) => {
       if (!bearer(headers)) return failure(headers.get('X-API-Key') ? 403 : 401, 'FORBIDDEN', 'A signed-in buyer is required');
-      const held = [...carts.values()].filter((c) => c.customerId && !c.completedAt).reduce((sum, c) => sum + c.credit, 0);
-      return { body: envelope({ customerId: 'cus_mock', currencyCode: 'VND', balance: wallet.balance, regularBalance: Math.max(0, wallet.balance - MOCK_WALLET_BONUS), bonusBalance: Math.min(wallet.balance, MOCK_WALLET_BONUS), heldAmount: held, availableAmount: wallet.balance - held }) };
+      const holding = [...carts.values()].filter((c) => c.customerId && !c.completedAt && c.credit > 0);
+      const held = holding.reduce((sum, c) => sum + c.credit, 0);
+      // Store R45: the earliest expiry of the live holds (a PUT takes a 15-minute hold), null without one.
+      const heldUntil = holding.map((c) => c.creditHeldUntil).filter(Boolean).sort()[0] ?? null;
+      return { body: envelope({ customerId: 'cus_mock', currencyCode: 'VND', balance: wallet.balance, regularBalance: Math.max(0, wallet.balance - MOCK_WALLET_BONUS), bonusBalance: Math.min(wallet.balance, MOCK_WALLET_BONUS), heldAmount: held, heldUntil, availableAmount: wallet.balance - held }) };
     },
     // E07-T04 (note 2026-12-04-cart-wallet-credit.md): the credit hold of a signed-in cart, whole VND, up to the payable total.
     'PUT /carts/:cartId/wallet-credit': withKey((request) => {
@@ -407,6 +410,7 @@ export function cartRoutes({ now = () => new Date(), orders = null, paymentMetho
         return failure(409, 'DOMAIN_CONFLICT', 'The wallet credit is refused', refusal);
       }
       cart.credit = amount;
+      cart.creditHeldUntil = new Date(now().getTime() + 15 * 60 * 1000).toISOString();
       return { body: envelope(totals(cart)) };
     }),
     'DELETE /carts/:cartId/wallet-credit': withKey((request) => {

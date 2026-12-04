@@ -1,8 +1,9 @@
 // The account page's wallet entry and the wallet screen's balance (Storefront SAD §4 J12; ADR-034 D2; ADR-031). Presentational:
 // the apps read `useWalletBalance` and pass its result in. A row with the spendable balance (loading, error and zero states) that
-// links to the wallet screen; top-up, history and the hold countdown are not offered (no backend routes). The balance is personal
+// links to the wallet screen; the hold countdown (ADR-035 D5) and the history (D4) are on the wallet screen; top-up is not offered. The balance is personal
 // data: it is shown, never stored or logged.
-import { formatVnd } from '@mnd-market/shared-logic';
+import { formatClockLeft, formatMarketClock, formatVnd, remainingMs, useNow } from '@mnd-market/shared-logic';
+import { useEffect, useRef } from 'react';
 import { Icon, Spinner } from './Icon.jsx';
 import { ErrorState } from './states.jsx';
 
@@ -62,8 +63,39 @@ export function WalletEntry({ wallet, isLoading, error, onRetry, renderLink }) {
   );
 }
 
-/** The wallet screen: the spendable balance, and what is held for a cart or an order (shown only when above 0). */
-export function WalletBalance({ wallet, isLoading, error, onRetry }) {
+/**
+ * The countdown to the earliest live hold (ADR-035 D5, store R45): "Giữ đến HH:mm, còn mm:ss". Nothing without `heldUntil`. When it passes,
+ * `onEnded` is called once so the app reads the wallet again (the store then drops the hold and shows the next one, if any).
+ */
+function HoldCountdown({ heldUntil, onEnded }) {
+  const now = useNow(heldUntil, 1000);
+  const left = remainingMs(heldUntil, now);
+  const ended = left === 0;
+  const reported = useRef(null);
+  useEffect(() => {
+    // Once per hold: the read that follows must not start another.
+    if (ended && reported.current !== heldUntil) {
+      reported.current = heldUntil;
+      onEnded?.();
+    }
+  }, [ended, heldUntil, onEnded]);
+  if (left === null) return null;
+  return ended ? (
+    <p className="order-detail__muted" data-testid="wallet-hold-countdown">
+      Số dư đang giữ đã hết hạn giữ.
+    </p>
+  ) : (
+    <p className="order-detail__muted" data-testid="wallet-hold-countdown">
+      Giữ đến {formatMarketClock(heldUntil)}, còn {formatClockLeft(left)}
+    </p>
+  );
+}
+
+/**
+ * The wallet screen: the spendable balance, and what is held for a cart or an order (shown only when above 0), with the countdown to the
+ * hold's end when the store sent `heldUntil`.
+ */
+export function WalletBalance({ wallet, isLoading, error, onRetry, onHoldEnded }) {
   if (isLoading) {
     return (
       <p className="state state--loading" role="status">
@@ -79,6 +111,7 @@ export function WalletBalance({ wallet, isLoading, error, onRetry }) {
       <p className="account-wallet__amount account-wallet__amount--large">{text}</p>
       {zero && <p className="order-detail__muted">Ví của bạn chưa có số dư.</p>}
       {wallet.held > 0 && <p className="order-detail__muted">Đang giữ cho giỏ hàng hoặc đơn hàng: {formatVnd(wallet.held)}</p>}
+      {wallet.held > 0 && wallet.heldUntil && <HoldCountdown heldUntil={wallet.heldUntil} onEnded={onHoldEnded} />}
       <p className="order-detail__muted">Bạn chọn dùng số dư ví ở bước thanh toán.</p>
     </div>
   );

@@ -1,5 +1,4 @@
-// The wallet screen (Storefront SAD §4 J12; ADR-034 D2): the spendable balance and what is held. Top-up, history and the hold
-// countdown are not offered (no backend routes). Needs the buyer's session.
+// The wallet screen (Storefront SAD §4 J12; ADR-034 D2): the spendable balance and what is held. Top-up is not offered. Needs the buyer's session.
 import { SessionStatus, useSessionStore, useWalletBalance } from '@mnd-market/shared-logic';
 import { WalletBalance } from '@mnd-market/ui';
 import { Link } from 'react-router';
@@ -22,5 +21,5 @@ export function WalletPage() {
 
 function Wallet() {
   const wallet = useWalletBalance();
-  return <WalletBalance wallet={wallet.data} isLoading={wallet.isPending} error={wallet.error} onRetry={() => wallet.refetch()} />;
+  return <WalletBalance wallet={wallet.data} isLoading={wallet.isPending} error={wallet.error} onRetry={() => wallet.refetch()} onHoldEnded={() => wallet.refetch()} />;
 }

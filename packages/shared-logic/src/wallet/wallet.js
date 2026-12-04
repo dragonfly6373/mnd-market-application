@@ -19,15 +19,20 @@ export const walletKeys = createQueryKeys('wallet');
 /**
  * `GET /me/wallet` (built, store-api E07-T31, backend ADR-089 D2; signed-in buyers only): `{ customerId, currencyCode,
  * balance, regularBalance, bonusBalance, heldAmount, availableAmount }`, whole VND; `availableAmount` = balance minus live
- * holds; a customer without a wallet reads zeros. → `{ balance, regular, bonus, held, available }`, or null when the
+ * holds; a customer without a wallet reads zeros. → `{ balance, regular, bonus, held, heldUntil, available }`, or null when the
  * currency is not VND or an amount is unreadable (phase 1 is VND). The balance is personal data: query cache only.
+ * Built (store R45, ADR-097): `heldUntil`, the earliest expiry of the live holds as an ISO instant, null without a live hold (`held` is then 0);
+ * the client counts down to it and reads the wallet again when it passes.
  */
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+const instantOf = (value) => (typeof value === 'string' && ISO_INSTANT.test(value) && Number.isFinite(Date.parse(value)) ? value : null);
+
 export function toWallet(raw) {
   if (!raw || typeof raw !== 'object' || (raw.currencyCode ?? 'VND') !== 'VND') return null;
   const whole = (value) => (Number.isSafeInteger(Number(value)) && value !== null && value !== '' && Number(value) >= 0 ? Number(value) : null);
   const available = whole(raw.availableAmount);
   if (available === null) return null;
-  return { balance: whole(raw.balance) ?? available, regular: whole(raw.regularBalance), bonus: whole(raw.bonusBalance), held: whole(raw.heldAmount) ?? 0, available };
+  return { balance: whole(raw.balance) ?? available, regular: whole(raw.regularBalance), bonus: whole(raw.bonusBalance), held: whole(raw.heldAmount) ?? 0, heldUntil: instantOf(raw.heldUntil), available };
 }
 
 export async function fetchWallet(apiClient, { signal } = {}) {

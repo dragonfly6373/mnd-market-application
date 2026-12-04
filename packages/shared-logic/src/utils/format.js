@@ -51,6 +51,14 @@ export function formatMarketDateTime(instant) {
   return `${part.hour}:${part.minute} ${part.day}/${part.month}/${part.year}`;
 }
 
+const marketClock = new Intl.DateTimeFormat('en-GB', { timeZone: MARKET_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+/** An instant (ISO 8601 string) as the market-time clock `HH:mm` (Asia/Ho_Chi_Minh); '' for anything that is not a valid instant. */
+export function formatMarketClock(instant) {
+  const time = typeof instant === 'string' ? Date.parse(instant) : NaN;
+  return Number.isFinite(time) ? marketClock.format(time) : '';
+}
+
 /** Case-, space- and accent-folded text for comparing names (`đ` → `d`). */
 const foldName = (value) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
 

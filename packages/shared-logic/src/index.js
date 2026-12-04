@@ -235,7 +235,7 @@ export {
   usePromotionsOptIn,
 } from './notifications/inbox.js';
 export { useHomeDiscovery, readDiscoveryParams, writeDiscoveryParams, ALL_CATEGORIES } from './listings/use-home-discovery.js';
-export { formatVnd, formatDistance, formatMarketDateTime, variantOption } from './utils/format.js';
+export { formatVnd, formatDistance, formatMarketDateTime, formatMarketClock, variantOption } from './utils/format.js';
 export { remainingMs, formatDaysHoursLeft, formatClockLeft, useNow } from './utils/countdown.js';
 export { getTimeSlot, toMarketTime, TimeSlotCode, MARKET_TIME_ZONE } from './utils/time-slot.js';
 export {

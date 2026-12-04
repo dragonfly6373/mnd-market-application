@@ -24,5 +24,8 @@
 - **Verified:** `yarn lint` clean; `yarn check:deps` OK; `yarn build` OK; vitest (`--maxWorkers=2`) 83 passed (8 files incl. `booking-lifecycle.test.js`, `SlotPicker`, both `StallWaitlist`); `playwright test --list` `booking-lifecycle.spec.js` buyer-web 8, Mini App 4. e2e not run (host only). Full suite: not run (scoped per testing plan).
 - **References Consulted:** backend `WaitlistRequest`, `BookingWaitlistService.join`, `AvailableSlot` (no capacity).
 - **Changes:** `booking-lifecycle.js` (`WAITLIST_GROUP_MAX`, `useSlotWaitlist.join(slot, groupSize)`, `invalidQuantity` wording), `SlotPicker.jsx`, `_slot-picker.scss`, tests and specs.
-- **Blockers/Decisions:** ASSUMPTIONs (need user confirmation): cap 20 (the availability read has no capacity; Q3); wording "Số người trong nhóm"; a partly full slot (`remaining` above 0 but below the group) is still not offered a waitlist.
+- **Blockers/Decisions:** CONFIRMED by user decision 2026-12-04: cap 20 (the availability read has no capacity; Q3); wording "Số người trong nhóm"; a partly full slot (`remaining` above 0 but below the group) is still not offered a waitlist.
 - **Next:** host e2e.
+
+### 2026-12-04 (host gate, run 38)
+- **Verified:** orchestrator host scoped gate at `5dfc951`: lint, vitest 581/581, build, buyer-web e2e 14/14, buyer-zalo-app e2e 7/7 (`logs/host-gate-market-scoped-5dfc951.log`, exit=0). Full suite: not run (scoped per testing plan).

@@ -24,5 +24,8 @@ A completed order's row in "Đơn hàng của tôi" shows its returns ("Yêu c�
 - **Verified:** `yarn lint` clean; `yarn check:deps` OK; `yarn build` OK; vitest (`--maxWorkers=2`) 98 passed (7 files: `Returns`, `Orders` (UI and both apps), `OrderReturns`, `shared-logic/orders`); `playwright test --list` buyer-web `returns.spec.js` 6, Mini App 3. e2e not run (host only). Full suite: not run (scoped per testing plan).
 - **References Consulted:** backend `OrderReturnController`, `BuyerOrderListItem`; `useOrderReturns`.
 - **Changes:** `useOrderReturnList` (shared-logic), `OrderReturnBadges`, `OrderList` prop `renderRowExtra`, both `OrdersPage.jsx`, styles `_orders.scss`, specs.
-- **Blockers/Decisions:** ASSUMPTION (needs user confirmation): one cached read per completed row (Q2 in ADR-035); canceled returns are listed too.
+- **Blockers/Decisions:** CONFIRMED by user decision 2026-12-04: one cached read per completed row (Q2 in ADR-035); canceled returns are listed too.
 - **Next:** host e2e.
+
+### 2026-12-04 (host gate, run 38)
+- **Verified:** orchestrator host scoped gate at `5dfc951`: lint, vitest 581/581, build, buyer-web e2e 14/14, buyer-zalo-app e2e 7/7 (`logs/host-gate-market-scoped-5dfc951.log`, exit=0). Full suite: not run (scoped per testing plan).

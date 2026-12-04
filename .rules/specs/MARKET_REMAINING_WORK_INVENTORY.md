@@ -1,6 +1,6 @@
 # Market Remaining Work Inventory
 
-**Written:** 2026-12-04 (autopilot run 30), from `.rules/tasks/README.md`, the ADR deferred sections, the SAD, the backlog briefs and the code markers (`PROVISIONAL`, `ASSUMPTION`). It is a list for the user to decide what to unpark. Nothing here was unparked or built. Effort: S under a day, M one to three days, L more than three days.
+**Updated 2026-12-04 (run 34): item 10 ADR-029 reason picker and note, ADR-031 account wallet entry and ADR-030 filters, price and region are UNPARKED by ADR-034 (Epic 12).** **Written:** 2026-12-04 (autopilot run 30), from `.rules/tasks/README.md`, the ADR deferred sections, the SAD, the backlog briefs and the code markers (`PROVISIONAL`, `ASSUMPTION`). It is a list for the user to decide what to unpark. Nothing here was unparked or built. Effort: S under a day, M one to three days, L more than three days.
 
 State at this date: every phase 1 epic is complete except E02-T08 (host only). No task is unblocked for autopilot.
 
@@ -40,3 +40,7 @@ State at this date: every phase 1 epic is complete except E02-T08 (host only). N
 ## Phase 2 deferrals (user decision 2026-12-04, ADR-033 D3)
 
 Non-stall carrier logistics, the loyalty points engine and versioned exchanges/claims are phase 2. Phase 1 is local residential market commerce. E02-T08 runs on physical Zalo hardware right after the host Zalo App Secret Key rotation.
+
+## Unparked 2026-12-04 (user decision ~13:10, ADR-034, Epic 12)
+
+Inventory item 10, unparked: ADR-029 reason picker and per-line notes (E12-T01); ADR-031 account-page wallet entry (E12-T02); contact phones (E12-T03, new); ADR-030 result filters, price on a hit and region filter (E12-T04, blocked on the store). Still deferred in item 10: wallet top-up, history and hold countdown, return in the order list, window countdown, product highlight, suggestions, recent searches, ADR-023 items, SSR.

@@ -105,7 +105,7 @@ test('waitlist: "Báo khi có chỗ" on the full slot, then "Đang chờ chỗ" 
   const section = page.getByRole('region', { name: 'Đang chờ chỗ' });
   await expect(section).toContainText('Số 1 trong hàng chờ');
   await expect(section).toContainText('2 chỗ');
-  await section.getByRole('button', { name: /^Bỏ chờ Đặt giờ/ }).click();
+  await section.getByRole('button', { name: /^Bỏ chờ Sân cầu lông 1 giờ / }).click();
   await expect(section).toHaveCount(0);
   await expect.poll(() => calls(testInfo, 'DELETE', '/booking/me/waitlist/wl_mock_1').length).toBe(1);
 });

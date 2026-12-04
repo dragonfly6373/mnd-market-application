@@ -317,11 +317,11 @@ describe('the return window of a mock order (store R43)', () => {
     useSessionStore.getState().signIn('id-token-1');
     const open = await fetchOrder(apiClient, 'order_mock_past_1');
     expect(open.deliveredAt).not.toBeNull();
-    expect(Date.parse(open.returnWindowEndsAt)).toBeGreaterThan(Date.now());
+    expect(Date.parse(open.returnWindowEndsAt)).toBeGreaterThan(LUNCH.getTime());
     // Start of a market day: 17:00Z.
     expect(open.returnWindowEndsAt).toMatch(/T17:00:00\.000Z$/);
     const closed = await fetchOrder(apiClient, 'order_mock_past_9');
-    expect(Date.parse(closed.returnWindowEndsAt)).toBeLessThan(Date.now());
+    expect(Date.parse(closed.returnWindowEndsAt)).toBeLessThan(LUNCH.getTime());
     const preparing = await fetchOrder(apiClient, 'order_mock_paid');
     expect([preparing.deliveredAt, preparing.returnWindowEndsAt]).toEqual([null, null]);
   });

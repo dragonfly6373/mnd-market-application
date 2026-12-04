@@ -141,7 +141,6 @@ const footer = (o) => ({
   payment: o.providerId === null && o.paymentState === null ? null : { providerId: o.providerId, state: o.paymentState },
   fulfillment: { mode: o.fulfillmentMode, state: fulfillmentState(o) },
 });
-const MOCK_BOOT = Date.now();
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 /** Asia/Ho_Chi_Minh is UTC+7 all year. */
@@ -149,14 +148,15 @@ const MARKET_OFFSET = 7 * HOUR;
 /** Store R43 (ADR-096): the start of the day after the 7th calendar day after the delivery day, market time; an ISO instant. */
 const returnWindowEnd = (deliveredAt) => new Date(Math.floor((Date.parse(deliveredAt) + MARKET_OFFSET) / DAY) * DAY + 8 * DAY - MARKET_OFFSET).toISOString();
 /**
- * Delivery of a completed order, relative to the real clock so the window is open or closed the same way whenever the mock runs: past order
- * `i` was delivered `6 i` hours ago, except `order_mock_past_9` (10 days ago: its window has closed, as its return request is refused).
+ * Delivery of a completed order, relative to the mock server's clock `at` (the `now` option: e2e passes the page's fixed time, since the mock
+ * runs outside the page; the real clock otherwise), so the window is open or closed the same way whenever the mock runs: past order `i` was
+ * delivered `6 i` hours ago, except `order_mock_past_9` (10 days ago: its window has closed, as its return request is refused).
  */
-const deliveredAtOf = (o) => {
+const deliveredAtOf = (o, at) => {
   if (o.buyerStatus !== 'completed') return null;
   const match = /^order_mock_past_(\d+)$/.exec(o.id);
   const hoursAgo = match ? (match[1] === '9' ? 240 : Number(match[1]) * 6) : 1;
-  return new Date(MOCK_BOOT - hoursAgo * HOUR).toISOString();
+  return new Date(at - hoursAgo * HOUR).toISOString();
 };
 const times = (o) => ({ createdAt: o.createdAt, updatedAt: canceledAt(o) ?? o.createdAt, canceledAt: canceledAt(o) });
 
@@ -164,8 +164,8 @@ const times = (o) => ({ createdAt: o.createdAt, updatedAt: canceledAt(o) ?? o.cr
 const listItem = (o) => ({ ...header(o), total: o.total, itemCount: o.lines.length, ...footer(o), ...times(o) });
 
 /** `BuyerOrderDetail`; the address's name and phone are fictional and must never be read by the storefront. */
-const detail = (o) => {
-  const deliveredAt = deliveredAtOf(o);
+const detail = (o, at) => {
+  const deliveredAt = deliveredAtOf(o, at);
   return {
   ...header(o),
   totals: { currencyCode: 'VND', total: o.total, merchandiseSubtotal: o.total, merchandiseDiscount: 0, merchandiseTax: 0, shippingSubtotal: o.shippingTotal ?? 0, shippingDiscount: 0, shippingTax: 0, shippingTotal: o.shippingTotal ?? 0, creditTotal: o.creditTotal },
@@ -183,8 +183,8 @@ const detail = (o) => {
 
 const isCount = (value, min, max) => /^\d+$/.test(value) && Number(value) >= min && Number(value) <= max;
 
-/** @param {{ book: ReturnType<typeof createOrderBook> }} options */
-export function orderRoutes({ book }) {
+/** @param {{ book: ReturnType<typeof createOrderBook>, now?: () => Date }} options */
+export function orderRoutes({ book, now = () => new Date() }) {
   const find = ({ params, headers }) => {
     if (!bearer(headers)) return { error: failure(headers.get('X-API-Key') ? 403 : 401, 'FORBIDDEN', 'A signed-in buyer is required') };
     const order = book.orders.get(params.orderId);
@@ -203,7 +203,7 @@ export function orderRoutes({ book }) {
     },
     'GET /me/orders/:orderId': (request) => {
       const { order, error } = find(request);
-      return error ?? { body: envelope(detail(order)) };
+      return error ?? { body: envelope(detail(order, now().getTime())) };
     },
     // Built (E08-T15).
     'GET /orders/:orderId/payment-instructions': (request) => {

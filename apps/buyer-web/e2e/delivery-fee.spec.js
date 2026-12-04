@@ -71,7 +71,11 @@ test('checkout: delivery shows the fee after the choice, the first placement ask
   await expect(page).toHaveURL(/\/orders\/[^/]+\/payment$/);
   expect(testInfo.api.filter((c) => c.path.endsWith('/checkout/complete'))).toHaveLength(1);
 
+  // A full page load drops the in-memory session (no reload after sign-in), so sign in again on the order page, the way
+  // orders.spec.js does, before reading the order's totals.
   await page.goto(page.url().replace(/\/payment$/, ''));
+  await page.getByRole('region', { name: 'Chi tiết đơn hàng' }).getByRole('link', { name: 'Đăng nhập' }).click();
+  await page.getByRole('button', { name: 'Tiếp tục với Google' }).click();
   await expect(page.getByText('Phí giao hàng', { exact: true }).locator('xpath=following-sibling::dd')).toContainText('10.000');
   await expect(page.getByText('Tổng cộng', { exact: true }).locator('xpath=following-sibling::dd')).toContainText('35.000');
 });

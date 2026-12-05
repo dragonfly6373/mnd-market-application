@@ -33,3 +33,14 @@ E14-T01 (Mini App) and E14-T02 (web) are independent; both share `resolveIamSign
 - The exchange request, response and errors were taken from the IAM note; no IAM code is readable from here beyond the notes, so the field names are unverified against a running IAM.
 - Today's Mini App sign-in (`/auth/zalo-mini-app`) and web sign-in (`/auth/login`) are in `packages/shared-logic/src/auth/`; both are unchanged when the switch is OFF.
 - IAM access token lifetime is 15 minutes, the same as the Mini App renewal interval (13 minutes).
+
+## Run 41 intake (2026-12-05): stack, ADR-103, lifetimes
+
+**Source:** `.rules/input/MARKET-DECISION-2026-12-05-stack-apply-adr103-lifetimes.md` (copy; the original stays in `/contracts/market-notes/`). Kept in `.rules/input/` until the user confirms removal (RULES §12 step 3).
+
+| Item | Disposition | Where |
+|---|---|---|
+| 10 ADR-037 (D7 `429`/`503` retry after 30 s; D8 best-effort revoke at `<issuer>/oauth2/revoke`, no `/connect/logout`; lifetimes access 10 min, refresh idle 8 h, absolute 7 d) | **Confirmed**, user decision 2026-12-05 (stack/ADR-103). Marker replaced. | ADR-037 (Lifetimes line); IAM note (Lifetimes heading) |
+| 3 Client id `market-web` | **Confirmed.** | ADR-036 D2 |
+| 5–7 Store ADR-103 self-delivery (also on non-stall carts); clients read `GET /carts/{id}/shipping`, the synthetic snapshot entry is gone | **Information.** Checked: no code reads a synthetic self-delivery snapshot entry; clients read `fulfillment.fee` and the cart totals' `shipping`. Moving to `GET /carts/{id}/shipping` is a backlog item (not built). | `tasks/README.md` (backlog note) |
+| Host: mnd-dev IAM rehearsal layer applied; buyer-web built with `VITE_IAM_SIGN_IN` from `MARKET_IAM_SIGN_IN`, issuer `https://iam.mnd.localhost:8443`, client `market-web` | **Information.** | none |

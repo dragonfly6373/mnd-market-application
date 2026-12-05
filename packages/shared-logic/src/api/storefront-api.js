@@ -16,8 +16,9 @@ export { ApiRequestError, ErrorKind } from '@mnd-market/api-client';
  * @param {string} options.publishableKey the configured `pk_` key, from resolveStorefrontConfig()
  * @param {string} [options.baseUrl] defaults to '/api' (the dev proxy and the hosting rewrite)
  * @param {typeof fetch} [options.fetchImpl] for tests and provisional mocks
+ * @param {(info: {accessToken: string}) => Promise<string|null>} [options.renewAccessToken] the IAM web renewal on a 401 (ADR-036)
  */
-export function createStorefrontApiClient({ baseUrl = '/api', publishableKey, fetchImpl } = {}) {
+export function createStorefrontApiClient({ baseUrl = '/api', publishableKey, fetchImpl, renewAccessToken } = {}) {
   // The message never includes the value: a wrong value may be a secret pasted into the wrong variable.
   if (!isPublishableKey(publishableKey)) throw new TypeError('createStorefrontApiClient needs the storefront publishable key (pk_…)');
   return createApiClient({
@@ -25,6 +26,7 @@ export function createStorefrontApiClient({ baseUrl = '/api', publishableKey, fe
     fetchImpl,
     getApiKey: () => publishableKey,
     getAccessToken,
+    renewAccessToken,
     onUnauthorized: ({ accessToken }) => useSessionStore.getState().expireSession(accessToken),
   });
 }

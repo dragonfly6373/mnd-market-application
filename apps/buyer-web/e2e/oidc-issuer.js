@@ -25,6 +25,8 @@ function idToken({ nonce }) {
 export async function serveOidcIssuer(page) {
   const log = { requests: [], tokens: [] };
   const codes = new Map();
+  const refreshTokens = new Set(['e2e-refresh-0']);
+  let refreshCount = 0;
   await page.route(`${E2E_ISSUER}/**`, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -54,6 +56,13 @@ export async function serveOidcIssuer(page) {
     if (path === '/protocol/openid-connect/token' && request.method() === 'POST') {
       const form = Object.fromEntries(new URLSearchParams(request.postData() ?? ''));
       log.requests.push({ kind: 'token', form });
+      // The IAM refresh grant (IAM note 2026-12-05): every renewal rotates the token; a spent one is invalid_grant.
+      if (form.grant_type === 'refresh_token') {
+        if (form.client_id !== E2E_CLIENT_ID || form.client_secret || !refreshTokens.delete(form.refresh_token)) return route.fulfill({ status: 400, headers: CORS, json: { error: 'invalid_grant' } });
+        const next = `e2e-refresh-${++refreshCount}`;
+        refreshTokens.add(next);
+        return route.fulfill({ headers: CORS, json: { access_token: `e2e-access-token-${refreshCount}`, refresh_token: next, token_type: 'Bearer', expires_in: 300, scope: 'openid email' } });
+      }
       const issued = codes.get(form.code);
       codes.delete(form.code);
       const verified = issued && form.client_id === E2E_CLIENT_ID && form.redirect_uri === issued.redirectUri && !form.client_secret
@@ -61,7 +70,7 @@ export async function serveOidcIssuer(page) {
       if (!verified) return route.fulfill({ status: 400, headers: CORS, json: { error: 'invalid_grant' } });
       const token = idToken(issued);
       log.tokens.push(token);
-      return route.fulfill({ headers: CORS, json: { id_token: token, access_token: 'e2e-access-token', token_type: 'Bearer', expires_in: 300, scope: 'openid email' } });
+      return route.fulfill({ headers: CORS, json: { id_token: token, access_token: 'e2e-access-token', refresh_token: 'e2e-refresh-0', token_type: 'Bearer', expires_in: 300, scope: 'openid email' } });
     }
     return route.fulfill({ status: 404, headers: CORS, body: 'not found' });
   });

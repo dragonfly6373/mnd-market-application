@@ -18,6 +18,7 @@ export function useSignIn() {
   return {
     available: binding.available,
     iamAccessToken: binding.iamAccessToken === true,
+    renewal: binding.renewal ?? null,
     start: (returnTo) => binding.start(returnTo),
     completeCallback: () => (callbackUrl ? binding.complete(callbackUrl) : Promise.reject(new Error('No sign-in response on this page'))),
   };

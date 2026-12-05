@@ -28,7 +28,7 @@ export function takeCallbackUrl(location = window.location, history = window.his
  * @param {{ issuer: string, clientId: string }} config from resolveSignInConfig()
  * @param {{ origin?: string, stateStorage?: Storage }} [options] for tests
  */
-export function createOidcSignIn({ issuer, clientId }, { origin = window.location.origin, stateStorage = window.sessionStorage, iamAccessToken = false } = {}) {
+export function createOidcSignIn({ issuer, clientId }, { origin = window.location.origin, stateStorage = window.sessionStorage, iamAccessToken = false, renewal = null } = {}) {
   let managerPromise = null;
   const getManager = () =>
     (managerPromise ??= import('oidc-client-ts').then(
@@ -59,6 +59,8 @@ export function createOidcSignIn({ issuer, clientId }, { origin = window.locatio
     available: true,
     /** The IAM switch (cutover Q3b): `complete` hands over the IAM ACCESS token, and no ID token. OFF: the ID token, as before. */
     iamAccessToken,
+    /** The IAM renewal (ADR-036 D3), only with the switch ON; null otherwise. */
+    renewal,
     /** Clears request state left by an abandoned sign-in (older than the library's limit). Never rejects. */
     clearStale: () => (hasRequestState() ? getManager().then((manager) => manager.clearStaleState()).catch(() => undefined) : Promise.resolve()),
     /** Leaves the page for the provider; `returnTo` (already a safe path) comes back with the response. */
@@ -73,7 +75,7 @@ export function createOidcSignIn({ issuer, clientId }, { origin = window.locatio
       completion ??= (async () => {
         const manager = await getManager();
         const user = await manager.signinRedirectCallback(url);
-        const result = iamAccessToken ? { accessToken: user.access_token, returnTo: user.state?.returnTo } : { idToken: user.id_token, returnTo: user.state?.returnTo };
+        const result = iamAccessToken ? { accessToken: user.access_token, refreshToken: user.refresh_token, expiresIn: user.expires_in, returnTo: user.state?.returnTo } : { idToken: user.id_token, returnTo: user.state?.returnTo };
         await manager.removeUser();
         return result;
       })();
@@ -86,6 +88,7 @@ export function createOidcSignIn({ issuer, clientId }, { origin = window.locatio
 export const UNAVAILABLE_SIGN_IN = Object.freeze({
   available: false,
   iamAccessToken: false,
+  renewal: null,
   clearStale: () => Promise.resolve(),
   start: () => Promise.reject(new Error('Sign-in is not configured')),
   complete: () => Promise.reject(new Error('Sign-in is not configured')),

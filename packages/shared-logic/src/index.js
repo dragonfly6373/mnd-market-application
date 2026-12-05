@@ -7,6 +7,7 @@ export { setStorageBackend } from './storage.js';
 export { useClusterStore, isValidCluster } from './stores/cluster-store.js';
 export { resolveStorefrontConfig, resolveSignInConfig, resolveIamSignInConfig, isIamSignInOn, DEFAULT_MINI_APP_CLIENT_ID, isPublishableKey, ConfigProblem } from './config/storefront-config.js';
 export { completeIamSignIn, signInWithZaloIam } from './auth/iam-sign-in.js';
+export { createIamWebRenewal, accessTokenExpiry } from './auth/iam-web-renewal.js';
 export { completeSignIn, loadCustomer, safeReturnPath, signInPath, SignInProblem } from './auth/sign-in.js';
 export { ZALO_DEVICE_KEY, ZALO_RENEW_AFTER_MS, forgetZaloDevice, renewZaloSession, signInWithZalo, useZaloSessionRenewal } from './auth/zalo-sign-in.js';
 export { IdentityLinkProblem, completeIdentityLink, requestIdentityLink, signInAfterLink } from './auth/identity-link.js';

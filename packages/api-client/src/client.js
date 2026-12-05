@@ -57,6 +57,9 @@ const isEnvelope = (body) => body !== null && typeof body === 'object' && !Array
  * @param {() => string|null|undefined} [options.getAccessToken] the in-memory session token
  * @param {(info: {accessToken: string}) => void} [options.onUnauthorized] called when a 401 answers a
  *   request that carried a session token
+ * @param {(info: {accessToken: string}) => Promise<string|null>} [options.renewAccessToken] tried first on such a
+ *   401: a new token makes the request run once more with it (the hook above is then not called); null falls
+ *   through to the hook. Concurrent requests share the caller's single renewal.
  */
 export function createApiClient({
   baseUrl = '/api',
@@ -64,6 +67,7 @@ export function createApiClient({
   getApiKey = () => null,
   getAccessToken = () => null,
   onUnauthorized = () => {},
+  renewAccessToken = null,
 } = {}) {
   if (typeof fetchImpl !== 'function') throw new Error('createApiClient needs a fetch implementation');
 
@@ -77,7 +81,7 @@ export function createApiClient({
    *   `Authorization` wins over the providers
    * @param {AbortSignal} [init.signal]
    */
-  async function request(method, path, { query, body, headers, signal } = {}) {
+  async function request(method, path, { query, body, headers, signal } = {}, renewed = false) {
     const url = joinUrl(baseUrl, path, query);
     const requestHeaders = new Headers({ Accept: 'application/json' });
     const apiKey = getApiKey();
@@ -122,6 +126,18 @@ export function createApiClient({
 
     const error = new ApiRequestError({ status: response.status, errors: payload?.errors, requestId });
     if (response.status === 401 && sentToken) {
+      if (typeof renewAccessToken === 'function' && !renewed) {
+        let fresh;
+        try {
+          fresh = await renewAccessToken({ accessToken: sentToken });
+        } catch {
+          fresh = null;
+        }
+        // The retry sends the session token as it is now; an explicit Authorization header is kept as given.
+        if (typeof fresh === 'string' && fresh !== '' && fresh !== sentToken) {
+          return request(method, path, { query, body, headers, signal }, true);
+        }
+      }
       try {
         onUnauthorized({ accessToken: sentToken });
       } catch {

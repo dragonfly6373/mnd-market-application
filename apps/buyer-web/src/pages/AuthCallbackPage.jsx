@@ -50,7 +50,12 @@ export function AuthCallbackPage() {
     signIn
       .completeCallback()
       .then(
-        async ({ idToken, accessToken, returnTo }) => finish(await (signIn.iamAccessToken ? completeIamSignIn(apiClient, { accessToken }) : completeSignIn(apiClient, { idToken })), safeReturnPath(returnTo)),
+        async ({ idToken, accessToken, refreshToken, expiresIn, returnTo }) => {
+          const result = await (signIn.iamAccessToken ? completeIamSignIn(apiClient, { accessToken }) : completeSignIn(apiClient, { idToken }));
+          // IAM path: the refresh token goes to the in-memory renewal only (ADR-036 D3), never to storage.
+          if (signIn.iamAccessToken && signIn.renewal) signIn.renewal.start({ accessToken, refreshToken, expiresIn });
+          finish(result, safeReturnPath(returnTo));
+        },
         () => finish({ ok: false, problem: SignInProblem.FAILED }, '/'),
       );
     // Runs once per page load: the redirect's response can be used only once.

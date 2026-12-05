@@ -35,7 +35,7 @@ No `client_secret`, no `Authorization` header, no `code_verifier`, no `scope` (l
 | `429` + `Retry-After` | per-address token rate limit | wait; not a sign-out |
 | `503 {"error":"temporarily_unavailable"}` | no usable signing key | retry later, keep the token |
 
-## Lifetimes (ASSUMPTION (needs user confirmation); configuration, not code)
+## Lifetimes (confirmed by user decision 2026-12-05 (stack/ADR-103); configuration, not code)
 - Access token: 10 minutes.
 - Refresh token: **idle limit 8 hours** (each token is valid 8 hours from its issue; using it issues a fresh one) and **absolute limit 7 days** after sign-in (a token issued near the end expires at that moment). After either, sign in again.
 - Values: `IAM_BROWSER_REFRESH_IDLE_TIMEOUT=PT8H`, `IAM_BROWSER_REFRESH_ABSOLUTE_LIFETIME=P7D`.

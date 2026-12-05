@@ -13,6 +13,6 @@
 | D7 | **Errors** | `invalid_grant`: end the session. A network failure (the token may be spent): end the session, never retry with the same token. `429`/`503`: keep the session and token, try again in 30 s. A malformed success answer: end the session. |
 | D8 | **Sign-out** | An explicit sign-out revokes the refresh token at `<issuer>/oauth2/revoke` (best effort), then forgets it. No `/connect/logout` (no post-logout URI registered for `market-web`). |
 
-**Lifetimes** (IAM configuration, ASSUMPTION in the IAM note, needs user confirmation): access token 10 minutes; refresh token idle limit 8 hours, absolute limit 7 days.
+**Lifetimes** (IAM configuration, confirmed by user decision 2026-12-05 (stack/ADR-103)): access token 10 minutes; refresh token idle limit 8 hours, absolute limit 7 days.
 
 **Authorizes:** E14-T04 (renewal), E14-T05 (image build arguments). **Backend contracts:** the IAM note above; no MARKET-REQ. IAM must list the market origin in `IAM_CORS_ALLOWED_ORIGINS` (browser calls the token and revoke routes).

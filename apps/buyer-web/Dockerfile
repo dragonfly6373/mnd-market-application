@@ -10,6 +10,8 @@
 # Build from the repository root (the Yarn workspaces need the whole monorepo):
 #   docker build -f apps/buyer-web/Dockerfile \
 #     --build-arg VITE_STOREFRONT_PUBLISHABLE_KEY=pk_... -t mnd-market/buyer-web .
+# With IAM sign-in (default OFF), add: --build-arg VITE_IAM_SIGN_IN=true --build-arg VITE_OIDC_ISSUER=https://<IAM host>
+#   --build-arg VITE_OIDC_CLIENT_ID=market-web
 # Run:
 #   docker run --rm -p 8080:8080 -e API_UPSTREAM=http://<backend host>:8081 \
 #     -e CSP_IMG_ORIGINS=https://<media host> -e CSP_CONNECT_ORIGINS=https://<OIDC issuer host> mnd-market/buyer-web
@@ -47,6 +49,13 @@ COPY apps/buyer-web/ apps/buyer-web/
 # pk_ key, rather than producing an image that only shows the configuration error screen.
 ARG VITE_STOREFRONT_PUBLISHABLE_KEY
 ARG VITE_API_BASE_URL=/api
+# The IAM sign-in path (ADR-036 D3, D4), all public values. Empty by default, which keeps the switch OFF and the
+# image as it was. A build ARG is in the environment of the RUN below, which is where Vite reads it. With the
+# switch `true`, VITE_OIDC_ISSUER is the IAM issuer and VITE_OIDC_CLIENT_ID is market-web. (VITE_IAM_ISSUER and
+# VITE_IAM_MINI_APP_CLIENT_ID belong to the Zalo Mini App build, not to this image.)
+ARG VITE_IAM_SIGN_IN=
+ARG VITE_OIDC_ISSUER=
+ARG VITE_OIDC_CLIENT_ID=
 RUN case "$VITE_STOREFRONT_PUBLISHABLE_KEY" in \
       pk_?*) ;; \
       *) echo 'Set --build-arg VITE_STOREFRONT_PUBLISHABLE_KEY=pk_... (the storefront publishable key, ADR-003 D2).' >&2; exit 1 ;; \

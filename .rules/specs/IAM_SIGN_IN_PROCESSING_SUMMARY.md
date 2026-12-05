@@ -24,7 +24,7 @@ E14-T01 (Mini App) and E14-T02 (web) are independent; both share `resolveIamSign
 | Q3b web uses the IAM access token | **Adopted.** | ADR-036 D4; E14-T02 |
 | Q2 self-registration for buyer clients | **Adopted as operator setting.** | ADR-036 D5; epic 14 table |
 | Checklist 10.3, 10.4 | **Adopted.** | Epic 14 operator table; E14-T03 |
-| Client id `market-mini-app` | **ASSUMPTION** (IAM's, with the user). | `DEFAULT_MINI_APP_CLIENT_ID` |
+| Client id `market-mini-app` | **Confirmed** by user decision 2026-12-05 (batch), item 7. | `DEFAULT_MINI_APP_CLIENT_ID` |
 | Mini App `Origin` for CORS | **Open**, device check. | E14-T03 |
 | Identity-link routes at IAM (Q8) | **Deferred** to the cutover. | ADR-036 §2 |
 

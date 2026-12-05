@@ -52,7 +52,7 @@ export function resolveSignInConfig({ issuer, clientId } = {}) {
   return { available: true, issuer: url.href.replace(/\/$/, ''), clientId: id };
 }
 
-/** The Mini App's IAM client ID when none is configured. ASSUMPTION (IAM note 2026-12-05): chosen at registration. */
+/** The Mini App's IAM client ID when none is configured. Confirmed by user decision 2026-12-05 (batch), item 7. */
 export const DEFAULT_MINI_APP_CLIENT_ID = 'market-mini-app';
 
 /**
